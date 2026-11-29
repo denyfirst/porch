@@ -193,7 +193,7 @@ func printWebReport(w io.Writer, r webResult) {
 
 	printDeclared(w, r)
 	printChains(w, r)
-	printFindings(w, r.Findings)
+	printFindings(w, r.Findings, r.Host)
 	printNotes(w, r.Notes, webMethodPage)
 
 	fmt.Fprintf(w, "\n  Completed in %s\n", r.Duration.Round(time.Millisecond))

@@ -1,0 +1,401 @@
+package policy
+
+import "encoding/json"
+
+// What a finding means to the person reading it, and what to do about it.
+//
+// A finding is graded against a standard and cites it, which is what makes it
+// checkable; it is also, read on its own, an answer to a question the reader
+// did not ask. "DMARC p=none, RFC 7489" is true, and the reader's question is
+// whether somebody can send mail in their name. So every rule says which of
+// five questions it answers, and how to put it right, here, in one table: the
+// report opens with the five answers, and each finding carries its fix.
+//
+// Both travel with the finding in its JSON, so the service's pages, a saved
+// report and the command line's JSON say the same thing. A rule with no entry
+// here fails a test (TestEveryRuleSaysWhatItAnswersAndHowToFixIt).
+
+// Concern is which of the five questions a finding answers.
+type Concern string
+
+// The five, in the order a report asks them.
+const (
+	// Can someone send mail as you?
+	SendAsYou Concern = "send-as-you"
+	// Can someone pass for you: forge a certificate, a key or an answer in
+	// your name, or take the name itself?
+	PassForYou Concern = "pass-for-you"
+	// Is anything broken, or about to break, for the people who reach you?
+	Breaks Concern = "breaks"
+	// Is what travels to and from you protected on the way?
+	InTransit Concern = "in-transit"
+	// Can strangers reach or use what they should not?
+	OpenToStrangers Concern = "open-to-strangers"
+)
+
+// Concerns are the five, in the order a report asks them.
+var Concerns = []Concern{SendAsYou, PassForYou, Breaks, InTransit, OpenToStrangers}
+
+// Fix says how to put a finding right.
+type Fix struct {
+	// Steps is what to do, in a sentence or a few.
+	Steps string `json:"steps"`
+
+	// Examples are configuration to copy, each for one server or one kind of
+	// record. {domain} stands for the domain the report is about, and a page
+	// that shows the example puts the domain in its place.
+	Examples []Example `json:"examples,omitempty"`
+}
+
+// Example is configuration for one server or one kind of record.
+type Example struct {
+	For  string `json:"for"`
+	Text string `json:"text"`
+}
+
+// advice is what one rule answers and how to fix it.
+type advice struct {
+	concern Concern
+	fix     *Fix
+}
+
+// Advice is the question a finding answers and how to fix it; neither, for
+// a rule nothing here speaks for.
+func (f Finding) Advice() (Concern, *Fix) {
+	a := advised[f.RuleID]
+	return a.concern, a.fix
+}
+
+// MarshalJSON writes a finding with the question it answers and its fix.
+func (f Finding) MarshalJSON() ([]byte, error) {
+	type plain Finding
+	a := advised[f.RuleID]
+	return json.Marshal(struct {
+		plain
+		Concern Concern `json:"concern,omitempty"`
+		Fix     *Fix    `json:"fix,omitempty"`
+	}{plain(f), a.concern, a.fix})
+}
+
+// Fixes shared by several rules.
+var (
+	fixProtocols = &Fix{
+		Steps: "Accept TLS 1.2 and TLS 1.3 and nothing older. Every browser and mail server in use speaks one of them.",
+		Examples: []Example{
+			{"nginx", "ssl_protocols TLSv1.2 TLSv1.3;"},
+			{"Apache", "SSLProtocol -all +TLSv1.2 +TLSv1.3"},
+			{"Caddy", "tls {\n    protocols tls1.2 tls1.3\n}"},
+		},
+	}
+	fixCiphers = &Fix{
+		Steps: "Offer only suites with forward secrecy and authenticated encryption: ECDHE with AES-GCM or ChaCha20-Poly1305. TLS 1.3 suites need no setting. Caddy chooses these unless told otherwise, so remove any cipher list from its configuration.",
+		Examples: []Example{
+			{"nginx", "ssl_ciphers ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305;\nssl_prefer_server_ciphers off;"},
+			{"Apache", "SSLCipherSuite ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305\nSSLHonorCipherOrder off"},
+		},
+	}
+	fixNewCertificate = &Fix{
+		Steps: "Get a new certificate from a public authority, with a fresh key: ECDSA P-256, or RSA of at least 2048 bits. Install it with the chain the authority gives you, and take the old one out of service.",
+		Examples: []Example{
+			{"certbot", "sudo certbot certonly --key-type ecdsa --elliptic-curve secp256r1 -d {domain}"},
+		},
+	}
+	fixReissue = &Fix{
+		Steps: "Ask your certificate authority for a new certificate for the names you serve. An authority that still issues this shape of certificate is one to move away from; Let's Encrypt and every authority browsers trust issue the ordinary kind.",
+		Examples: []Example{
+			{"certbot", "sudo certbot certonly -d {domain} -d www.{domain}"},
+		},
+	}
+	fixChain = &Fix{
+		Steps: "The problem is in a certificate your authority signs with, not in yours. Install the chain your authority publishes today; if it still shows, ask the authority, or move to one whose chain is current.",
+	}
+	fixRenew = &Fix{
+		Steps: "Renew the certificate now, then find out why it was not renewed on its own: an automated renewal that has stopped will stop again.",
+		Examples: []Example{
+			{"certbot", "sudo certbot renew --dry-run\nsudo certbot renew"},
+		},
+	}
+	fixFullChain = &Fix{
+		Steps: "Serve the certificate together with the intermediate certificates your authority gave you, in one file, so every client can build the path to a root.",
+		Examples: []Example{
+			{"nginx", "ssl_certificate     /etc/letsencrypt/live/{domain}/fullchain.pem;\nssl_certificate_key /etc/letsencrypt/live/{domain}/privkey.pem;"},
+			{"Apache", "SSLCertificateFile    /etc/letsencrypt/live/{domain}/fullchain.pem\nSSLCertificateKeyFile /etc/letsencrypt/live/{domain}/privkey.pem"},
+		},
+	}
+	fixRevocation = &Fix{
+		Steps: "Replace the certificate now with a new one and a new key. Ask the authority why it no longer vouches for this one: a certificate is revoked when its key may have been exposed.",
+		Examples: []Example{
+			{"certbot", "sudo certbot certonly --force-renewal --key-type ecdsa -d {domain}"},
+		},
+	}
+	fixStapling = &Fix{
+		Steps: "Turn on OCSP stapling, so the server hands each visitor the authority's proof that the certificate stands; or ask for a certificate without the must-staple flag.",
+		Examples: []Example{
+			{"nginx", "ssl_stapling on;\nssl_stapling_verify on;\nresolver 127.0.0.53;  # the resolver this server already uses"},
+			{"Apache", "SSLUseStapling on\nSSLStaplingCache shmcb:/var/run/ocsp(128000)"},
+		},
+	}
+	fixHSTS = &Fix{
+		Steps: "Send a Strict-Transport-Security header over HTTPS with a max-age of at least six months, so a browser that has visited once never comes back in the clear. Add includeSubDomains once every name under the domain answers over HTTPS.",
+		Examples: []Example{
+			{"nginx", "add_header Strict-Transport-Security \"max-age=63072000\" always;"},
+			{"Apache", "Header always set Strict-Transport-Security \"max-age=63072000\""},
+			{"Caddy", "header Strict-Transport-Security \"max-age=63072000\""},
+		},
+	}
+	fixRedirect = &Fix{
+		Steps: "Answer every plaintext request with one permanent redirect to the same address over HTTPS, and serve nothing else on port 80. Caddy does this by itself unless automatic HTTPS has been turned off.",
+		Examples: []Example{
+			{"nginx", "server {\n    listen 80;\n    listen [::]:80;\n    server_name {domain};\n    return 301 https://$host$request_uri;\n}"},
+			{"Apache", "<VirtualHost *:80>\n    ServerName {domain}\n    Redirect permanent / https://{domain}/\n</VirtualHost>"},
+		},
+	}
+	fixCookies = &Fix{
+		Steps: "Mark every cookie set over HTTPS Secure, so it never travels in the clear, and HttpOnly unless a script must read it. A cookie named __Host- must also be Secure, have Path=/ and no Domain.",
+		Examples: []Example{
+			{"Header", "Set-Cookie: __Host-session=…; Path=/; Secure; HttpOnly; SameSite=Lax"},
+		},
+	}
+	fixDNSSEC = &Fix{
+		Steps: "Sign the zone with algorithm 13 (ECDSA P-256 with SHA-256) at your DNS host, then publish the new DS record, with a SHA-256 digest, at your registrar. Remove the old DS record only once the new one is in place everywhere.",
+	}
+	fixDNSSECBroken = &Fix{
+		Steps: "Resolvers that check DNSSEC cannot reach this domain at all while this lasts. Make the DS record at your registrar match a key the zone publishes now, or remove the DS record until the zone is signed again.",
+	}
+	fixNameServers = &Fix{
+		Steps: "List at least two name servers, on different networks, that answer for this zone with its own records, and make the list at your registrar the same as the list in the zone.",
+	}
+	fixSPFOne = &Fix{
+		Steps: "Publish one SPF record that names the servers that send your mail and ends in -all, which tells receivers to refuse the rest.",
+		Examples: []Example{
+			{"DNS record", "{domain}.  3600  IN  TXT  \"v=spf1 mx -all\""},
+		},
+	}
+	fixDMARC = &Fix{
+		Steps: "Publish a DMARC policy that asks receivers to act on mail that fails it. Start with quarantine and an address of yours for reports; once two weeks of reports show only your own servers, change it to reject.",
+		Examples: []Example{
+			{"DNS record", "_dmarc.{domain}.  3600  IN  TXT  \"v=DMARC1; p=quarantine; rua=mailto:dmarc@{domain}\""},
+		},
+	}
+	fixMailTLS = &Fix{
+		Steps: "Offer STARTTLS with a certificate for the exchanger's name, and accept TLS 1.2 and newer only. The >=TLSv1.2 form needs Postfix 3.6 or newer; before it, write !SSLv2, !SSLv3, !TLSv1, !TLSv1.1.",
+		Examples: []Example{
+			{"Postfix", "smtpd_tls_cert_file = /etc/letsencrypt/live/mail.{domain}/fullchain.pem\nsmtpd_tls_key_file = /etc/letsencrypt/live/mail.{domain}/privkey.pem\nsmtpd_tls_security_level = may\nsmtpd_tls_protocols = >=TLSv1.2\nsmtpd_tls_mandatory_protocols = >=TLSv1.2"},
+		},
+	}
+	fixMTASTS = &Fix{
+		Steps: "Serve a policy at https://mta-sts.{domain}/.well-known/mta-sts.txt that names every mail exchanger, each with a certificate for its own name, then change the id in the _mta-sts record so senders read the policy again.",
+		Examples: []Example{
+			{"Policy file", "version: STSv1\nmode: enforce\nmx: mail.{domain}\nmax_age: 604800"},
+			{"DNS record", "_mta-sts.{domain}.  3600  IN  TXT  \"v=STSv1; id=20261129\""},
+		},
+	}
+	fixCORS = &Fix{
+		Steps: "Name the exact origins that may read responses with credentials, never * and never whatever the request says it came from.",
+		Examples: []Example{
+			{"Header", "Access-Control-Allow-Origin: https://app.{domain}\nAccess-Control-Allow-Credentials: true\nVary: Origin"},
+		},
+	}
+	fixPlaintextContent = &Fix{
+		Steps: "Load every script, style, image and form target over https://. A browser blocks the rest, or sends what the visitor typed in the clear.",
+	}
+)
+
+// advised is every rule's question and fix.
+var advised = map[string]advice{
+	// Protocol versions and suites: how a connection is protected.
+	"version.ssl3":       {InTransit, fixProtocols},
+	"version.deprecated": {InTransit, fixProtocols},
+	"version.unknown":    {InTransit, fixProtocols},
+	"version.no-tls13": {InTransit, &Fix{
+		Steps: "Accept TLS 1.3 beside TLS 1.2. Servers built on OpenSSL 1.1.1 or newer support it; on Windows, IIS needs Windows Server 2022 or newer.",
+		Examples: []Example{
+			{"nginx", "ssl_protocols TLSv1.2 TLSv1.3;"},
+			{"Apache", "SSLProtocol -all +TLSv1.2 +TLSv1.3"},
+		},
+	}},
+	"cipher.null":                 {InTransit, fixCiphers},
+	"cipher.no-encryption":        {InTransit, fixCiphers},
+	"cipher.anonymous":            {InTransit, fixCiphers},
+	"cipher.export":               {InTransit, fixCiphers},
+	"cipher.rc4":                  {InTransit, fixCiphers},
+	"cipher.3des":                 {InTransit, fixCiphers},
+	"cipher.des":                  {InTransit, fixCiphers},
+	"cipher.md5":                  {InTransit, fixCiphers},
+	"cipher.ffdhe":                {InTransit, fixCiphers},
+	"cipher.no-forward-secrecy":   {InTransit, fixCiphers},
+	"cipher.cbc":                  {InTransit, fixCiphers},
+	"cipher.unrecognised":         {InTransit, fixCiphers},
+	"cipher.not-current-practice": {InTransit, fixCiphers},
+
+	// The certificate: whether clients accept it, and whether anyone could
+	// make one that passes for it.
+	"cert.expired":       {Breaks, fixRenew},
+	"cert.expiring-soon": {Breaks, fixRenew},
+	"cert.not-yet-valid": {Breaks, &Fix{
+		Steps: "Check the server's clock, then serve a certificate whose validity has begun. A certificate dated in the future was installed early or the clock is wrong.",
+	}},
+	"cert.hostname-mismatch": {Breaks, &Fix{
+		Steps: "Serve a certificate that names this host. Every name a visitor uses needs to be in the certificate, or covered by a wildcard one level down.",
+		Examples: []Example{
+			{"certbot", "sudo certbot certonly -d {domain} -d www.{domain}"},
+		},
+	}},
+	"cert.chain-incomplete":                 {Breaks, fixFullChain},
+	"cert.chain-untrusted":                  {Breaks, fixNewCertificate},
+	"cert.self-signed":                      {Breaks, fixNewCertificate},
+	"cert.no-san":                           {Breaks, fixReissue},
+	"cert.cn-not-in-san":                    {Breaks, fixReissue},
+	"cert.no-server-auth":                   {Breaks, fixReissue},
+	"cert.no-digital-signature":             {Breaks, fixReissue},
+	"cert.critical-extension-unrecognised":  {Breaks, fixReissue},
+	"cert.key-algorithm-unrecognised":       {Breaks, fixNewCertificate},
+	"cert.signature-algorithm-unrecognised": {Breaks, fixReissue},
+	"cert.validity-too-long":                {Breaks, fixReissue},
+	"cert.wildcard-shape":                   {Breaks, fixReissue},
+	"cert.revoked":                          {Breaks, fixRevocation},
+	"cert.revocation-unknown":               {Breaks, fixRevocation},
+	"cert.must-staple-not-stapled":          {Breaks, fixStapling},
+	"cert.staple-unverifiable":              {Breaks, fixStapling},
+	"cert.rsa-key-too-small":                {PassForYou, fixNewCertificate},
+	"cert.ec-key-too-small":                 {PassForYou, fixNewCertificate},
+	"cert.roca":                             {PassForYou, fixNewCertificate},
+	"cert.signature-md5":                    {PassForYou, fixReissue},
+	"cert.signature-sha1":                   {PassForYou, fixReissue},
+	"cert.serial-entropy":                   {PassForYou, fixReissue},
+	"cert.leaf-is-ca":                       {PassForYou, fixReissue},
+	"cert.key-usage-cert-sign":              {PassForYou, fixReissue},
+
+	// The certificates the authority signs with.
+	"chain.expired":                          {Breaks, fixChain},
+	"chain.expiring-soon":                    {Breaks, fixChain},
+	"chain.not-yet-valid":                    {Breaks, fixChain},
+	"chain.critical-extension-unrecognised":  {Breaks, fixChain},
+	"chain.key-algorithm-unrecognised":       {Breaks, fixChain},
+	"chain.signature-algorithm-unrecognised": {Breaks, fixChain},
+	"chain.rsa-key-too-small":                {PassForYou, fixChain},
+	"chain.ec-key-too-small":                 {PassForYou, fixChain},
+	"chain.roca":                             {PassForYou, fixChain},
+	"chain.signature-md5":                    {PassForYou, fixChain},
+	"chain.signature-sha1":                   {PassForYou, fixChain},
+
+	// Reaching the site over HTTPS, and staying there.
+	"reach.plaintext-served":         {InTransit, fixRedirect},
+	"reach.plaintext-not-redirected": {InTransit, fixRedirect},
+	"reach.redirect-via-plaintext":   {InTransit, fixRedirect},
+	"reach.never-reaches-tls":        {InTransit, fixRedirect},
+	"reach.downgrades-to-plaintext":  {InTransit, fixRedirect},
+	"hsts.absent":                    {InTransit, fixHSTS},
+	"hsts.disabled":                  {InTransit, fixHSTS},
+	"hsts.short-max-age":             {InTransit, fixHSTS},
+	"hsts.unparseable":               {InTransit, fixHSTS},
+	"hsts.plaintext-only":            {InTransit, fixHSTS},
+	"hsts.preload-ineffective": {InTransit, &Fix{
+		Steps: "Either meet every preload requirement, a max-age of at least a year with includeSubDomains and preload, sent from the bare domain after a redirect to HTTPS, or remove the word preload.",
+		Examples: []Example{
+			{"nginx", "add_header Strict-Transport-Security \"max-age=63072000; includeSubDomains; preload\" always;"},
+		},
+	}},
+	"cookie.no-secure-over-tls":              {InTransit, fixCookies},
+	"cookie.host-prefix-broken":              {InTransit, fixCookies},
+	"cookie.secure-prefix-broken":            {InTransit, fixCookies},
+	"cookie.samesite-none-without-secure":    {InTransit, fixCookies},
+	"content.mixed-blocked":                  {InTransit, fixPlaintextContent},
+	"content.form-posts-in-the-clear":        {InTransit, fixPlaintextContent},
+	"headers.cors-trusts-any-origin":         {OpenToStrangers, fixCORS},
+	"headers.cors-wildcard-with-credentials": {OpenToStrangers, fixCORS},
+
+	// What answers that should not.
+	"exposure.service-open": {OpenToStrangers, &Fix{
+		Steps: "Close the port to the internet: bind the service to localhost or a private network, and drop the port in the firewall. Reach it over a VPN or an SSH tunnel instead.",
+		Examples: []Example{
+			{"nftables", "nft add rule inet filter input tcp dport 3306 drop"},
+			{"MySQL", "[mysqld]\nbind-address = 127.0.0.1"},
+		},
+	}},
+
+	// Mail: who may send as the domain.
+	"mail.spf-allows-everybody": {SendAsYou, fixSPFOne},
+	"mail.spf-duplicate":        {SendAsYou, fixSPFOne},
+	"mail.spf-lookup-limit": {Breaks, &Fix{
+		Steps: "Bring the SPF record under ten DNS lookups: remove include: entries for services you no longer send through, and replace a nested include with the addresses it names where they do not change. Above ten, receivers treat the whole record as an error and your own mail fails it.",
+	}},
+	"mail.spf-void-lookups": {Breaks, &Fix{
+		Steps: "Remove the include: and a: entries that name nothing any more. With more than two names that answer nothing, receivers treat the whole record as an error.",
+	}},
+	"mail.dmarc-absent":        {SendAsYou, fixDMARC},
+	"mail.dmarc-no-policy":     {SendAsYou, fixDMARC},
+	"mail.dmarc-not-enforcing": {SendAsYou, fixDMARC},
+	"mail.dmarc-duplicate":     {SendAsYou, fixDMARC},
+	"mail.dmarc-reports-unauthorised": {Breaks, &Fix{
+		Steps: "Send reports to an address under this domain, or have the other domain publish the record that agrees to receive them. Until then receivers send no reports there.",
+		Examples: []Example{
+			{"DNS record (at the other domain)", "{domain}._report._dmarc.reports.example.  3600  IN  TXT  \"v=DMARC1\""},
+		},
+	}},
+	"mail.dkim-weak-key": {SendAsYou, &Fix{
+		Steps: "Make a new DKIM key of 2048 bits, publish it under a new selector, sign with it, and remove the old selector's record once nothing signs with it.",
+		Examples: []Example{
+			{"OpenDKIM", "opendkim-genkey -b 2048 -s s2026 -d {domain}"},
+		},
+	}},
+
+	// Mail: how it travels, and whether senders can deliver it.
+	"mail.exchanger-no-starttls":          {InTransit, fixMailTLS},
+	"mail.exchanger-legacy-tls":           {InTransit, fixMailTLS},
+	"mail.exchanger-only-legacy-tls":      {InTransit, fixMailTLS},
+	"mail.mta-sts-policy-invalid":         {Breaks, fixMTASTS},
+	"mail.mta-sts-uncovered-exchanger":    {Breaks, fixMTASTS},
+	"mail.mta-sts-exchanger-fails-policy": {Breaks, fixMTASTS},
+	"mail.dane-exchanger-fails-binding": {Breaks, &Fix{
+		Steps: "Senders that check DANE will not deliver until this matches. Publish TLSA records for the certificate the exchanger serves now, before you change the certificate, and remove the old ones afterwards.",
+		Examples: []Example{
+			{"DNS record", "_25._tcp.mail.{domain}.  3600  IN  TLSA  3 1 1 <SHA-256 of the public key>"},
+		},
+	}},
+	"mail.exchanger-is-an-alias": {Breaks, &Fix{
+		Steps: "Point the MX record at the exchanger's own name, the one with the A or AAAA record, not at an alias of it.",
+	}},
+	"mail.open-relay": {OpenToStrangers, &Fix{
+		Steps: "Accept mail for other domains only from your own users after they sign in. An open relay is found within hours and used to send spam in your name.",
+		Examples: []Example{
+			{"Postfix", "smtpd_relay_restrictions = permit_mynetworks, permit_sasl_authenticated, defer_unauth_destination"},
+		},
+	}},
+
+	// DNS: whether the name answers, and whether its answers can be forged.
+	"dns.unsigned":                 {PassForYou, fixDNSSEC},
+	"dns.dnssec-weak-algorithm":    {PassForYou, fixDNSSEC},
+	"dns.dnssec-retired-algorithm": {PassForYou, fixDNSSEC},
+	"dns.dnssec-sha1-digest":       {PassForYou, fixDNSSEC},
+	"dns.registration-expired": {PassForYou, &Fix{
+		Steps: "Renew the domain at your registrar today, and turn on automatic renewal. Once it is released, anybody can register it and receive your mail and visitors.",
+	}},
+	"dns.dnssec-chain-broken":      {Breaks, fixDNSSECBroken},
+	"dns.dnssec-no-keys":           {Breaks, fixDNSSECBroken},
+	"dns.dnssec-signature-invalid": {Breaks, fixDNSSECBroken},
+	"dns.signature-expired": {Breaks, &Fix{
+		Steps: "Re-sign the zone now, and find out why signing stopped: a zone signed by hand, or by a signer that has stopped, runs out again.",
+	}},
+	"dns.nsec3-iterations": {Breaks, &Fix{
+		Steps: "Set NSEC3 iterations to 0 and use no salt, as RFC 9276 asks. Resolvers may refuse to validate answers above a small number.",
+	}},
+	"dns.one-name-server":               {Breaks, fixNameServers},
+	"dns.name-servers-one-network":      {Breaks, fixNameServers},
+	"dns.name-server-not-authoritative": {Breaks, fixNameServers},
+	"dns.name-server-without-address":   {Breaks, fixNameServers},
+	"dns.name-server-is-an-alias":       {Breaks, fixNameServers},
+	"dns.parent-and-zone-disagree":      {Breaks, fixNameServers},
+	"dns.glue-does-not-match": {Breaks, &Fix{
+		Steps: "Make the name server addresses held at your registrar the same as the A and AAAA records the zone publishes for those servers.",
+	}},
+	"dns.alias-at-zone-apex": {Breaks, &Fix{
+		Steps: "Replace the CNAME at the top of the zone with A and AAAA records, or with your DNS host's ALIAS or flattening record. A CNAME there hides the MX, TXT and every other record beside it.",
+	}},
+	"dns.name-server-offers-recursion": {OpenToStrangers, &Fix{
+		Steps: "Answer only for your own zones. A name server that resolves other domains for anyone can be used to flood a third party with answers.",
+		Examples: []Example{
+			{"BIND", "options {\n    recursion no;\n    allow-query-cache { none; };\n};"},
+		},
+	}},
+}

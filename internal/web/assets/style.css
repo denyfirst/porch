@@ -1489,6 +1489,139 @@ a.report-row-title:hover { color: var(--link); }
 .report-item-check { font-weight: 700; text-decoration: none; }
 .report-item-check:hover { text-decoration: underline; }
 
+/* The five questions a report answers first, a card each: the question, its
+   answer in the verdict's colour, and one line of why. The edge along the
+   top is the verdict's colour too; a question still waiting, or that nothing
+   chosen reads, keeps the rule's, and its answer the faint ink (R4). */
+.report-questions {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11.5rem, 1fr));
+  gap: 0.75rem;
+  margin: 0.4rem 0 0.8rem;
+  padding: 0;
+  list-style: none;
+}
+
+.report-question {
+  --sev: var(--rule);
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 0;
+  padding: 0.85rem 0.95rem 0.9rem;
+  border: 1px solid var(--rule);
+  border-top: 3px solid var(--sev);
+  border-radius: 10px;
+}
+.report-question-strong   { --sev: var(--strong); }
+.report-question-weak     { --sev: var(--weak); }
+.report-question-insecure { --sev: var(--insecure); }
+/* Waiting, or nothing chosen reads it: a dashed edge, as an absence is drawn
+   everywhere in a report, so it never reads as a result (R4). */
+.report-question-pending,
+.report-question-ungraded { border-top-style: dashed; }
+
+.report-question-ask {
+  margin: 0;
+  font-size: 0.86rem;
+  font-weight: 650;
+  line-height: 1.3;
+  color: var(--ink);
+}
+
+.report-question-answer {
+  margin: 0;
+  font-size: 1.3rem;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  color: var(--ink-faint);
+}
+.report-question-strong .report-question-answer   { color: var(--strong); }
+.report-question-weak .report-question-answer     { color: var(--weak); }
+.report-question-insecure .report-question-answer { color: var(--insecure); }
+
+.report-question-why {
+  flex: 1;
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.4;
+  color: var(--ink-soft);
+}
+
+.report-question-more {
+  font-size: 0.82rem;
+  font-weight: 650;
+  text-decoration: none;
+}
+.report-question-more:hover { text-decoration: underline; }
+
+/* How to fix a finding: what to do, then configuration to copy, a block per
+   server or record, each with its own copy button. */
+.report-fix {
+  margin: 0.75rem 0 0;
+  max-width: 48rem;
+}
+.report-fix-title {
+  cursor: pointer;
+  width: max-content;
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--link);
+}
+.report-fix-steps {
+  margin: 0.5rem 0 0.6rem;
+  font-size: 0.92rem;
+  color: var(--ink-soft);
+}
+.report-fix-example {
+  margin: 0 0 0.6rem;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--paper);
+  min-width: 0;
+}
+.report-fix-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.35rem 0.45rem 0.35rem 0.8rem;
+  border-bottom: 1px solid var(--rule);
+}
+.report-fix-for {
+  font-size: 0.74rem;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+.report-fix-select {
+  padding: 0.2rem 0.6rem;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+/* One click on an example selects all of it, so it can be copied whole. */
+.report-fix-text code {
+  -webkit-user-select: all;
+  user-select: all;
+}
+.report-fix-text {
+  margin: 0;
+  padding: 0.7rem 0.8rem;
+  overflow-x: auto;
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  line-height: 1.55;
+  color: var(--ink);
+}
+
 /* A check's card. Its edge is the verdict's colour; a check still running,
    or that did not run, keeps the rule's. */
 .report-check {

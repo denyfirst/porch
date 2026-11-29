@@ -412,7 +412,7 @@ function printButton() {
 
 // What a report folds: the checked lists and the note sections, which are
 // the only details elements a report makes.
-const PRINTED_OPEN = "details.checked-list, details.notes-section";
+const PRINTED_OPEN = "details.checked-list, details.notes-section, details.report-fix";
 
 // A sheet of paper says when it was printed. A report handed to an auditor is
 // read days later, and a fresh report on an installation carries no time of
@@ -2466,6 +2466,135 @@ document.addEventListener("click", (event) => {
   that is still running, or did not run, says so in a dashed mark, which no
   verdict is drawn in (R4).
 */
+// ── The five questions, and how to fix a finding ─────────────────────────
+
+/*
+  A report answers five questions before it lists a finding: can somebody
+  send mail as you, can somebody pass for you, is anything broken or about to
+  break, is what travels to and from you protected, can strangers reach what
+  they should not. A reader came with one of them, and found until v0.38.0 a
+  list of rules broken, each true and each an answer to a question they had
+  not asked.
+
+  Every rule says which question it answers (internal/policy/advice.go), and
+  the finding carries it as concern. A card's answer is the worst verdict
+  among the findings of its question, from the checks that read it. A
+  question none of the chosen checks reads says so, and so does one whose
+  checks did not run or could grade nothing: an absence never reads as a
+  "No" (R4).
+*/
+const QUESTIONS = [
+  { concern: "send-as-you", ask: "Can someone send mail as you?", checks: ["mail"],
+    says: { insecure: "Yes", weak: "Partly", strong: "No" } },
+  { concern: "pass-for-you", ask: "Can someone pass for you?", checks: ["tls", "dns"],
+    says: { insecure: "Yes", weak: "Partly", strong: "No" } },
+  { concern: "breaks", ask: "Is anything broken, or about to break?", checks: ["tls", "dns", "mail"],
+    says: { insecure: "Broken", weak: "At risk", strong: "No" } },
+  { concern: "in-transit", ask: "Is what travels to and from you protected?", checks: ["tls", "web", "mail"],
+    says: { insecure: "No", weak: "Partly", strong: "Yes" } },
+  { concern: "open-to-strangers", ask: "Can strangers reach what they should not?", checks: ["tls", "web", "mail", "dns"],
+    says: { insecure: "Yes", weak: "Partly", strong: "No" } },
+];
+
+// questionsSay fills the five cards from what has arrived so far. firstOf
+// maps a question to the finding to read first, the worst of its findings.
+function questionsSay(frame, firstOf) {
+  if (!frame.questions) return;
+  clear(frame.questions);
+  for (const q of QUESTIONS) {
+    const card = el("li", "report-question report-question-pending");
+    card.appendChild(el("p", "report-question-ask", q.ask));
+    const answer = el("p", "report-question-answer", "…");
+    card.appendChild(answer);
+    const why = el("p", "report-question-why");
+    card.appendChild(why);
+    frame.questions.appendChild(card);
+
+    const reading = frame.entries.filter((e) => q.checks.includes(e.name));
+    const labels = (list) => list.map((e) => e.spec.label).join(" and ");
+    if (!reading.length) {
+      card.className = "report-question report-question-ungraded";
+      answer.textContent = "Not checked";
+      why.textContent = "None of the checks chosen reads this.";
+      continue;
+    }
+    if (reading.some((e) => !e.done)) {
+      why.textContent = "Waiting for " + labels(reading.filter((e) => !e.done)) + ".";
+      continue;
+    }
+
+    const found = frame.items.filter((i) => i.f.concern === q.concern);
+    const graded = reading.filter((e) => e.verdict && e.verdict !== "ungraded");
+    const missing = reading.filter((e) => !e.verdict || e.verdict === "ungraded");
+    if (found.length) {
+      const worst = found.reduce((a, b) => ((VERDICT_ORDER[b.f.verdict] || 0) > (VERDICT_ORDER[a.f.verdict] || 0) ? b : a));
+      const verdict = VERDICTS.includes(worst.f.verdict) ? worst.f.verdict : "weak";
+      card.className = "report-question " + verdictClass("report-question", verdict);
+      answer.textContent = q.says[verdict] || q.says.weak;
+      why.textContent = (worst.f.title || "A rule is broken") + (found.length > 1 ? ", and " + (found.length - 1) + " more." : ".");
+      const id = firstOf.get(q.concern);
+      if (id) {
+        const more = el("a", "report-question-more", found.length === 1 ? "How to fix it" : "How to fix them");
+        more.href = "#" + id;
+        card.appendChild(more);
+      }
+    } else if (!graded.length) {
+      card.className = "report-question report-question-ungraded";
+      answer.textContent = "Not established";
+      why.textContent = labels(missing) + " could not grade it, so no answer is given.";
+    } else {
+      card.className = "report-question " + verdictClass("report-question", "strong");
+      answer.textContent = q.says.strong;
+      why.textContent = "No rule broken in what " + labels(graded) + " read." +
+        (missing.length ? " " + labels(missing) + " graded nothing." : "");
+    }
+  }
+}
+
+// fixFill puts the report's domain where a fix's example leaves it blank.
+function fixFill(text, target) {
+  return String(text || "").split("{domain}").join(domainOnly(target || "example.com"));
+}
+
+// reportFix is how to put one finding right: what to do, and configuration
+// for the servers and records it applies to, with the domain filled in.
+// Folded, except for the finding at the top of the list.
+//
+// Nothing here writes to the clipboard, which every process on the machine
+// can read and which some systems send off it: with the domain filled in, an
+// example says which host was asked about (TestTheReportIsOfferedInOneFormatOnly).
+// A click selects the whole example, and the reader copies it themselves.
+function reportFix(fix, target, open) {
+  const box = el("details", "report-fix");
+  if (open) box.open = true;
+  box.appendChild(el("summary", "report-fix-title", "How to fix"));
+  box.appendChild(el("p", "report-fix-steps", fixFill(fix.steps, target)));
+  for (const example of Array.isArray(fix.examples) ? fix.examples : []) {
+    const wrap = el("div", "report-fix-example");
+    const head = el("div", "report-fix-head");
+    head.appendChild(el("span", "report-fix-for", example.for || ""));
+    const select = el("button", "report-fix-select", "Select");
+    select.type = "button";
+    head.appendChild(select);
+    wrap.appendChild(head);
+    const pre = el("pre", "report-fix-text");
+    const code = el("code", null, fixFill(example.text, target));
+    pre.appendChild(code);
+    wrap.appendChild(pre);
+    select.addEventListener("click", () => {
+      const range = document.createRange();
+      range.selectNodeContents(code);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      select.textContent = "Selected";
+      setTimeout(() => { select.textContent = "Select"; }, 1500);
+    });
+    box.appendChild(wrap);
+  }
+  return box;
+}
+
 function reportFrame(container, target, names, chosen, opts) {
   opts = opts || {};
   clear(container);
@@ -2494,6 +2623,15 @@ function reportFrame(container, target, names, chosen, opts) {
   tally.appendChild(frame.say);
   tally.appendChild(frame.keys);
   cover.appendChild(tally);
+
+  // The five questions, when more than one check is asked. A report of one
+  // check is about that check, and five cards most of which it cannot answer
+  // would say less than its verdict does.
+  if (names.length > 1) {
+    frame.questions = el("ol", "report-questions");
+    frame.questions.setAttribute("aria-label", "What this report answers");
+    cover.appendChild(frame.questions);
+  }
 
   // The board: a row per check, its verdict at the right. A report of one
   // check has its verdict a few lines down, beside the name it is a verdict
@@ -2897,27 +3035,38 @@ function reportTally(frame) {
   const items = frame.items.slice().sort(
     (a, b) => (VERDICT_ORDER[b.f.verdict] || 0) - (VERDICT_ORDER[a.f.verdict] || 0)
   );
+  // The first finding of each question, which is its worst: where its card
+  // sends the reader.
+  const firstOf = new Map();
   if (!items.length) {
     frame.todo.appendChild(el("p", "report-todo-empty", done < total
       ? "Nothing yet. The list fills in as each check finishes."
       : (unrun || ungraded)
         ? "None in what was graded. A check that did not run or graded nothing is not a pass."
         : "None. No check found a rule broken."));
+    questionsSay(frame, firstOf);
     return;
   }
-  for (const item of items) frame.todo.appendChild(reportItem(item.f, item.entry));
+  items.forEach((item, i) => {
+    const node = reportItem(item.f, item.entry, frame.target, i === 0);
+    node.id = "report-finding-" + (i + 1);
+    if (item.f.concern && !firstOf.has(item.f.concern)) firstOf.set(item.f.concern, node.id);
+    frame.todo.appendChild(node);
+  });
+  questionsSay(frame, firstOf);
 }
 
 // reportItem is one broken rule, in the list of what needs doing: its
 // severity, what the rule says, which check found it and the documents it
 // rests on.
-function reportItem(f, entry) {
+function reportItem(f, entry, target, open) {
   const item = el("article", "report-item " + verdictClass("report-item", f.verdict));
   item.appendChild(el("span", "stamp stamp-small " + verdictClass("stamp", f.verdict), f.verdict || "finding"));
 
   const main = el("div", "report-item-main");
   main.appendChild(el("h3", "report-item-title", f.title || "Untitled finding"));
   if (f.rationale) main.appendChild(el("p", "report-item-body", f.rationale));
+  if (f.fix && f.fix.steps) main.appendChild(reportFix(f.fix, target, open));
 
   const from = el("p", "report-item-from");
   const check = el("a", "report-item-check", entry.spec.label);

@@ -189,7 +189,7 @@ func printMail(w io.Writer, r mailResult) {
 		printMailPath(w, f)
 	}
 
-	printFindings(w, r.Findings)
+	printFindings(w, r.Findings, r.Domain)
 	printNotes(w, r.Notes, mailMethodPage)
 }
 

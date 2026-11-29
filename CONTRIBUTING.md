@@ -47,6 +47,13 @@ written.
   escapes gets a test, or a comment saying why the code is right.
 - **A verdict change is a rule-set version change.** Bump the rule set and add
   a section to `docs/policy-changes.md` marked `Unreleased`.
+- **A new rule says what it answers and how to fix it.** Add it to `advised`
+  in `internal/policy/advice.go`: which of the five questions it answers, and
+  a fix, with an example for each server or record it applies to. A test
+  fails until it is there. Write the fix for the reader who has the server in
+  front of them, and check every example against the server's own
+  documentation: a wrong line copied into a configuration is a fault this
+  project caused.
 - **Where no document sets a threshold, report rather than grade** (R21).
 - **Every invariant cites tests that exist.** CI fails otherwise.
 - **Error strings are lowercase, one line, no trailing punctuation**
