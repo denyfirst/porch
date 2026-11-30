@@ -2525,11 +2525,16 @@ td.dns-record { font-family: var(--mono); font-size: 0.84rem; overflow-wrap: any
 }
 
 .state-grid {
-  display: grid;
-  grid-template-columns: minmax(6rem, auto) 1fr;
-  gap: 0.55rem 1.4rem;
   margin: 0.9rem 0 0;
   font-size: 0.88rem;
+}
+
+.state-row {
+  display: grid;
+  grid-template-columns: minmax(6rem, 10rem) minmax(0, 1fr);
+  gap: 0.15rem 1.4rem;
+  align-items: baseline;
+  padding: 0.275rem 0;
 }
 
 .state-grid dt {
@@ -2543,6 +2548,7 @@ td.dns-record { font-family: var(--mono); font-size: 0.84rem; overflow-wrap: any
 
 .state-grid dd {
   margin: 0;
+  min-width: 0;
   color: var(--ink-soft);
 }
 
@@ -2706,8 +2712,7 @@ td.dns-record { font-family: var(--mono); font-size: 0.84rem; overflow-wrap: any
   .check-says,
   .check-policy { grid-column: 2; }
 
-  .state-grid { grid-template-columns: 1fr; gap: 0.15rem 0; }
-  .state-grid dd { margin-bottom: 0.7rem; }
+  .state-row { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* ── The Porch page ──────────────────────────────────────────────────────
@@ -4486,6 +4491,16 @@ main > .band:last-child { border-bottom: 0; }
   margin: 0;
   padding: 3rem 3.5rem 4.5rem;
   flex: 1;
+  /* What is laid out by how wide it may be asks the page, not the screen:
+     beside the rail, a tablet's page is narrower than a phone's. */
+  container: workspace / inline-size;
+}
+
+/* Beside the rail on a small screen, the page keeps the room the margins
+   took: 3.5rem a side left a tablet's page 25rem wide. */
+@media (min-width: 46.0625rem) and (max-width: 64rem) {
+  .workspace main { padding-right: 2rem; padding-left: 2rem; }
+  .workspace .colophon { padding-right: 2rem; padding-left: 2rem; }
 }
 
 .workspace .colophon {
@@ -4527,9 +4542,12 @@ main > .band:last-child { border-bottom: 0; }
   color: var(--ink-soft);
 }
 
+/* A file's name is one word: broken at its hyphen it read as two. */
+.work-help code { white-space: nowrap; }
+
 /* A card: one thing to read or to do, set apart from the page. */
 .panel {
-  padding: 1.5rem;
+  padding: var(--card-pad, 1.5rem);
   background: var(--card);
   border: 1px solid var(--rule);
   border-radius: 14px;
@@ -5081,16 +5099,25 @@ main > .band:last-child { border-bottom: 0; }
 
 /* What a page says about this installation, a row each: what it is in the
    faint ink on the left, what is true of it on the right, and a hairline
-   between rows, as Security's rows are. */
+   between rows, as Security's rows are. A row is one grid, and its label sits
+   on the first line of what it labels: a value with a field or a button
+   beside it is taller than its label, and a label at the top of a taller row
+   sat above its value's line, at a different height in every row (reported
+   on 2026-11-30, Watch's At and Last run). */
 .workspace .state-grid {
-  grid-template-columns: minmax(0, 10rem) minmax(0, 1fr);
-  gap: 0;
-  margin: -0.5rem 0;
+  display: block;
+  margin: -0.75rem 0;
   font-size: 0.875rem;
 }
 
-.workspace .state-grid dt,
-.workspace .state-grid dd { padding: 0.75rem 0; }
+.workspace .state-row {
+  grid-template-columns: minmax(0, 10rem) minmax(0, 1fr);
+  column-gap: 0;
+  align-items: baseline;
+  padding: 0.75rem 0;
+}
+
+.workspace .state-row + .state-row { border-top: 1px solid var(--rule); }
 
 .workspace .state-grid dt {
   padding-right: 1.5rem;
@@ -5101,8 +5128,10 @@ main > .band:last-child { border-bottom: 0; }
   text-transform: none;
 }
 
-.workspace .state-grid dt:not(:first-of-type),
-.workspace .state-grid dt:not(:first-of-type) + dd { border-top: 1px solid var(--rule); }
+/* A switch beside a sentence sits on its first line, and the row's label
+   with them. */
+.state-grid .update-toggle { align-items: baseline; }
+.state-grid .update-switch { align-self: flex-start; margin-top: calc((1lh - 1.5rem) / 2); }
 
 .workspace .state-policy {
   margin: 0 0.375rem 0.375rem 0;
@@ -5112,11 +5141,12 @@ main > .band:last-child { border-bottom: 0; }
   border-radius: 6px;
 }
 
-@media (max-width: 46rem) {
-  .workspace .state-grid { grid-template-columns: 1fr; }
-  .workspace .state-grid dt { padding-bottom: 0.25rem; }
-  .workspace .state-grid dd { padding-top: 0; }
-  .workspace .state-grid dt:not(:first-of-type) + dd { border-top: 0; }
+/* Where the page is narrow, a phone's or beside the rail on a small screen,
+   the label goes above what it labels. Measured on the page, not the
+   screen: the rail takes a quarter of a tablet's. */
+@container workspace (max-width: 36rem) {
+  .workspace .state-row { grid-template-columns: minmax(0, 1fr); row-gap: 0.25rem; }
+  .workspace .state-grid dt { padding-right: 0; }
 }
 
 @media (max-width: 60rem) {
@@ -5945,68 +5975,109 @@ main > .band:last-child { border-bottom: 0; }
   drawn everywhere here, so it never reads as a result (R4).
 */
 .overview-status:empty, .overview-status[hidden] { display: none; }
-.overview-note { margin: 0 0 0.8rem; color: var(--ink-soft); }
+.overview,
+.overview-changes { font-size: 0.875rem; }
+.overview-note { margin: 0 0 1rem; color: var(--ink-soft); }
 .overview-note[hidden], .overview-empty[hidden], .overview-board[hidden] { display: none; }
 .overview-empty p { margin: 0; color: var(--ink-soft); }
 .overview-board { overflow-x: auto; }
+
 /* Sans and proportional, as the rest of the workspace: a table's mono and
-   tabular figures set the stop in "example.org" a letter wide. */
-.overview-table { font-family: var(--sans); font-size: 0.875rem; font-variant-numeric: normal; }
-.overview-table th {
+   tabular figures set the stop in "example.org" a letter wide.
+
+   The five answers are five equal columns, as wide as the page allows and
+   no wider; the name takes what is left. Every cell sits on its row's first
+   line, the name's: a column sized by its longest word, and answers set at
+   the top of their cells, put each answer at its own height and distance
+   (reported on 2026-11-30). */
+.overview-table {
+  table-layout: fixed;
+  width: 100%;
   font-family: var(--sans);
-  font-size: 0.78rem;
-  font-weight: 600;
-  letter-spacing: 0;
-  text-transform: none;
-  vertical-align: bottom;
+  font-size: 0.875rem;
+  font-variant-numeric: normal;
 }
-.overview-table thead th:last-child { white-space: nowrap; }
-.overview-table tbody th { font-size: inherit; color: var(--ink); }
-.overview-table tbody th,
-.overview-table td { padding: 0.75rem 0.9rem 0.75rem 0; vertical-align: top; }
-.overview-table tbody th { border-bottom: 1px solid var(--rule); }
-.overview-table tbody tr:last-child > * { border-bottom: 0; }
-.overview-domain { min-width: 10rem; text-align: left; font-weight: 400; }
-.overview-name { display: block; font-weight: 650; overflow-wrap: anywhere; }
-.overview-row-sub .overview-domain { padding-left: 1.1rem; }
-.overview-row-sub .overview-name { font-weight: 500; }
-.overview-kept { display: block; margin-top: 0.15rem; font-size: 0.78rem; color: var(--ink-soft); }
-.overview-date { white-space: nowrap; }
-.overview-change-what { overflow-wrap: anywhere; }
-.overview-open {
-  margin-top: 0.45rem;
-  min-height: 2rem;
-  padding: 0.25rem 0.75rem;
-  font: inherit;
+.overview-table thead th {
+  padding: 0 0.75rem 0.625rem 0;
+  font-family: var(--sans);
   font-size: 0.8125rem;
   font-weight: 500;
+  line-height: 1.35;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--ink-soft);
-  background: transparent;
-  border: 1px solid var(--line-strong);
-  border-radius: 8px;
-  cursor: pointer;
+  vertical-align: bottom;
 }
-.overview-open:hover { color: var(--ink); border-color: var(--ink-faint); }
-.overview-check { display: inline-block; margin-top: 0.45rem; font-size: 0.8125rem; font-weight: 600; }
+.overview-table th.overview-col-name { width: auto; }
+.overview-table th.overview-col-q { width: clamp(5.25rem, 11cqi, 7.5rem); }
+.overview-table th.overview-col-todo { width: 3rem; padding-right: 0; text-align: right; white-space: nowrap; }
+.overview-table tbody th,
+.overview-table td {
+  padding: 0.75rem 0.75rem 0.75rem 0;
+  vertical-align: baseline;
+  border-bottom: 1px solid var(--rule);
+}
+.overview-table tbody th {
+  font-family: var(--sans);
+  font-size: inherit;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.overview-table tbody tr:last-child > * { border-bottom: 0; }
+.overview-table tbody td:last-child { padding-right: 0; }
+.overview-domain { text-align: left; font-weight: 400; color: var(--ink); }
+/* A block, so that a long name that wraps sits on the row's line by its
+   first line: an inline button is lined up by its last. */
+.overview-name {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  padding: 0;
+  font: inherit;
+  font-weight: 600;
+  line-height: inherit;
+  color: var(--ink);
+  text-align: left;
+  background: none;
+  border: 0;
+  overflow-wrap: anywhere;
+}
+/* A name that opens its reports reads as one that does. */
+button.overview-name {
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+button.overview-name:hover { color: var(--tool); text-decoration-color: currentColor; }
+button.overview-name:focus-visible { outline: 2px solid var(--tool); outline-offset: 2px; border-radius: 2px; }
+.overview-row-sub .overview-domain { padding-left: 1rem; }
+.overview-row-sub .overview-name { font-weight: 500; }
+.overview-kept { display: block; margin-top: 0.125rem; font-size: 0.75rem; color: var(--ink-faint); }
+.overview-date { white-space: nowrap; }
+.overview-change-what { overflow-wrap: anywhere; }
+.overview-check { font-weight: 600; white-space: nowrap; }
 
-.overview-cell { --sev: var(--ink-faint); min-width: 6.5rem; }
+.overview-cell { --sev: var(--ink-faint); }
 .overview-cell-strong   { --sev: var(--strong); }
 .overview-cell-weak     { --sev: var(--weak); }
 .overview-cell-insecure { --sev: var(--insecure); }
+/* A mark sits on the line of its word, the word on the row's line. */
 .overview-answer,
 .overview-key {
   display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
+  align-items: baseline;
+  gap: 0.4rem;
 }
-.overview-answer { font-weight: 650; color: var(--ink-faint); }
+.overview-answer { font-weight: 600; color: var(--ink-faint); }
 .overview-answer::before,
 .overview-key::before {
   content: "";
   flex: none;
   box-sizing: border-box;
-  width: 0.65rem;
-  height: 0.65rem;
+  width: 0.625rem;
+  height: 0.625rem;
   border-radius: 50%;
   background: var(--sev);
 }
@@ -6015,15 +6086,15 @@ main > .band:last-child { border-bottom: 0; }
 .overview-cell-strong .overview-answer   { color: var(--strong); }
 .overview-cell-weak .overview-answer     { color: var(--weak); }
 .overview-cell-insecure .overview-answer { color: var(--insecure); }
-.overview-todo { font-weight: 650; font-variant-numeric: tabular-nums; text-align: right; }
+.overview-todo { font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
 
 /* What the three marks mean, once, under the table. */
 .overview-legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.4rem 1.25rem;
-  margin: 1rem 0 0;
-  padding-top: 0.9rem;
+  gap: 0.5rem 1.5rem;
+  margin: 0.75rem 0 0;
+  padding-top: 0.75rem;
   border-top: 1px solid var(--rule);
   font-size: 0.8125rem;
   color: var(--ink-soft);
@@ -6033,9 +6104,11 @@ main > .band:last-child { border-bottom: 0; }
 .overview-key-none { --sev: var(--ink-faint); }
 .overview-key-none::before { background: transparent; border: 1.5px dashed var(--sev); }
 
-/* On a narrow screen a row becomes a card: the name, then each question with
-   its answer beside it, named from the column it was in. */
-@media (max-width: 46rem) {
+/* Where the page is narrow, a row becomes a card: the name, then each
+   question with its answer beside it, named from the column it was in, every
+   answer in one column down the card. Measured on the page, not the screen:
+   beside the rail a tablet's page is a phone's width. */
+@container workspace (max-width: 44rem) {
   .overview-board { overflow-x: visible; }
   .overview-table,
   .overview-table tbody,
@@ -6043,23 +6116,30 @@ main > .band:last-child { border-bottom: 0; }
   .overview-table tbody th,
   .overview-table td { display: block; width: auto; }
   .overview-table thead { display: none; }
-  .overview-table tr { padding: 0.9rem 0; border-bottom: 1px solid var(--rule); }
+  .overview-table tr { padding: 1rem 0; border-bottom: 1px solid var(--rule); }
   .overview-table tbody tr:first-child { padding-top: 0; }
   .overview-table tbody tr:last-child { padding-bottom: 0; border-bottom: 0; }
-  .overview-table tr.overview-row-sub { margin-left: 1rem; }
+  .overview-table tr.overview-row-sub { padding-left: 1rem; }
   .overview-table tbody th,
-  .overview-table td { padding: 0.25rem 0; border-bottom: 0; }
+  .overview-table td { padding: 0; border-bottom: 0; }
   .overview-table tbody th { padding-bottom: 0.5rem; }
   .overview-row-sub .overview-domain { padding-left: 0; }
   .overview-table td.overview-cell,
   .overview-table td.overview-todo {
     display: grid;
-    grid-template-columns: minmax(7rem, 45%) minmax(0, 1fr);
-    column-gap: 0.75rem;
+    grid-template-columns: 10.5rem minmax(0, 1fr);
+    column-gap: 0;
+    align-items: baseline;
+    padding: 0.25rem 0;
     text-align: left;
   }
+  /* A name under a domain is set in, and its answers are not: every answer
+     on the page is in one column. */
+  .overview-table .overview-row-sub td.overview-cell,
+  .overview-table .overview-row-sub td.overview-todo { grid-template-columns: 9.5rem minmax(0, 1fr); }
   .overview-cell::before,
   .overview-todo::before {
+    padding-right: 0.75rem;
     content: attr(data-label);
     font-size: 0.8125rem;
     font-weight: 400;
@@ -6074,39 +6154,127 @@ main > .band:last-child { border-bottom: 0; }
 .overview-change-list[hidden] { display: none; }
 .overview-change { min-width: 0; }
 .overview-change-name { margin: 0 0 0.4rem; font-weight: 650; overflow-wrap: anywhere; }
-.overview-change .history-changes { margin: 0; }
+.overview-change .history-changes { margin: 0; padding: 0.75rem 1rem; }
+.overview-change .history-changes h3 { font-size: 0.875rem; }
 #overview-report { margin-top: 1.5rem; }
 
 /* Watch: the schedule, the channels by name and state only, and the
-   messages word for word. */
-.workspace select.watch-hour { flex: none; width: auto; min-width: 9rem; }
-.watch-local { color: var(--ink-soft); font-size: 0.875rem; }
+   messages word for word. Text in its panels is the size of every row here,
+   0.875rem, and the channels line up with the schedule's rows above them:
+   the same label column, the same hairline, the same height. */
+.watch,
+.watch-ways,
+.watch-said { font-size: 0.875rem; }
+.workspace select.watch-hour { flex: none; width: auto; min-width: 9.5rem; min-height: 2.25rem; padding-top: 0.25rem; padding-bottom: 0.25rem; }
+.watch-local { color: var(--ink-soft); }
 .watch-local:empty { display: none; }
-.watch-channels { display: grid; gap: 0.5rem; margin: 0 0 1rem; padding: 0; list-style: none; }
-.watch-channel { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; align-items: baseline; }
-.watch-channel-name { min-width: 6rem; font-weight: 650; }
-.watch-channel-state { min-width: 0; overflow-wrap: anywhere; }
-.watch-channel-on { color: var(--strong); }
-.watch-channel-off { color: var(--ink-soft); }
-.watch-send-problem { color: var(--insecure); }
-.watch-send-problem[hidden] { display: none; }
-.watch-messages { display: grid; gap: 0.75rem; margin: 0 0 1rem; padding-left: 1.2rem; }
-.watch-messages q { font-weight: 650; quotes: "\201C" "\201D"; }
+.watch .update-line > span { flex-basis: 14rem; }
 
-/* Telegram, step by step: numbered, each with what to do, and the lines for
-   the server with a Copy button, as the install's are. */
-.watch-step-state { margin: 0 0 1rem; font-weight: 600; }
-.watch-step-done { color: var(--strong); }
-.watch-step-todo { color: var(--ink-soft); }
-.watch-step-list { display: grid; gap: 1.25rem; margin: 0; padding-left: 1.4rem; }
-.watch-step-list > li { min-width: 0; }
-.watch-step-list > li::marker { font-weight: 700; }
+/* A channel: its name in the label column, whether it is set up, and its
+   steps folded beneath, opened and shut by the row itself. */
+.watch-ways { padding-top: 0.75rem; padding-bottom: 0.75rem; }
+.watch-way + .watch-way { border-top: 1px solid var(--rule); }
+.watch-way > summary {
+  display: block;
+  margin: 0 -0.75rem;
+  padding: 0.75rem;
+  list-style: none;
+  cursor: pointer;
+  border-radius: 8px;
+}
+.watch-way > summary::-webkit-details-marker { display: none; }
+.watch-way > summary:hover { background: color-mix(in srgb, var(--tool) 6%, transparent); }
+.watch-way > summary:focus-visible { outline: 2px solid var(--tool); outline-offset: -2px; }
+.watch-way-head {
+  display: grid;
+  grid-template-columns: minmax(0, 10rem) minmax(0, 1fr) auto;
+  align-items: baseline;
+}
+.watch-way-name { padding-right: 1.5rem; font-size: 0.8125rem; font-weight: 500; color: var(--ink-faint); }
+.watch-way-state { min-width: 0; overflow-wrap: anywhere; }
+.watch-way-on { font-weight: 600; color: var(--strong); }
+.watch-way-off { color: var(--ink-soft); }
+.watch-way-problem { color: var(--insecure); }
+.watch-way-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding-left: 1rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--tool);
+  white-space: nowrap;
+}
+.watch-way-open::after {
+  content: "";
+  width: 0.4rem;
+  height: 0.4rem;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: translateY(-0.1rem) rotate(45deg);
+  transition: transform 0.15s ease;
+}
+.watch-way[open] .watch-way-open::after { transform: translateY(0.1rem) rotate(-135deg); }
+@media (prefers-reduced-motion: reduce) { .watch-way-open::after { transition: none; } }
+.watch-way-test {
+  display: grid;
+  grid-template-columns: minmax(0, 10rem) minmax(0, 1fr);
+  align-items: baseline;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--rule);
+}
+.watch-way-test .update-line { justify-content: flex-start; }
+.watch-way-test .update-status { margin-top: 0; }
+.watch-send-problem { grid-column: 2; margin: 0.5rem 0 0; color: var(--insecure); }
+.watch-send-problem[hidden] { display: none; }
+
+/* A channel's steps: numbered, each with what to do, and the lines for the
+   server with a Copy button, as the install's are. Set in from the panel's
+   edge as the state is, so the numbers line up under it. */
+.watch-step-list {
+  display: grid;
+  gap: 1.25rem;
+  margin: 0;
+  padding: 0.25rem 0 1.25rem 10rem;
+  list-style: none;
+  counter-reset: step;
+}
+.watch-step-list > li { position: relative; min-width: 0; counter-increment: step; }
+.watch-step-list > li::before {
+  content: counter(step);
+  position: absolute;
+  top: 0;
+  left: -2rem;
+  display: grid;
+  place-items: center;
+  width: 1.375rem;
+  height: 1.375rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--ink-soft);
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+}
 .watch-step-list p { margin: 0 0 0.5rem; }
-.watch-step-title { font-weight: 650; }
-.watch-step-list .command { margin: 0.5rem 0 0.6rem; }
-.watch-mail-guide { margin-top: 1rem; }
-.watch-mail-guide > summary { cursor: pointer; font-weight: 600; padding: 0.4rem 0; }
-.watch-mail-guide .panel { margin-top: 0.5rem; }
+.watch-step-list p code { white-space: nowrap; }
+.watch-step-list p:last-child { margin-bottom: 0; }
+.watch-step-title { font-weight: 600; color: var(--ink); }
+.watch-step-list .command { margin: 0.5rem 0 0.75rem; }
+
+/* What a message says: each sentence, then when it is sent. */
+.watch-messages { display: grid; gap: 0.75rem; margin: 0 0 1rem; padding-left: 1.1rem; }
+.watch-messages q { font-weight: 600; quotes: "\201C" "\201D"; }
+
+@container workspace (max-width: 36rem) {
+  .watch-way-head { grid-template-columns: minmax(0, 1fr) auto; row-gap: 0.25rem; }
+  .watch-way-name { grid-column: 1; }
+  .watch-way-state { grid-column: 1; grid-row: 2; }
+  .watch-way-open { grid-column: 2; grid-row: 1; }
+  .watch-way-test { grid-template-columns: minmax(0, 1fr); row-gap: 0.25rem; }
+  .watch-send-problem { grid-column: 1; }
+  .watch-step-list { padding-left: 2rem; }
+}
 
 /* The sign-in page's footer sits at the foot of the window, centred under the
    card like everything else on the page. It floated in the middle, flush

@@ -147,8 +147,44 @@ func TestWatchWalksThroughSettingAChannelUpWithTheGuidesLines(t *testing.T) {
 			t.Errorf("the steps lack %s", want)
 		}
 	}
+	for _, want := range []string{
+		"<p class=\"watch-step-title\">Have an account for porch alone</p>",
+		"The password goes in as the token does: unseen, and into no history.",
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("the mail steps lack %s", want)
+		}
+	}
+
+	// The two channels are drawn alike: a row each, its name and whether it
+	// is set up, with its steps folded beneath it, and neither opened for
+	// the reader (asked on 2026-11-30 why Telegram's was open and mail's
+	// shut).
+	for _, c := range []struct{ id, name, state string }{
+		{"watch-steps", "Telegram", "watch-telegram-state"},
+		{"watch-mail-steps", "Mail", "watch-mail-state"},
+	} {
+		want := `<details class="watch-way" id="` + c.id + `">
+      <summary>
+        <span class="watch-way-head">
+          <span class="watch-way-name">` + c.name + `</span>
+          <span class="watch-way-state" id="` + c.state + `">Not known yet.</span>
+          <span class="watch-way-open">Steps</span>`
+		if !strings.Contains(page, want) {
+			t.Errorf("%s is not drawn as the other channel is", c.name)
+		}
+	}
+	if strings.Count(page, `<details class="watch-way"`) != 2 || strings.Contains(page, "<details open") || strings.Contains(page, `class="watch-way" open`) {
+		t.Error("a channel's steps are drawn open, or there are not two")
+	}
 	module := watchModule(t)
-	if !strings.Contains(module, `const tg = state.channels.find((c) => c.name === "Telegram");`) {
-		t.Error("the steps do not say where they have got to")
+	for _, want := range []string{
+		"for (const name of WATCH_CHANNELS) {",
+		`const c = state.channels.find((x) => x.name === name);`,
+		`row.textContent = c && c.configured ? "Configured." : c && c.problem ? "Not used: " + c.problem : says[name];`,
+	} {
+		if !strings.Contains(module, want) {
+			t.Errorf("the channels do not say where they have got to: no %s", want)
+		}
 	}
 }

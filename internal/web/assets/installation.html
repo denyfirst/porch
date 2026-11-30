@@ -31,30 +31,36 @@
   <h2 class="work-section" id="updates">Updates</h2>
   <div class="panel">
     <dl class="state-grid">
-      <dt>Running</dt>
-      <dd><span id="updates-running">Not known until the page has asked this installation.</span></dd>
+      <div class="state-row">
+        <dt>Running</dt>
+        <dd><span id="updates-running">Not known until the page has asked this installation.</span></dd>
+      </div>
 
-      <dt>Latest</dt>
-      <dd>
-        <span class="update-line">
-          <span id="updates-latest">Not checked yet.</span>
-          <button class="update-check" type="button" id="updates-check" disabled>Check now</button>
-        </span>
-        <span class="update-status" id="updates-status" role="status"></span>
-      </dd>
+      <div class="state-row">
+        <dt>Latest</dt>
+        <dd>
+          <span class="update-line">
+            <span id="updates-latest">Not checked yet.</span>
+            <button class="update-check" type="button" id="updates-check" disabled>Check now</button>
+          </span>
+          <span class="update-status" id="updates-status" role="status"></span>
+        </dd>
+      </div>
 
-      <dt>Daily check</dt>
-      <dd>
-        <label class="update-toggle">
-          <input type="checkbox" role="switch" id="updates-daily" disabled>
-          <span class="update-switch" aria-hidden="true"></span>
-          <span><strong id="updates-daily-state">Off.</strong> When on, this copy
-          asks github.com for the latest release's signed list at once, and
-          then once a day.
-          Nothing about this installation or its scans is sent; GitHub sees
-          this server's address.</span>
-        </label>
-      </dd>
+      <div class="state-row">
+        <dt>Daily check</dt>
+        <dd>
+          <label class="update-toggle">
+            <input type="checkbox" role="switch" id="updates-daily" disabled>
+            <span class="update-switch" aria-hidden="true"></span>
+            <span><strong id="updates-daily-state">Off.</strong> When on, this copy
+            asks github.com for the latest release's signed list at once, and
+            then once a day.
+            Nothing about this installation or its scans is sent; GitHub sees
+            this server's address.</span>
+          </label>
+        </dd>
+      </div>
 
       <!--
         Said on the page as well as in the comment above: an operator looking
@@ -62,61 +68,77 @@
         because the commands are drawn only once a newer release has verified
         (live test, 2026-10-23).
       -->
-      <dt>Installing</dt>
-      <dd>
-        Never by itself. When a check finds a newer signed release,
-        <a href="/">New check</a> shows the commands to run on the server,
-        from <code>~/porch</code>, where the install puts it. They check the signature again
-        before they change anything, and once the new version runs they
-        remove what they downloaded and the image it replaced.
-        <a href="https://github.com/denyfirst/porch/blob/main/docs/self-host.md#upgrading">The same by hand</a>.
-      </dd>
+      <div class="state-row">
+        <dt>Installing</dt>
+        <dd>
+          Never by itself. When a check finds a newer signed release,
+          <a href="/">New check</a> shows the commands to run on the server,
+          from <code>~/porch</code>, where the install puts it. They check the signature again
+          before they change anything, and once the new version runs they
+          remove what they downloaded and the image it replaced.
+          <a href="https://github.com/denyfirst/porch/blob/main/docs/self-host.md#upgrading">The same by hand</a>.
+        </dd>
+      </div>
     </dl>
   </div>
 
   <h2 class="work-section">How it runs</h2>
   <div class="panel">
     <dl class="state-grid">
-      <dt>Scope</dt>
-      <dd>
-        Only domains it has been shown control of, with a DNS
-        record derived from this installation's secret.
-      </dd>
+      <div class="state-row">
+        <dt>Scope</dt>
+        <dd>
+          Only domains it has been shown control of, with a DNS
+          record derived from this installation's secret.
+        </dd>
+      </div>
 
-      <dt>Pages</dt>
-      <dd>
-        Read where control was proven; only a few facts are
-        kept.
-      </dd>
+      <div class="state-row">
+        <dt>Pages</dt>
+        <dd>
+          Read where control was proven; only a few facts are
+          kept.
+        </dd>
+      </div>
 
-      <dt>Results</dt>
-      <dd>
-        Kept whole and encrypted, to open again or delete under
-        <a href="/history">History</a>.
-      </dd>
+      <div class="state-row">
+        <dt>Results</dt>
+        <dd>
+          Kept whole and encrypted, to open again or delete under
+          <a href="/history">History</a>.
+        </dd>
+      </div>
 
-      <dt>Rule sets</dt>
-      <dd>
-        {{range .Checks}}<span class="state-policy">{{.Policy}}</span>{{end}}
-      </dd>
+      <div class="state-row">
+        <dt>Rule sets</dt>
+        <dd>
+          {{range .Checks}}<span class="state-policy">{{.Policy}}</span>{{end}}
+        </dd>
+      </div>
 
-      <dt>Access</dt>
-      <dd>
-        Behind a password, always, and a code from an authenticator app once
-        two-step sign-in is on, under <a href="/security">Security</a>. What
-        is kept is encrypted under a key the password seals; a forgotten
-        password cannot be recovered.
-      </dd>
+      <div class="state-row">
+        <dt>Access</dt>
+        <dd>
+          Behind a password, always, and a code from an authenticator app once
+          two-step sign-in is on, under <a href="/security">Security</a>. What
+          is kept is encrypted under a key the password seals; a forgotten
+          password cannot be recovered.
+        </dd>
+      </div>
 
-      <dt>Sent to us</dt>
-      <dd>Nothing. This copy reports to no one.</dd>
+      <div class="state-row">
+        <dt>Sent to us</dt>
+        <dd>Nothing. This copy reports to no one.</dd>
+      </div>
 
-      <dt>Asked of GitHub</dt>
-      <dd>
-        The latest release's signed list, only when you press Check now above
-        or turn on the daily check. Nothing about this installation or its
-        scans goes with it.
-      </dd>
+      <div class="state-row">
+        <dt>Asked of GitHub</dt>
+        <dd>
+          The latest release's signed list, only when you press Check now above
+          or turn on the daily check. Nothing about this installation or its
+          scans goes with it.
+        </dd>
+      </div>
     </dl>
   </div>
 

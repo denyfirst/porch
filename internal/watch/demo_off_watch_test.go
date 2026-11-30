@@ -204,7 +204,7 @@ func TestWhenTheScheduleLooks(t *testing.T) {
 	if got := s.nextRun(at(9, 0)); !got.Equal(at(9, 5)) {
 		t.Errorf("after the hour, locked: %v", got)
 	}
-	_ = s.Settings.ran("2026-11-30")
+	_ = s.Settings.ran("2026-11-30", Ran{})
 	if got := s.nextRun(at(9, 0)); !got.Equal(at(6, 7).Add(24 * time.Hour)) {
 		t.Errorf("after today's run: %v", got)
 	}
@@ -271,7 +271,7 @@ func TestTheChoiceIsKeptAndOffByDefault(t *testing.T) {
 	if err := s.Choose(true, 7); err != nil {
 		t.Fatal(err)
 	}
-	_ = s.ran("2026-11-30")
+	_ = s.ran("2026-11-30", Ran{Domains: 2, Checks: 8})
 	again := &Settings{Path: path}
 	if err := again.Load(); err != nil || !again.On() || again.Hour() != 7 {
 		t.Errorf("the choice did not survive: on=%v hour=%d %v", again.On(), again.Hour(), err)
@@ -283,12 +283,66 @@ func TestTheChoiceIsKeptAndOffByDefault(t *testing.T) {
 	if err := s.Choose(true, 24); err == nil {
 		t.Error("hour 24 was kept")
 	}
-	for _, bad := range []string{`{"on":true,"hour":6,"domains":["example.org"]}`, `{"on":true,"hour":99}`, `{"on":true,"hour":6,"lastRun":"yesterday"}`, `not json`} {
+	for _, bad := range []string{
+		`{"on":true,"hour":6,"domains":["example.org"]}`, `{"on":true,"hour":99}`, `{"on":true,"hour":6,"lastRun":"yesterday"}`, `not json`,
+		`{"on":true,"hour":6,"ran":{"date":"2026-11-30","domains":2,"checks":8,"notRun":0,"things":3}}`,
+		`{"on":true,"hour":6,"ran":{"date":"2026-11-30","domains":-1,"checks":8,"notRun":0}}`,
+		`{"on":true,"hour":6,"ran":{"date":"2026-11-30","domains":2,"checks":1,"notRun":2}}`,
+	} {
 		_ = os.WriteFile(path, []byte(bad), 0o600)
 		s := &Settings{Path: path}
 		if err := s.Load(); err == nil || s.On() {
 			t.Errorf("%s loaded, on=%v", bad, s.On())
 		}
+	}
+}
+
+// After a restart the page still says how much the last run checked, from
+// the settings file; what it found is not in the file, and the page is told
+// that the run was read back rather than seen.
+func TestARestartRemembersHowMuchARunCheckedAndNotWhatItFound(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "watch.json")
+	a := &api{reply: func(check, _ string) (int, string) {
+		if check == "tls" {
+			return 200, report("weak", "cert.expiring-soon|Certificate expires soon")
+		}
+		if check == "web" {
+			return 429, `{"error":{"code":"target_busy","message":"…"}}`
+		}
+		return 200, clean
+	}}
+	s := newService(t, a, domains{{Name: "example.org"}}, &history{}, &said{})
+	s.Settings = &Settings{Path: path}
+	if err := s.Settings.Load(); err != nil {
+		t.Fatal(err)
+	}
+	res := s.run(context.Background())
+	if res.Things == 0 || res.Checks != 4 || res.NotRun != 1 {
+		t.Fatalf("the run made %+v", res)
+	}
+
+	file, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, never := range []string{"example.org", "things", "domainsWithThings", "sent", "cert.", "weak"} {
+		if strings.Contains(string(file), never) {
+			t.Errorf("the settings file holds %q: %s", never, file)
+		}
+	}
+
+	again := newService(t, a, domains{{Name: "example.org"}}, &history{}, &said{})
+	again.Settings = &Settings{Path: path}
+	if err := again.Settings.Load(); err != nil {
+		t.Fatal(err)
+	}
+	got := again.State().Last
+	want := Result{Date: res.Date, Domains: 1, Checks: 4, NotRun: 1, Remembered: true}
+	if got == nil || *got != want {
+		t.Errorf("after a restart the page is told %+v, want %+v", got, want)
+	}
+	if got := s.State().Last; got == nil || got.Remembered || got.Things != res.Things {
+		t.Errorf("before the restart the page is told %+v, want the run as it was seen", got)
 	}
 }
 
