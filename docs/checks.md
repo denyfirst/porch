@@ -16,8 +16,10 @@ authority for revocation. No service in between learns what is checked.
   break, is what travels to and from you protected, and can strangers reach
   what they should not. Every rule answers one of them; the answer is the
   worst finding among its answers. A question no chosen check reads says
-  *Not checked*, and one its checks could not grade *Not established*, never
-  *No*.
+  *Not checked*, and one its checks could not measure *Not established*,
+  never *No*. A check that measured part of what it reads answers what it
+  measured: a mail check that cannot reach port 25 still says whether
+  someone can send mail as you.
 - **How to fix** is under every finding: what to do, and configuration for
   the servers and records it applies to, with your domain in it. The page
   never writes it to your clipboard: select it and copy it yourself.
