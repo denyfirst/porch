@@ -188,7 +188,7 @@ func printDNS(w io.Writer, r dnsResult) {
 		printDelegation(w, *f)
 	}
 
-	printFindings(w, r.Findings)
+	printFindings(w, r.Findings, r.Domain)
 	printNotes(w, r.Notes, dnsMethodPage)
 }
 

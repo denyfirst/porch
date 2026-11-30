@@ -11,6 +11,16 @@ authority for revocation. No service in between learns what is checked.
 
 ## Reading a report
 
+- **Five questions** open a report of more than one check: can someone send
+  mail as you, can someone pass for you, is anything broken or about to
+  break, is what travels to and from you protected, and can strangers reach
+  what they should not. Every rule answers one of them; the answer is the
+  worst finding among its answers. A question no chosen check reads says
+  *Not checked*, and one its checks could not grade *Not established*, never
+  *No*.
+- **How to fix** is under every finding: what to do, and configuration for
+  the servers and records it applies to, with your domain in it. The page
+  never writes it to your clipboard: select it and copy it yourself.
 - **Findings** are graded. Each names a rule and the standard behind it. The
   worst finding sets the verdict.
 - **Observed** facts are not graded, because no standard sets a line.
