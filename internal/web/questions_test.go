@@ -53,6 +53,11 @@ func TestThePageAsksTheQuestionsTheRulesAnswer(t *testing.T) {
 		`answer.textContent = "Not checked";`,
 		`answer.textContent = "Not established";`,
 		`const found = frame.items.filter((i) => i.f.concern === q.concern);`,
+		// A check answers what it measured: a graded one, or one that withheld
+		// its grade and said which questions it left unanswered. One that
+		// withheld and said nothing more answers none.
+		`if (unanswered && unanswered.includes(q.concern)) return false;`,
+		`return Boolean(data.withheld && unanswered);`,
 		`questionsSay(frame, firstOf);`,
 		`if (f.fix && f.fix.steps) main.appendChild(reportFix(f.fix, target, open));`,
 	} {

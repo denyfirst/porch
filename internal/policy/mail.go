@@ -474,6 +474,14 @@ type MailFinding struct {
 	// as one nothing had been measured about (R4a). Empty where a verdict was
 	// given, and where nothing was graded because nothing was measured.
 	Withheld string `json:"withheld,omitempty"`
+
+	// Unanswered are the questions (advice.go) whose rules fell silent here
+	// because what they read was not read or not reached. A report then
+	// answers the others from what was measured: a network that blocks port
+	// 25 leaves how the exchangers take mail unmeasured, and says nothing
+	// about whether somebody can send mail as the domain, which the records
+	// settle (R4, R25).
+	Unanswered []Concern `json:"unanswered,omitempty"`
 }
 
 // GradeMail applies the rules above.
@@ -908,9 +916,48 @@ func GradeMail(f MailFacts) MailFinding {
 		out.Withheld = strings.Join(withheld, ", and ") + "; why is said below"
 	}
 
+	out.Unanswered = mailUnanswered(f)
+
 	out.Notes = append(out.Notes, describeMail(f)...)
 	out.Notes = append(out.Notes, describeDKIM(f)...)
 	return out
+}
+
+// The rules that read each kind of thing a mail check reads, by what falls
+// silent when it is not read or not reached.
+var (
+	spfRules       = []string{"mail.spf-allows-everybody", "mail.spf-duplicate", "mail.spf-lookup-limit", "mail.spf-void-lookups"}
+	dmarcRules     = []string{"mail.dmarc-absent", "mail.dmarc-duplicate", "mail.dmarc-no-policy", "mail.dmarc-not-enforcing"}
+	mtaSTSRules    = []string{"mail.mta-sts-policy-invalid", "mail.mta-sts-uncovered-exchanger", "mail.mta-sts-exchanger-fails-policy"}
+	exchangerRules = []string{"mail.exchanger-no-starttls", "mail.exchanger-legacy-tls", "mail.exchanger-only-legacy-tls",
+		"mail.open-relay", "mail.mta-sts-exchanger-fails-policy", "mail.dane-exchanger-fails-binding"}
+)
+
+// mailUnanswered is which questions the rules left silent by what was not
+// read or not reached, from the rules themselves: the question a rule
+// answers is said once, in advice.go.
+func mailUnanswered(f MailFacts) []Concern {
+	var silent []string
+	if f.SPFReason != "" || f.SPFUnreadIncludes > 0 {
+		silent = append(silent, spfRules...)
+	}
+	if f.DMARCReason != "" {
+		silent = append(silent, dmarcRules...)
+	}
+	if len(f.DMARCReportTo.Unread()) > 0 {
+		silent = append(silent, "mail.dmarc-reports-unauthorised")
+	}
+	if f.MXReason != "" {
+		silent = append(silent, exchangerRules...)
+		silent = append(silent, "mail.exchanger-is-an-alias", "mail.mta-sts-uncovered-exchanger")
+	}
+	if f.MTASTSReason != "" || (f.MTASTSRecords > 0 && !f.MTASTSPolicyRead) {
+		silent = append(silent, mtaSTSRules...)
+	}
+	if exchangersIncomplete(f) {
+		silent = append(silent, exchangerRules...)
+	}
+	return concernsOf(silent)
 }
 
 // exchangersIncomplete reports whether the domain names exchangers and any of

@@ -66,6 +66,22 @@ func (f Finding) Advice() (Concern, *Fix) {
 	return a.concern, a.fix
 }
 
+// concernsOf is the questions a set of rules answers, each once, in the
+// order a report asks them.
+func concernsOf(rules []string) []Concern {
+	asked := map[Concern]bool{}
+	for _, id := range rules {
+		asked[advised[id].concern] = true
+	}
+	var out []Concern
+	for _, c := range Concerns {
+		if asked[c] {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
 // MarshalJSON writes a finding with the question it answers and its fix.
 func (f Finding) MarshalJSON() ([]byte, error) {
 	type plain Finding
