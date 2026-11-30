@@ -822,7 +822,9 @@ memory only (P6); after a restart it sends one message saying so.
 Its messages are four fixed sentences that carry counts and nothing else: no
 domain, no name, no finding, no verdict. They go only to channels the
 operator wrote into files beside the access file, readable by the service
-alone, and no page can set or read a channel. A Telegram bot is reached at
+alone, and no page can set or read a channel. The page walks through setting
+one up with the guide's own lines to copy, which ask for the token or the
+password on the server. A Telegram bot is reached at
 api.telegram.org on 443, through safedial, with no redirect followed and no
 error passed on, since the bot's token is part of the address. A mail server
 is reached on 465 with TLS, or on 587 with STARTTLS, whose certificate is
@@ -850,7 +852,8 @@ made only where there is a gate and no demonstration),
 `TestTheDemonstrationDoesNotWatch`,
 `TestWatchExistsOnlyBehindThePasswordAndNotOnTheDemonstration`,
 `TestTheWatchPageSaysWhatItSends`,
-`TestTheWatchScriptShowsNoSecretAndKeepsNothing`
+`TestTheWatchScriptShowsNoSecretAndKeepsNothing`,
+`TestWatchWalksThroughSettingAChannelUpWithTheGuidesLines`
 
 ## Input
 
@@ -1870,14 +1873,19 @@ example says which host was asked about.
 ### R26 — The Overview answers as a report answers, from what is kept, and says when it was kept
 
 Behind the password, Overview puts every proven domain against the five
-questions, answered from the newest report each check kept for the domain and
-for every name under it. A report's cards and the table answer with one
+questions, answered from the newest report each check kept for it, with a row
+of its own beneath it for every name under it that something is kept about. A report's cards and the table answer with one
 function, so the two cannot say different things of the same reports (R16,
 R25): a question no kept report reads says "Not checked", one that nothing
 kept could measure "Not established", and a newest report that did not open
-answers nothing and says so (R4). An answer that rests on a name under the
-domain names it. Every row says when its reports were kept, and the page the
-first and last of those dates, so an old answer is not read as today's.
+answers nothing and says so (R4). A cell is its answer: a dot where what reads
+the question measured it in full, a ring where a good answer rests on part
+of it, and a dashed ring where nothing is established, with a key under the
+table, so a partial answer is never drawn as a whole one; why is said on
+hover, to a screen reader and in the report Open draws. Every row says when
+its reports were kept, and the page the first and last of those dates, and
+says when some are more than a month old, so an old answer is not read as
+today's.
 Under the table is what changed between each check's newest report and the
 one kept before it, in History's words; a pair in which either measured
 nothing is not compared, and the page says so. A domain added and not proven
@@ -2222,7 +2230,8 @@ demonstration), `internal/web/assets/app.js` (`updateCommands`,
 `TestTheUpdateCheckExistsOnlyBehindThePassword`,
 `TestTheUpdateCommandsCarryTheReleaseKey`,
 `TestTheBannerUsesOnlyAVersionThatIsAReleaseName`,
-`TestTheUpdatePartsAreOnTheirPages`, `TestTheBannerSaysWhenItsReleaseWasFound`
+`TestTheUpdatePartsAreOnTheirPages`, `TestTheBannerSaysWhenItsReleaseWasFound`,
+`TestAnOldUpdateIsAskedAgainWhereTheDailyCheckIsOn`
 
 ### S19 — An installation keeps its compose file and its data, and nothing it fetched to check them
 
@@ -2234,7 +2243,8 @@ install), `internal/web/assets/app.js` (`updateCommands`)
 `TestAnUpdateLeavesOnlyTheComposeFileAndTheData`,
 `TestWhatEarlierLinesLeftIsRemoved`,
 `TestTheUpdateCommandsLeaveNothingBehind`,
-`TestAServerHoldsTheReleaseAndNothingElse`
+`TestAServerHoldsTheReleaseAndNothingElse`,
+`TestTheUpdateLinesStartWhereTheInstallIsAndOnlyThere`
 
 ---
 

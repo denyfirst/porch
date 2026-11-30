@@ -3376,6 +3376,11 @@ function waitForProof(target, first) {
   file, and a version number that came from a list the release key signed
   and that is used only once it reads as a release name (updateCommands).
   They name no host and nothing found; a version is public.
+
+  And so are the lines on Watch that give a bot or a mail server to porch:
+  fixed text in the page, the same on every installation, which asks for the
+  token or the password on the server, where it is typed. Neither is ever on
+  the page, so neither can be copied from it.
 */
 async function copyRecord(button) {
   const source = document.getElementById(button.dataset.copy);
@@ -3395,7 +3400,7 @@ async function copyRecord(button) {
   setTimeout(() => { button.textContent = "Copy"; }, 1500);
 }
 
-for (const holder of [proofDialog, document.getElementById("domain-record"), document.querySelector("#start .steps"), document.getElementById("update-banner")]) {
+for (const holder of [proofDialog, document.getElementById("domain-record"), document.querySelector("#start .steps"), document.getElementById("update-banner"), document.getElementById("watch-steps"), document.getElementById("watch-mail-steps")]) {
   if (!holder) continue;
   holder.addEventListener("click", event => {
     const button = event.target.closest("[data-copy]");
@@ -4469,42 +4474,31 @@ function overviewOwner(target, domains) {
   return owner;
 }
 
-// overviewRuns groups a domain's kept reports by check and name, newest first
-// in each: the table reads the first of each, and what changed is the first
-// against the second.
+// overviewRuns groups one name's kept reports by check, newest first in
+// each: the table reads the first of each, and what changed is the first
+// against the second. In the order a report draws its checks.
 function overviewRuns(entries) {
   const runs = new Map();
   for (const e of entries) {
-    const key = e.check + "\u0000" + String(e.target).toLowerCase();
-    if (!runs.has(key)) runs.set(key, []);
-    runs.get(key).push(e);
+    if (!runs.has(e.check)) runs.set(e.check, []);
+    runs.get(e.check).push(e);
   }
   const newestFirst = (a, b) => (a.date !== b.date ? (a.date < b.date ? 1 : -1) : b.seq - a.seq);
   const out = [...runs.values()].map((list) => list.sort(newestFirst));
-  // In the order a report draws its checks, then by name.
-  return out.sort((a, b) => CHECK_ORDER.indexOf(a[0].check) - CHECK_ORDER.indexOf(b[0].check) ||
-    String(a[0].target).localeCompare(String(b[0].target)));
+  return out.sort((a, b) => CHECK_ORDER.indexOf(a[0].check) - CHECK_ORDER.indexOf(b[0].check));
 }
 
-// overviewLabel names a check for a domain: its name alone on the domain
-// itself, and the name it ran on under it.
-function overviewLabel(e, domain) {
-  const spec = CHECKS[e.check];
-  const target = String(e.target).toLowerCase();
-  return target === domain ? spec.label : spec.label + " on " + target;
-}
-
-// overviewAnswers is the five answers for one domain, from the newest report
-// of each check on each of its names. A newest report that did not open is a
-// check that measured nothing this page can read: it answers nothing, and
-// says why, rather than leaving its question looking unasked (R4).
-function overviewAnswers(domain, newest, unopened) {
+// overviewAnswers is the five answers for one name, from the newest report
+// of each check on it. A newest report that did not open is a check that
+// measured nothing this page can read: it answers nothing, and says why,
+// rather than leaving its question looking unasked (R4).
+function overviewAnswers(newest, unopened) {
   const reading = newest.map(({ e, r }) => ({
     name: e.check,
     verdict: verdictOf(r.report),
     data: r.report,
-    label: overviewLabel(e, domain),
-  })).concat(unopened.map((e) => ({ name: e.check, verdict: "ungraded", data: {}, label: overviewLabel(e, domain), lost: true })));
+    label: CHECKS[e.check].label,
+  })).concat(unopened.map((e) => ({ name: e.check, verdict: "ungraded", data: {}, label: CHECKS[e.check].label, lost: true })));
   const findings = (r) => (Array.isArray(r.report.findings) ? r.report.findings : []);
   const labels = (list) => list.map((x) => x.label).join(" and ");
   const unmeasured = (missing) => {
@@ -4518,22 +4512,23 @@ function overviewAnswers(domain, newest, unopened) {
   return QUESTIONS.map((q) => {
     const read = reading.filter((x) => q.checks.includes(x.name));
     if (!read.length) {
-      return { q, verdict: "ungraded", answer: "Not checked", why: "No kept report reads this." };
+      return { q, verdict: "ungraded", partial: false, answer: "Not checked", why: "No kept report reads this." };
     }
-    // Each finding with the name it was found on, so an answer that rests
-    // on a name under the domain says which.
     const found = newest.filter(({ e }) => q.checks.includes(e.check))
-      .flatMap(({ e, r }) => findings(r).filter((f) => f && f.concern === q.concern)
-        .map((f) => ({ verdict: f.verdict, title: f.title, on: String(e.target).toLowerCase() })));
+      .flatMap(({ r }) => findings(r).filter((f) => f && f.concern === q.concern));
     const said = questionAnswer(q, read, found);
     let why = "";
     if (said.worst) {
-      why = (said.worst.title || "A rule is broken") + (said.worst.on !== domain ? ", on " + said.worst.on : "") +
-        (said.count > 1 ? ", and " + (said.count - 1) + " more." : ".");
+      why = (said.worst.title || "A rule is broken") + (said.count > 1 ? ", and " + (said.count - 1) + " more." : ".");
     } else if (said.missing.length) {
       why = unmeasured(said.missing);
     }
-    return { q, verdict: said.verdict, answer: said.answer, why };
+    // A good answer that rests on part of what reads it is drawn as one, a
+    // ring rather than a dot: a check that reads the question could not
+    // measure it, and Open shows which (R4, R25). A finding is certain
+    // whatever else could not be measured.
+    const partial = !said.worst && said.verdict !== "ungraded" && said.missing.length > 0;
+    return { q, verdict: said.verdict, partial, answer: said.answer, why };
   });
 }
 
@@ -4565,23 +4560,23 @@ function overviewKept(className, words, dates) {
   return line;
 }
 
-function overviewRow(domain, newest, unopened) {
-  const row = el("tr");
+// overviewRow is one name's row: the domain itself, or a name under it, set
+// in beneath it. Each cell is its answer and nothing more; why is said to a
+// screen reader and on hover, and in full in the report Open draws, so the
+// table reads as answers (reported on 2026-11-30: a sentence under every
+// answer, and two names in one row, read as a page of small print).
+function overviewRow(name, under, newest, unopened) {
+  const row = el("tr", under ? "overview-row overview-row-sub" : "overview-row");
   const head = el("th", "overview-domain");
   head.scope = "row";
-  head.appendChild(el("span", "overview-name", domain));
-  const answers = overviewAnswers(domain, newest, unopened);
+  head.appendChild(el("span", "overview-name", name));
   if (newest.length) {
     head.appendChild(overviewKept("overview-kept", "Kept ", newest.map(({ e }) => e.date).sort()));
-    const names = [...new Set(newest.map(({ e }) => String(e.target).toLowerCase()))].sort();
-    const opens = el("span", "overview-opens");
-    for (const name of names) {
-      const open = el("button", "overview-open", names.length === 1 ? "Open" : "Open " + name);
-      open.type = "button";
-      open.addEventListener("click", () => overviewOpen(name, newest));
-      opens.appendChild(open);
-    }
-    head.appendChild(opens);
+    const open = el("button", "overview-open", "Open");
+    open.type = "button";
+    open.setAttribute("aria-label", "Open the reports kept for " + name);
+    open.addEventListener("click", () => overviewOpen(name, newest));
+    head.appendChild(open);
   } else if (unopened.length) {
     head.appendChild(el("span", "overview-kept", "What is kept did not open"));
   } else {
@@ -4592,11 +4587,13 @@ function overviewRow(domain, newest, unopened) {
   }
   row.appendChild(head);
 
+  const answers = overviewAnswers(newest, unopened);
   for (const a of answers) {
-    const cell = el("td", "overview-cell " + verdictClass("overview-cell", a.verdict));
+    const cell = el("td", "overview-cell " + verdictClass("overview-cell", a.verdict) + (a.partial ? " overview-cell-partial" : ""));
     cell.dataset.label = a.q.short;
+    if (a.why) cell.title = a.why;
     cell.appendChild(el("span", "overview-answer", a.answer));
-    if (a.why) cell.appendChild(el("span", "overview-why", a.why));
+    if (a.why) cell.appendChild(el("span", "visually-hidden", (a.partial ? " In part: " : " ") + a.why));
     row.appendChild(cell);
   }
   const todo = newest.reduce((n, { r }) => n + (Array.isArray(r.report.findings) ? r.report.findings.length : 0), 0);
@@ -4608,11 +4605,11 @@ function overviewRow(domain, newest, unopened) {
 
 // overviewChange is one check on one name whose newest report differs from
 // the one kept before it, said as History says it.
-function overviewChange(domain, e, now, before, previous) {
+function overviewChange(name, e, now, before, previous) {
   const item = el("li", "overview-change");
-  const name = el("p", "overview-change-name");
-  name.appendChild(overviewKept("overview-change-what", domain + ": " + overviewLabel(e, domain) + ", kept ", [e.date]));
-  item.appendChild(name);
+  const heading = el("p", "overview-change-name");
+  heading.appendChild(overviewKept("overview-change-what", name + ": " + CHECKS[e.check].label + ", kept ", [e.date]));
+  item.appendChild(heading);
   item.appendChild(changesBlock(reportChanges(now, before), now, before, previous.date));
   return item;
 }
@@ -4648,21 +4645,34 @@ async function overviewLoad() {
   }
 
   // Each kept report of a check the table reads, under the proven domain it
-  // is about. Names reports grade nothing and answer no question.
-  const owned = new Map(proven.map((d) => [d, []]));
+  // is about and the name it is on. Names reports grade nothing and answer
+  // no question.
+  const owned = new Map(proven.map((d) => [d, new Map()]));
   for (const e of kept) {
     if (!e || typeof e.id !== "string" || !CHECK_ORDER.includes(e.check)) continue;
     const owner = overviewOwner(e.target, proven);
-    if (owner) owned.get(owner).push(e);
+    if (!owner) continue;
+    const name = String(e.target).toLowerCase();
+    const names = owned.get(owner);
+    if (!names.has(name)) names.set(name, []);
+    names.get(name).push(e);
   }
-  const runs = new Map([...owned].map(([d, es]) => [d, overviewRuns(es)]));
+  // Every proven domain has a row, kept or not; a name under it has one of
+  // its own beneath it, where something is kept about it.
+  const groups = [...owned].map(([domain, names]) => ({
+    domain,
+    list: [domain, ...[...names.keys()].filter((n) => n !== domain).sort()]
+      .map((name) => ({ name, runs: overviewRuns(names.get(name) || []) })),
+  }));
 
   // The newest report of each run, and the one before it where there is one.
   const wanted = [];
-  for (const list of runs.values()) {
-    for (const run of list) {
-      wanted.push(run[0]);
-      if (run[1]) wanted.push(run[1]);
+  for (const { list } of groups) {
+    for (const { runs } of list) {
+      for (const run of runs) {
+        wanted.push(run[0]);
+        if (run[1]) wanted.push(run[1]);
+      }
     }
   }
   overviewStatus(wanted.length ? "Opening " + wanted.length + (wanted.length === 1 ? " report…" : " reports…") : "");
@@ -4685,22 +4695,25 @@ async function overviewLoad() {
       (unread === 1 ? "it says is" : "they say is") + " not in this overview. History lists what is kept.");
   }
 
-  // The table: the domains with the most to answer for first.
-  const rows = [];
+  // The table: the domains with the most to answer for first, each followed
+  // by the names under it.
   const dates = [];
-  for (const [domain, list] of runs) {
-    const newest = list.filter((run) => records.has(run[0].id)).map((run) => ({ e: run[0], r: records.get(run[0].id) }));
-    for (const { e } of newest) dates.push(e.date);
-    const unopened = list.filter((run) => !records.has(run[0].id)).map((run) => run[0]);
-    const drawn = overviewRow(domain, newest, unopened);
-    const worst = drawn.answers.reduce((n, a) => Math.max(n, VERDICT_ORDER[a.verdict] || 0), 0);
-    rows.push({ domain, worst, todo: drawn.todo, row: drawn.row });
-  }
-  rows.sort((a, b) => b.worst - a.worst || b.todo - a.todo || a.domain.localeCompare(b.domain));
+  const drawn = groups.map(({ domain, list }) => {
+    const rows = list.map(({ name, runs }) => {
+      const newest = runs.filter((run) => records.has(run[0].id)).map((run) => ({ e: run[0], r: records.get(run[0].id) }));
+      for (const { e } of newest) dates.push(e.date);
+      const unopened = runs.filter((run) => !records.has(run[0].id)).map((run) => run[0]);
+      return overviewRow(name, name !== domain, newest, unopened);
+    });
+    const worst = rows.reduce((n, r) => Math.max(n, ...r.answers.map((a) => VERDICT_ORDER[a.verdict] || 0)), 0);
+    const todo = rows.reduce((n, r) => n + r.todo, 0);
+    return { domain, worst, todo, rows };
+  });
+  drawn.sort((a, b) => b.worst - a.worst || b.todo - a.todo || a.domain.localeCompare(b.domain));
   const head = document.getElementById("overview-head");
   clear(head);
   const headRow = el("tr");
-  const first = el("th", null, "Domain");
+  const first = el("th", null, "Name");
   first.scope = "col";
   headRow.appendChild(first);
   for (const q of QUESTIONS) {
@@ -4715,21 +4728,28 @@ async function overviewLoad() {
   head.appendChild(headRow);
   const body = document.getElementById("overview-rows");
   clear(body);
-  for (const r of rows) body.appendChild(r.row);
+  for (const d of drawn) for (const r of d.rows) body.appendChild(r.row);
   document.getElementById("overview-board").hidden = false;
 
   dates.sort();
-  document.getElementById("overview-lead").textContent =
-    (proven.length === 1 ? "1 proven domain" : proven.length + " proven domains") +
-    (!dates.length
-      ? ". Nothing that opens is kept about " + (proven.length === 1 ? "it" : "them") + " yet: run a check from New check."
-      : dates[0] === dates[dates.length - 1]
-        ? ", answered from the newest report each check kept, on " + dates[0] + "."
-        : ", answered from the newest report each check kept, between " + dates[0] + " and " + dates[dates.length - 1] + ".");
+  let lead = (proven.length === 1 ? "1 proven domain." : proven.length + " proven domains.");
+  if (!dates.length) {
+    lead += " Nothing that opens is kept about " + (proven.length === 1 ? "it" : "them") + " yet: run a check from New check.";
+  } else {
+    lead += " Reports kept " + (dates[0] === dates[dates.length - 1] ? "on " + dates[0] : dates[0] + " to " + dates[dates.length - 1]) + ".";
+    // An answer from a month-old report is said to be one.
+    if (Date.now() - Date.parse(dates[0] + "T00:00:00Z") > OVERVIEW_OLD) {
+      lead += " Some are more than a month old: New check brings a name up to date.";
+    }
+  }
+  document.getElementById("overview-lead").textContent = lead;
   overviewStatus("");
   overviewNote(notes);
-  overviewChanges(runs, records);
+  overviewChanges(groups, records);
 }
+
+// OVERVIEW_OLD is how old a report is before the lead says some are old.
+const OVERVIEW_OLD = 31 * 24 * 60 * 60 * 1000;
 
 // overviewNothingCompared says why nothing is listed under the table, where
 // there is no table.
@@ -4747,46 +4767,47 @@ function overviewNote(notes) {
 // overviewChanges lists every run whose newest report differs from the one
 // kept before it, newest first. A pair where either measured nothing is not
 // compared, and said to be (R4).
-function overviewChanges(runs, records) {
+function overviewChanges(groups, records) {
   const list = document.getElementById("overview-change-list");
   const say = document.getElementById("overview-changes-say");
   clear(list);
   const changed = [];
   let pairs = 0;
   let unmeasured = 0;
-  for (const [domain, domainRuns] of runs) {
-    for (const run of domainRuns) {
-      const now = run[0] && records.get(run[0].id);
-      const before = run[1] && records.get(run[1].id);
-      if (!now || !before) continue;
-      pairs++;
-      const changes = reportChanges(now.report, before.report);
-      if (!changes.measured) {
-        unmeasured++;
-        continue;
+  for (const { list: names } of groups) {
+    for (const { name, runs } of names) {
+      for (const run of runs) {
+        const now = run[0] && records.get(run[0].id);
+        const before = run[1] && records.get(run[1].id);
+        if (!now || !before) continue;
+        pairs++;
+        const changes = reportChanges(now.report, before.report);
+        if (!changes.measured) {
+          unmeasured++;
+          continue;
+        }
+        const verdictMoved = changes.samePolicy && changes.verdictNow !== changes.verdictBefore;
+        if (!changes.appeared.length && !changes.gone.length && !verdictMoved) continue;
+        changed.push({ name, e: run[0], now: now.report, before: before.report, previous: run[1] });
       }
-      const verdictMoved = changes.samePolicy && changes.verdictNow !== changes.verdictBefore;
-      if (!changes.appeared.length && !changes.gone.length && !verdictMoved) continue;
-      changed.push({ domain, e: run[0], now: now.report, before: before.report, previous: run[1] });
     }
   }
   changed.sort((a, b) => (a.e.date !== b.e.date ? (a.e.date < b.e.date ? 1 : -1) : b.e.seq - a.e.seq));
-  for (const c of changed) list.appendChild(overviewChange(c.domain, c.e, c.now, c.before, c.previous));
+  for (const c of changed) list.appendChild(overviewChange(c.name, c.e, c.now, c.before, c.previous));
   list.hidden = changed.length === 0;
 
   let text;
   if (!pairs) {
-    text = "Each check has one report kept so far, so there is nothing yet to compare.";
+    text = "Each check has one report so far; the next one is compared with it.";
   } else if (!changed.length) {
-    text = "Nothing changed: each check's newest report found what the one before it found.";
+    text = "Nothing changed since the report before.";
   } else {
     text = changed.length === 1 ? "1 check found something different from the report before." :
       changed.length + " checks found something different from the report before.";
   }
   if (unmeasured) {
-    text += " " + (unmeasured === 1 ? "1 check was" : unmeasured + " checks were") + " not compared: " +
-      "one of the two reports measured nothing that could be graded, and a finding missing from it " +
-      "was not looked for, which is not the same as gone.";
+    text += " " + (unmeasured === 1 ? "1 check was" : unmeasured + " checks were") +
+      " not compared, because one of its two reports measured nothing.";
   }
   say.textContent = text;
 }
@@ -5430,6 +5451,7 @@ const RELEASE_SIGNER = "releases@denyfirst.dev ssh-ed25519 AAAAC3NzaC1lZDI1NTE5A
 const RELEASE_FINGERPRINT = "SHA256:ut6bginhZ4lZINMSXNDv3vJ6fyvmDHhtnoBJH0/Nr9Y";
 const RELEASE_PAGE = "https://github.com/denyfirst/porch/releases/";
 const RELEASE_LABEL = "org.opencontainers.image.source=https://github.com/denyfirst/porch";
+const RELEASE_IMAGE = "ghcr.io/denyfirst/porch";
 
 // The lines, as pieces a terminal would colour: [class, text], or text.
 function updateCommands(version) {
@@ -5437,7 +5459,11 @@ function updateCommands(version) {
   const dir = "update-" + version;
   const C = t => ["t-c", t], F = t => ["t-f", t], S = t => ["t-s", t], O = t => ["t-o", t];
   return [
-    [C("test"), " ", F("-f"), " docker-compose.yml ", O("&&"), " ", C("mkdir"), " ", F("-p"), " " + dir],
+    // Where the install puts it; and on only where the compose file there
+    // is Porch's, so a paste in another project's folder fetches nothing and
+    // replaces nothing (reported on 2026-11-30).
+    [C("cd"), " ~/porch"],
+    [C("grep"), " ", F("-qs"), " ", S("'" + RELEASE_IMAGE + "@sha256:'"), " docker-compose.yml ", O("&&"), " ", C("mkdir"), " ", F("-p"), " " + dir],
     [C("for"), " f ", C("in"), " docker-compose.yml SHA256SUMS SHA256SUMS.sig", O(";"), " ", C("do"), " ",
       C("curl"), " ", F("-fsSL"), " ", F("-o"), " ", S("\"" + dir + "/${f}\""), " ",
       S("\"" + RELEASE_PAGE + "download/" + version + "/${f}\""), O(";"), " ", C("done")],
@@ -5489,10 +5515,15 @@ function readUpdates(data) {
     tampered: d.tampered === true,
     error: typeof d.error === "string" ? d.error.slice(0, 300) : "",
     checked: checkedWhen(d.checkedAt),
+    checkedAt: typeof d.checkedAt === "string" ? Date.parse(d.checkedAt) || 0 : 0,
   };
 }
 
 const UPDATES_WAIT = 30000;
+
+// UPDATES_FRESH is how old a found release may be before New check asks
+// again, where the daily check is on, rather than show its commands.
+const UPDATES_FRESH = 60 * 60 * 1000;
 
 async function updatesRequest(method, path, body) {
   const abort = new AbortController();
@@ -5578,7 +5609,8 @@ function showUpdateBanner(state) {
   const note = document.getElementById("update-note");
   clear(note);
   for (const piece of [
-    "Run them on the server, in the folder the compose file is in. They download " + state.latest +
+    "Run them on the server. The first line goes to ~/porch, where the install puts it; if yours is " +
+      "elsewhere, change that line. They go on only where the compose file is Porch's, and download " + state.latest +
       "'s compose file and signed list into ", ["update-" + state.latest],
     ", check the signature with the key written into this page and that the list is " + state.latest +
       "'s, and only then put the new compose file in place of the one in use and restart. Once it has " +
@@ -5597,7 +5629,23 @@ function showUpdateBanner(state) {
 
 const updateBanner = document.getElementById("update-banner");
 if (updateBanner && !DEMO_SITE) {
-  updatesRequest("GET", "/api/v1/updates").then(showUpdateBanner, () => {
+  updatesRequest("GET", "/api/v1/updates").then(async (state) => {
+    // A release the daily check found more than an hour ago may not be the
+    // newest any more, and its commands would install the one before it: on
+    // 2026-11-30 the morning's check offered a release that had been
+    // replaced by the time somebody opened this page, and the update took
+    // two rounds. Where the operator let the installation ask daily, it asks
+    // again before showing commands; where they did not, it never asks by
+    // itself, and the banner says when its answer was found.
+    if (state.daily && state.newer && state.checkedAt && Date.now() - state.checkedAt > UPDATES_FRESH) {
+      try {
+        state = await updatesRequest("POST", "/api/v1/updates/check");
+      } catch {
+        // The earlier answer is shown, with the time it was found.
+      }
+    }
+    showUpdateBanner(state);
+  }, () => {
     // No answer is no banner: this page is for checking names, and whether
     // the installation could say is shown under This installation.
   });
@@ -5716,13 +5764,14 @@ function readWatch(data) {
     sent: d.last.sent === true,
   } : null;
   const next = typeof d.next === "string" && /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/.exec(d.next);
+  const nextAt = next ? Date.parse(d.next) || 0 : 0;
   return {
     on: d.on === true,
     hour: Number.isInteger(d.hour) && d.hour >= 0 && d.hour <= 23 ? d.hour : 6,
     lastRun: dayOf(d.lastRun),
     running: d.running === true,
     last,
-    next: next ? next[1] + " " + next[2] + " UTC" : "",
+    next: nextAt ? watchWhen(nextAt) : next ? next[1] + " " + next[2] + " UTC" : "",
     channels: (Array.isArray(d.channels) ? d.channels : [])
       .filter((c) => c && WATCH_CHANNELS.includes(c.name))
       .map((c) => ({
@@ -5769,12 +5818,31 @@ async function watchRequest(method, path, body) {
   return data;
 }
 
-// watchLocal says what an hour in UTC is where this browser is, today.
-function watchLocal(hour) {
+// Times on Watch are said as they are where this browser is, on a 24-hour
+// clock, with the time in UTC beside them where the two differ: the
+// installation keeps its hour in UTC, and an hour said only in UTC read as
+// the wrong one in Baku (asked for on 2026-11-30).
+const pad2 = (n) => String(n).padStart(2, "0");
+
+// watchHourSays names a UTC hour, today.
+function watchHourSays(hour) {
   const now = new Date();
   const at = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), hour));
-  const local = String(at.getHours()).padStart(2, "0") + ":" + String(at.getMinutes()).padStart(2, "0");
-  return local === String(hour).padStart(2, "0") + ":00" ? "" : "That is " + local + " where this browser is.";
+  const local = pad2(at.getHours()) + ":" + pad2(at.getMinutes());
+  const utc = pad2(hour) + ":00 UTC";
+  return at.getTimezoneOffset() === 0 ? utc : local + " (" + utc + ")";
+}
+
+// watchWhen names a moment: its date and time here, and the time in UTC.
+function watchWhen(ms) {
+  const d = new Date(ms);
+  const local = d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()) + " " + pad2(d.getHours()) + ":" + pad2(d.getMinutes());
+  return d.getTimezoneOffset() === 0 ? local + " UTC" : local + " (" + pad2(d.getUTCHours()) + ":" + pad2(d.getUTCMinutes()) + " UTC)";
+}
+
+// watchLocal says which clock the hours are on, where it is not UTC.
+function watchLocal() {
+  return new Date().getTimezoneOffset() === 0 ? "" : "Times are this browser's, on a 24-hour clock.";
 }
 
 function watchLastSays(state) {
@@ -5804,7 +5872,7 @@ function showWatch(state) {
   hour.value = String(state.hour);
   hour.dataset.was = String(state.hour);
   hour.disabled = false;
-  document.getElementById("watch-local").textContent = watchLocal(state.hour);
+  document.getElementById("watch-local").textContent = watchLocal();
   document.getElementById("watch-last").textContent = state.running ? "Running now. The checks are spaced apart, so a run takes a few minutes." : watchLastSays(state);
   document.getElementById("watch-next").textContent = state.on ? (state.next || "Once somebody has signed in.") : "When it is on.";
   document.getElementById("watch-run").disabled = state.running;
@@ -5819,6 +5887,15 @@ function showWatch(state) {
     list.appendChild(item);
   }
   document.getElementById("watch-test").disabled = !state.channels.some((c) => c.configured);
+
+  // Where the Telegram steps have got to, from what the installation says
+  // of the file; never from anything it holds.
+  const tg = state.channels.find((c) => c.name === "Telegram");
+  const step = document.getElementById("watch-telegram-state");
+  step.textContent = tg && tg.configured ? "Done: Telegram is configured. Press Send a test message above to see it work."
+    : tg && tg.problem ? "Step 3 is not done yet: " + tg.problem
+    : "Not set up yet. Four steps, about two minutes.";
+  step.className = "watch-step-state " + (tg && tg.configured ? "watch-step-done" : "watch-step-todo");
   const problem = document.getElementById("watch-send-problem");
   problem.textContent = state.sendProblem ? "The last message did not reach every channel. " + state.sendProblem : "";
   problem.hidden = !state.sendProblem;
@@ -5837,7 +5914,7 @@ if (watchBox && !DEMO_SITE) {
   const on = document.getElementById("watch-switch");
   const hour = document.getElementById("watch-hour");
   for (let h = 0; h < 24; h++) {
-    const option = el("option", null, String(h).padStart(2, "0") + ":00 UTC");
+    const option = el("option", null, watchHourSays(h));
     option.value = String(h);
     hour.appendChild(option);
   }

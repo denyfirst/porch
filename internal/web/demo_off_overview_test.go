@@ -43,6 +43,7 @@ func TestTheOverviewIsAPartOfTheWorkspace(t *testing.T) {
 		`<thead id="overview-head"></thead>`,
 		`<tbody id="overview-rows"></tbody>`,
 		`<ol class="overview-change-list" id="overview-change-list" hidden></ol>`,
+		`<span class="overview-key overview-key-part">`,
 		`id="overview-report"`,
 	} {
 		if !strings.Contains(page, want) {
@@ -68,15 +69,20 @@ func TestTheOverviewIsAPartOfTheWorkspace(t *testing.T) {
 func TestTheOverviewAnswersAsAReportAnswers(t *testing.T) {
 	module := overviewModule(t)
 	for _, want := range []string{
-		// The newest of each check on each name, read in a report's order.
-		`const newest = list.filter((run) => records.has(run[0].id)).map((run) => ({ e: run[0], r: records.get(run[0].id) }));`,
-		`return out.sort((a, b) => CHECK_ORDER.indexOf(a[0].check) - CHECK_ORDER.indexOf(b[0].check) ||`,
+		// The newest of each check on each name, read in a report's order,
+		// a row for each name: the domain, and each name under it beneath.
+		`const newest = runs.filter((run) => records.has(run[0].id)).map((run) => ({ e: run[0], r: records.get(run[0].id) }));`,
+		`return out.sort((a, b) => CHECK_ORDER.indexOf(a[0].check) - CHECK_ORDER.indexOf(b[0].check));`,
+		`return overviewRow(name, name !== domain, newest, unopened);`,
 		// Answered by the cards' own function, with the cards' own verdict.
 		`verdict: verdictOf(r.report),`,
 		`const said = questionAnswer(q, read, found);`,
-		`.flatMap(({ e, r }) => findings(r).filter((f) => f && f.concern === q.concern)`,
-		// An answer resting on a name under the domain says which.
-		`(said.worst.on !== domain ? ", on " + said.worst.on : "")`,
+		`.flatMap(({ r }) => findings(r).filter((f) => f && f.concern === q.concern));`,
+		// A good answer that rests on part of what reads it is drawn as one.
+		`const partial = !said.worst && said.verdict !== "ungraded" && said.missing.length > 0;`,
+		`(a.partial ? " overview-cell-partial" : "")`,
+		// A cell is its answer; why is said to a screen reader and on hover.
+		`if (a.why) cell.appendChild(el("span", "visually-hidden", (a.partial ? " In part: " : " ") + a.why));`,
 		// The dates a row and the page give are those of the newest reports.
 		`for (const { e } of newest) dates.push(e.date);`,
 		// Every row says when what it rests on was kept.
@@ -87,7 +93,9 @@ func TestTheOverviewAnswersAsAReportAnswers(t *testing.T) {
 		`const changes = reportChanges(now.report, before.report);`,
 		`item.appendChild(changesBlock(reportChanges(now, before), now, before, previous.date));`,
 		`if (!changes.measured) {`,
-		"was not looked for, which is not the same as gone.",
+		" not compared, because one of its two reports measured nothing.",
+		// A month-old answer is said to be one.
+		`lead += " Some are more than a month old: New check brings a name up to date.";`,
 		// A report that did not open is said, not passed over, and the
 		// questions it would have answered say why they have no answer.
 		`could not be opened, and what `,
