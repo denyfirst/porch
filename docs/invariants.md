@@ -1804,7 +1804,11 @@ strangers can reach what they should not. Both travel in each finding's JSON,
 so the pages, a saved report and the command line say the same. A report of
 more than one check opens with the five answers. A question no chosen check
 reads says "Not checked", and one its checks could not grade "Not
-established", never "No" (R4). Each finding carries its fix, with the domain
+established", never "No" (R4). A check that measured part of what it reads
+says which questions it left unanswered, from the rules that fell silent, and
+the others are answered from what it measured: a mail check that cannot
+reach port 25 where it ran still answers whether someone can send mail as the
+domain, which the records settle. Each finding carries its fix, with the domain
 filled into its examples, printed open on paper and printed in the terminal
 (R16). None of it is written to the clipboard: with the domain in it, an
 example says which host was asked about.
@@ -1816,6 +1820,7 @@ example says which host was asked about.
 *Guarded by:* `TestEveryRuleSaysWhatItAnswersAndHowToFixIt`,
 `TestEveryFixIsAStepAndEveryExampleIsCopyable`,
 `TestAFindingCarriesItsQuestionAndFix`,
+`TestAMailCheckSaysWhichQuestionsItCouldNotAnswer`,
 `TestThePageAsksTheQuestionsTheRulesAnswer`,
 `TestAFindingIsPrintedWithItsFix`, `TestTheReportIsOfferedInOneFormatOnly`
 

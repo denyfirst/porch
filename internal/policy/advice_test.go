@@ -152,3 +152,60 @@ func TestAFindingCarriesItsQuestionAndFix(t *testing.T) {
 		t.Errorf("a finding no rule speaks for gained a question or a fix: %s", body)
 	}
 }
+
+// A mail check whose exchangers could not be reached still answers whether
+// somebody can send mail as the domain, which the records settle; it says it
+// left unanswered what the exchangers would have: how mail travels, whether
+// one relays for strangers, and whether a sender can deliver. A record that
+// could not be read leaves its own question unanswered instead (R4, R25).
+func TestAMailCheckSaysWhichQuestionsItCouldNotAnswer(t *testing.T) {
+	reached := GradeMail(exchangerFacts(good("mx1.example.net")))
+	if len(reached.Unanswered) != 0 {
+		t.Errorf("a domain measured in full left %v unanswered", reached.Unanswered)
+	}
+
+	// Port 25 blocked where the scan ran: the shape per-01 gives.
+	blocked := exchangerFacts(ExchangerTLS{Host: "mx1.example.net"})
+	got := GradeMail(blocked)
+	if got.Withheld == "" {
+		t.Fatal("a domain whose exchanger was not reached was graded; this test reads nothing")
+	}
+	want := []Concern{Breaks, InTransit, OpenToStrangers}
+	if strings.Join(concernNames(got.Unanswered), " ") != strings.Join(concernNames(want), " ") {
+		t.Errorf("an unreached exchanger left %v unanswered, want %v", got.Unanswered, want)
+	}
+
+	unread := exchangerFacts(good("mx1.example.net"))
+	unread.SPFReason = "the lookup timed out"
+	got = GradeMail(unread)
+	if !containsConcern(got.Unanswered, SendAsYou) {
+		t.Errorf("an SPF policy that was not read left %v unanswered, and not whether mail can be sent as the domain", got.Unanswered)
+	}
+
+	// The rule lists name rules that exist, or a question would fall out of
+	// the answer without a word: concernsOf drops a name nothing speaks for.
+	for _, list := range [][]string{spfRules, dmarcRules, mtaSTSRules, exchangerRules} {
+		for _, id := range list {
+			if _, ok := advised[id]; !ok {
+				t.Errorf("%s is listed as a mail rule and nothing speaks for it", id)
+			}
+		}
+	}
+}
+
+func concernNames(list []Concern) []string {
+	var out []string
+	for _, c := range list {
+		out = append(out, string(c))
+	}
+	return out
+}
+
+func containsConcern(list []Concern, c Concern) bool {
+	for _, x := range list {
+		if x == c {
+			return true
+		}
+	}
+	return false
+}

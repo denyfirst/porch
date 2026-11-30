@@ -2486,7 +2486,7 @@ document.addEventListener("click", (event) => {
 const QUESTIONS = [
   { concern: "send-as-you", ask: "Can someone send mail as you?", checks: ["mail"],
     says: { insecure: "Yes", weak: "Partly", strong: "No" } },
-  { concern: "pass-for-you", ask: "Can someone pass for you?", checks: ["tls", "dns"],
+  { concern: "pass-for-you", ask: "Can someone pass for you, or take your name?", checks: ["tls", "dns"],
     says: { insecure: "Yes", weak: "Partly", strong: "No" } },
   { concern: "breaks", ask: "Is anything broken, or about to break?", checks: ["tls", "dns", "mail"],
     says: { insecure: "Broken", weak: "At risk", strong: "No" } },
@@ -2523,9 +2523,20 @@ function questionsSay(frame, firstOf) {
       continue;
     }
 
+    // A check answers a question when it graded, or measured and withheld
+    // its grade while saying which questions it left unanswered, and this is
+    // not one of them. A check that withheld its grade and said nothing more
+    // answers none: what it did not measure is not known (R4).
+    const answers = (e) => {
+      const data = e.data || {};
+      const unanswered = Array.isArray(data.unanswered) ? data.unanswered : null;
+      if (unanswered && unanswered.includes(q.concern)) return false;
+      if (e.verdict && e.verdict !== "ungraded") return true;
+      return Boolean(data.withheld && unanswered);
+    };
     const found = frame.items.filter((i) => i.f.concern === q.concern);
-    const graded = reading.filter((e) => e.verdict && e.verdict !== "ungraded");
-    const missing = reading.filter((e) => !e.verdict || e.verdict === "ungraded");
+    const graded = reading.filter(answers);
+    const missing = reading.filter((e) => !answers(e));
     if (found.length) {
       const worst = found.reduce((a, b) => ((VERDICT_ORDER[b.f.verdict] || 0) > (VERDICT_ORDER[a.f.verdict] || 0) ? b : a));
       const verdict = VERDICTS.includes(worst.f.verdict) ? worst.f.verdict : "weak";
@@ -2541,12 +2552,12 @@ function questionsSay(frame, firstOf) {
     } else if (!graded.length) {
       card.className = "report-question report-question-ungraded";
       answer.textContent = "Not established";
-      why.textContent = labels(missing) + " could not grade it, so no answer is given.";
+      why.textContent = labels(missing) + " could not measure it, so no answer is given.";
     } else {
       card.className = "report-question " + verdictClass("report-question", "strong");
       answer.textContent = q.says.strong;
       why.textContent = "No rule broken in what " + labels(graded) + " read." +
-        (missing.length ? " " + labels(missing) + " graded nothing." : "");
+        (missing.length ? " " + labels(missing) + " could not measure it." : "");
     }
   }
 }

@@ -310,6 +310,10 @@ type Result struct {
 	// as policy.MailFinding does.
 	Withheld string `json:"withheld,omitempty"`
 
+	// Unanswered are the questions whose rules fell silent for what was not
+	// read or reached, as policy.MailFinding says them.
+	Unanswered []policy.Concern `json:"unanswered,omitempty"`
+
 	// Observed is what the lookups established, kept so a reader can check a
 	// verdict against the evidence rather than taking it on trust.
 	Observed *policy.MailFacts `json:"observed,omitempty"`
@@ -376,14 +380,15 @@ func (s *Scanner) Scan(ctx context.Context, domain string) (*Result, error) {
 	graded := policy.GradeMail(facts)
 
 	return &Result{
-		Domain:   domain,
-		Policy:   policy.MailVersion,
-		Verdict:  graded.Verdict,
-		Findings: graded.Findings,
-		Notes:    graded.Notes,
-		Withheld: graded.Withheld,
-		Observed: &facts,
-		Duration: s.now().Sub(started),
+		Domain:     domain,
+		Policy:     policy.MailVersion,
+		Verdict:    graded.Verdict,
+		Findings:   graded.Findings,
+		Notes:      graded.Notes,
+		Withheld:   graded.Withheld,
+		Unanswered: graded.Unanswered,
+		Observed:   &facts,
+		Duration:   s.now().Sub(started),
 	}, nil
 }
 
