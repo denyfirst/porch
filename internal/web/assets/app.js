@@ -5687,3 +5687,217 @@ if (updatesCheck && !DEMO_SITE) {
     }
   });
 }
+
+/*
+  Watch, on an installation behind a password.
+
+  The schedule, what it last found as numbers, and whether each channel is
+  there and works, asked for once the page has loaded, through the gate. The
+  page never sees a token, a password or an address: the channels are files
+  on the server, and the answer says only their name and state. Everything is
+  drawn with textContent, and nothing is kept in the browser.
+*/
+const watchBox = document.getElementById("watch");
+const WATCH_DAY = /^\d{4}-\d{2}-\d{2}$/;
+const WATCH_CHANNELS = ["Telegram", "Mail"];
+
+// readWatch takes what this page needs from the answer, and nothing more.
+function readWatch(data) {
+  const d = data && typeof data === "object" ? data : {};
+  const dayOf = (v) => (typeof v === "string" && WATCH_DAY.test(v) ? v : "");
+  const n = (v) => (Number.isInteger(v) && v >= 0 ? v : 0);
+  const last = d.last && typeof d.last === "object" ? {
+    date: dayOf(d.last.date),
+    domains: n(d.last.domains),
+    checks: n(d.last.checks),
+    notRun: n(d.last.notRun),
+    things: n(d.last.things),
+    withThings: n(d.last.domainsWithThings),
+    sent: d.last.sent === true,
+  } : null;
+  const next = typeof d.next === "string" && /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/.exec(d.next);
+  return {
+    on: d.on === true,
+    hour: Number.isInteger(d.hour) && d.hour >= 0 && d.hour <= 23 ? d.hour : 6,
+    lastRun: dayOf(d.lastRun),
+    running: d.running === true,
+    last,
+    next: next ? next[1] + " " + next[2] + " UTC" : "",
+    channels: (Array.isArray(d.channels) ? d.channels : [])
+      .filter((c) => c && WATCH_CHANNELS.includes(c.name))
+      .map((c) => ({
+        name: c.name,
+        configured: c.configured === true,
+        problem: typeof c.problem === "string" ? c.problem.slice(0, 300) : "",
+      })),
+    sendProblem: typeof d.sendProblem === "string" ? d.sendProblem.slice(0, 300) : "",
+  };
+}
+
+async function watchRequest(method, path, body) {
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), UPDATES_WAIT);
+  let response;
+  try {
+    response = await fetch(path, {
+      method,
+      headers: body ? { "Content-Type": "application/json" } : {},
+      body: body ? JSON.stringify(body) : undefined,
+      credentials: "same-origin",
+      cache: "no-store",
+      signal: abort.signal,
+    });
+  } catch {
+    throw new Error("The installation could not be reached. Try again.");
+  } finally {
+    clearTimeout(timer);
+  }
+  if (response.status === 401) {
+    window.location.assign("/login");
+    throw new Error("Sign in to use this installation.");
+  }
+  let data = null;
+  try {
+    data = await response.json();
+  } catch {
+    throw new Error("The installation sent something this page could not read.");
+  }
+  if (!response.ok) {
+    const error = data && data.error ? data.error : {};
+    throw new Error(typeof error.message === "string" ? error.message : "The installation did not answer as expected.");
+  }
+  return data;
+}
+
+// watchLocal says what an hour in UTC is where this browser is, today.
+function watchLocal(hour) {
+  const now = new Date();
+  const at = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), hour));
+  const local = String(at.getHours()).padStart(2, "0") + ":" + String(at.getMinutes()).padStart(2, "0");
+  return local === String(hour).padStart(2, "0") + ":00" ? "" : "That is " + local + " where this browser is.";
+}
+
+function watchLastSays(state) {
+  const r = state.last;
+  if (!r) return state.lastRun ? "On " + state.lastRun + "." : "None yet.";
+  if (!r.domains) return "On " + r.date + ": no proven domain to check. Domains proves one.";
+  const parts = [
+    "On " + r.date + ": " + r.domains + (r.domains === 1 ? " domain, " : " domains, ") +
+      r.checks + (r.checks === 1 ? " check." : " checks."),
+  ];
+  if (r.notRun) parts.push(r.notRun + (r.notRun === 1 ? " check" : " checks") + " could not run.");
+  parts.push(r.things
+    ? r.things + (r.things === 1 ? " thing" : " things") + " to look at on " + r.withThings +
+      (r.withThings === 1 ? " domain" : " domains") + (r.sent ? ", and a message was sent." : ", and no message could be sent.")
+    : "Nothing new to look at.");
+  return parts.join(" ");
+}
+
+let watchPoll = null;
+
+function showWatch(state) {
+  const on = document.getElementById("watch-switch");
+  const hour = document.getElementById("watch-hour");
+  on.checked = state.on;
+  on.disabled = false;
+  document.getElementById("watch-switch-state").textContent = state.on ? "On." : "Off.";
+  hour.value = String(state.hour);
+  hour.dataset.was = String(state.hour);
+  hour.disabled = false;
+  document.getElementById("watch-local").textContent = watchLocal(state.hour);
+  document.getElementById("watch-last").textContent = state.running ? "Running now. The checks are spaced apart, so a run takes a few minutes." : watchLastSays(state);
+  document.getElementById("watch-next").textContent = state.on ? (state.next || "Once somebody has signed in.") : "When it is on.";
+  document.getElementById("watch-run").disabled = state.running;
+
+  const list = document.getElementById("watch-channels");
+  clear(list);
+  for (const c of state.channels) {
+    const item = el("li", "watch-channel");
+    item.appendChild(el("span", "watch-channel-name", c.name));
+    item.appendChild(el("span", "watch-channel-state " + (c.configured ? "watch-channel-on" : "watch-channel-off"),
+      c.configured ? "Configured." : c.problem ? "Not used: " + c.problem : "Not configured."));
+    list.appendChild(item);
+  }
+  document.getElementById("watch-test").disabled = !state.channels.some((c) => c.configured);
+  const problem = document.getElementById("watch-send-problem");
+  problem.textContent = state.sendProblem ? "The last message did not reach every channel. " + state.sendProblem : "";
+  problem.hidden = !state.sendProblem;
+
+  // While a run is under way, ask again every ten seconds until it ends.
+  clearTimeout(watchPoll);
+  if (state.running) {
+    watchPoll = setTimeout(() => {
+      watchRequest("GET", "/api/v1/watch").then((d) => showWatch(readWatch(d)), () => {});
+    }, 10000);
+  }
+}
+
+if (watchBox && !DEMO_SITE) {
+  const status = document.getElementById("watch-status");
+  const on = document.getElementById("watch-switch");
+  const hour = document.getElementById("watch-hour");
+  for (let h = 0; h < 24; h++) {
+    const option = el("option", null, String(h).padStart(2, "0") + ":00 UTC");
+    option.value = String(h);
+    hour.appendChild(option);
+  }
+
+  watchRequest("GET", "/api/v1/watch").then((d) => {
+    status.textContent = "";
+    showWatch(readWatch(d));
+  }, (err) => {
+    status.textContent = err.message;
+  });
+
+  const choose = async (wantOn, wantHour, undo) => {
+    on.disabled = true;
+    hour.disabled = true;
+    try {
+      showWatch(readWatch(await watchRequest("POST", "/api/v1/watch/settings", { on: wantOn, hour: wantHour })));
+      status.textContent = "";
+    } catch (err) {
+      // Not kept is shown as not kept.
+      undo();
+      status.textContent = err.message;
+    } finally {
+      on.disabled = false;
+      hour.disabled = false;
+    }
+  };
+  on.addEventListener("change", () => {
+    const was = !on.checked;
+    choose(on.checked, Number(hour.value), () => { on.checked = was; });
+  });
+  hour.addEventListener("change", () => {
+    const was = hour.dataset.was || hour.value;
+    choose(on.checked, Number(hour.value), () => { hour.value = was; });
+  });
+
+  const run = document.getElementById("watch-run");
+  run.addEventListener("click", async () => {
+    run.disabled = true;
+    try {
+      showWatch(readWatch(await watchRequest("POST", "/api/v1/watch/run")));
+      status.textContent = "";
+    } catch (err) {
+      status.textContent = err.message;
+      run.disabled = false;
+    }
+  });
+
+  const test = document.getElementById("watch-test");
+  const testStatus = document.getElementById("watch-test-status");
+  test.addEventListener("click", async () => {
+    test.disabled = true;
+    testStatus.textContent = "Sending…";
+    try {
+      const d = await watchRequest("POST", "/api/v1/watch/test");
+      const results = readWatch({ channels: d && d.channels }).channels;
+      testStatus.textContent = results.map((c) => c.name + ": " + (c.problem ? c.problem : "sent.")).join(" ");
+    } catch (err) {
+      testStatus.textContent = err.message;
+    } finally {
+      test.disabled = false;
+    }
+  });
+}

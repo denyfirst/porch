@@ -58,6 +58,7 @@ import (
 	"github.com/denyfirst/porch/internal/updates"
 	"github.com/denyfirst/porch/internal/vault"
 	"github.com/denyfirst/porch/internal/verify"
+	"github.com/denyfirst/porch/internal/watch"
 	"github.com/denyfirst/porch/internal/web"
 	"github.com/denyfirst/porch/internal/zonenames"
 )
@@ -622,6 +623,7 @@ func run() int {
 	// beside the access file, and read back only through the gate. Without
 	// one nothing of the sort exists: no vault, no route to one.
 	var gate *access.Gate
+	var watcher *watch.Service
 	if *accessFile != "" {
 		gate = access.NewGate(*accessFile, web.PublicPaths())
 		if setupCode != "" {
@@ -635,6 +637,36 @@ func run() int {
 		api.RememberProof(domains)
 		root.Handle("/api/v1/domains", domains.Handler())
 		root.Handle("/api/v1/domains/", domains.Handler())
+
+		// Watch: the four checks on every proven domain once a day, through
+		// the API above and every guard in it, while somebody has signed in
+		// since start; a message through the operator's own Telegram bot or
+		// mail server that something needs looking at, and nothing about
+		// what. Its channels are files the operator writes beside the access
+		// file, never a page. Not on the demonstration (N6).
+		if !demo.Enabled {
+			dir := filepath.Dir(*accessFile)
+			channels, states := watch.LoadChannels(dir, roots)
+			for _, st := range states {
+				if st.Problem != "" {
+					fmt.Fprintln(os.Stderr, "porchd: Watch cannot use "+st.Problem)
+				}
+			}
+			watcher = &watch.Service{
+				API:           api,
+				Domains:       domains,
+				History:       history,
+				Unlocked:      gate.Unlocked,
+				Settings:      &watch.Settings{Path: filepath.Join(dir, "watch.json")},
+				Channels:      channels,
+				ChannelStates: states,
+			}
+			if err := watcher.Settings.Load(); err != nil {
+				fmt.Fprintln(os.Stderr, "porchd: "+err.Error()+"; Watch stays off")
+			}
+			root.Handle("/api/v1/watch", watcher.Handler())
+			root.Handle("/api/v1/watch/", watcher.Handler())
+		}
 	}
 
 	// Whether a newer signed release exists, asked of GitHub only when the
@@ -807,6 +839,12 @@ func run() int {
 	// on, and stops with the service.
 	if releases != nil {
 		go releases.Run(ctx)
+	}
+
+	// Watch, which checks nothing until the operator turns it on and
+	// somebody signs in, and stops with the service.
+	if watcher != nil {
+		go watcher.Run(ctx)
 	}
 
 	// Closed when the periodic writer has stopped, so the final write below is

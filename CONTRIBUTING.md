@@ -217,6 +217,7 @@ comm -23 /tmp/cited /tmp/defined     # must be empty
 | `internal/vault` | the reports an installation keeps, encrypted under the key that password seals |
 | `internal/sshsig` | checks an SSH signature as `ssh-keygen -Y verify` does, for one key type, one hash and one key |
 | `internal/updates` | says whether a newer signed release exists, when the operator asks or daily if they chose it; installs nothing |
+| `internal/watch` | runs the four checks on every proven domain once a day while the installation is unlocked, through the API and its guards, and says through the operator's own Telegram bot or mail server that something needs looking at, never what |
 | `internal/web` | the pages |
 | `internal/promises` | what each product adds to what denyfirst undertakes, which denyfirst/site carries (N14) |
 | `docs/invariants.md` | every guard above, where it is enforced, and its tests |

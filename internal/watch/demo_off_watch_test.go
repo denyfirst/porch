@@ -1,0 +1,346 @@
+//go:build !demo
+
+package watch
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/denyfirst/porch/internal/vault"
+)
+
+func proven(b bool) *bool { return &b }
+
+func report(verdict string, findings ...string) string {
+	var fs []map[string]string
+	for _, f := range findings {
+		rule, title, _ := strings.Cut(f, "|")
+		fs = append(fs, map[string]string{"ruleId": rule, "title": title, "verdict": "weak"})
+	}
+	body, _ := json.Marshal(map[string]any{"verdict": verdict, "policy": "porch-tls-v9", "findings": fs, "host": "secret.example.org"})
+	return string(body)
+}
+
+// ── What runs ───────────────────────────────────────────────────────────
+
+// A run asks the API what the page would ask: each of the four checks, by
+// POST, with a JSON body naming the domain and nothing else, under a key of
+// its own in the per-address budget. A domain known to be unproven is not
+// asked about at all.
+func TestARunAsksTheAPIAsThePageWould(t *testing.T) {
+	a := &api{reply: func(string, string) (int, string) { return 200, clean }}
+	d := domains{
+		{Name: "example.org", Proven: proven(true)},
+		{Name: "example.net"},
+		{Name: "never.example", Proven: proven(false)},
+	}
+	s := newService(t, a, d, &history{}, nil)
+	res := s.run(context.Background())
+
+	if res.Domains != 2 || res.Checks != 8 || res.NotRun != 0 {
+		t.Errorf("a run of two domains made %+v", res)
+	}
+	var paths []string
+	for _, q := range a.asked {
+		if q.method != http.MethodPost || q.contentType != "application/json" || q.remote != "watch" {
+			t.Errorf("asked %+v, not as the page asks", q)
+		}
+		if q.target == "never.example" {
+			t.Error("a domain known to be unproven was checked")
+		}
+		paths = append(paths, q.path+" "+q.target)
+	}
+	want := []string{
+		"/api/v1/tls/scan example.org", "/api/v1/web/scan example.org", "/api/v1/mail/scan example.org", "/api/v1/dns/scan example.org",
+		"/api/v1/tls/scan example.net", "/api/v1/web/scan example.net", "/api/v1/mail/scan example.net", "/api/v1/dns/scan example.net",
+	}
+	if strings.Join(paths, ",") != strings.Join(want, ",") {
+		t.Errorf("asked\n%s\nwant\n%s", strings.Join(paths, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+// What a run counts as new: every finding where nothing was known, every
+// finding that appeared, a verdict that got worse under the same rule set, a
+// domain that stopped answering, and a domain whose proof has gone. A finding
+// that went away is not something to look at.
+func TestWhatARunCountsAsNew(t *testing.T) {
+	before := func(r string) *reading { x := read([]byte(r)); return &x }
+	for _, c := range []struct {
+		name   string
+		before *reading
+		now    string
+		want   int
+	}{
+		{"nothing known before", nil, report("weak", "a|A", "b|B"), 2},
+		{"nothing measured before", before(`{"findings":[]}`), report("weak", "a|A"), 1},
+		{"the same", before(report("weak", "a|A")), report("weak", "a|A"), 0},
+		{"one appeared", before(report("weak", "a|A")), report("insecure", "a|A", "b|B"), 1},
+		{"one went away", before(report("weak", "a|A", "b|B")), report("weak", "a|A"), 0},
+		{"worse, nothing new", before(report("strong")), report("weak"), 1},
+		{"stopped answering", before(report("weak", "a|A")), `{"findings":[]}`, 1},
+		{"measured nothing twice", before(`{}`), `{}`, 0},
+	} {
+		if got := newThings(c.before, read([]byte(c.now))); got != c.want {
+			t.Errorf("%s: %d new, want %d", c.name, got, c.want)
+		}
+	}
+
+	// A proof that has gone is refused by the API, and counted.
+	a := &api{reply: func(check, _ string) (int, string) {
+		if check == "tls" {
+			return 403, `{"error":{"code":"not_verified","message":"…"}}`
+		}
+		if check == "web" {
+			return 429, `{"error":{"code":"target_busy","message":"…"}}`
+		}
+		return 200, clean
+	}}
+	ch := &said{}
+	s := newService(t, a, domains{{Name: "example.org"}}, &history{}, ch)
+	res := s.run(context.Background())
+	if res.Things != 1 || res.NotRun != 2 || !res.Sent {
+		t.Errorf("a gone proof and a busy host made %+v, want one thing to look at and two not run", res)
+	}
+}
+
+// A message says how many things there are to look at and on how many
+// domains, and nothing else: no domain, no name, no finding, no verdict.
+func TestAMessageSaysNothingAboutWhatItFound(t *testing.T) {
+	h := &history{
+		entries: []vault.Entry{{ID: "1", Check: "tls", Target: "example.org", Date: "2026-11-29", Seq: 1}},
+		reports: map[string][]byte{"1": []byte(report("weak", "cert.expiring-soon|Certificate expires soon"))},
+	}
+	a := &api{reply: func(check, target string) (int, string) {
+		if check == "tls" && target == "example.org" {
+			return 200, report("insecure", "cert.expiring-soon|Certificate expires soon", "version.deprecated|TLS 1.0 is accepted")
+		}
+		return 200, clean
+	}}
+	ch := &said{}
+	s := newService(t, a, domains{{Name: "example.org"}, {Name: "example.net"}}, h, ch)
+	res := s.run(context.Background())
+
+	texts := ch.all()
+	if len(texts) != 1 || texts[0] != MessageFound(1, 1) || texts[0] != "porch: 1 thing to look at on 1 domain. Sign in to read it." {
+		t.Fatalf("sent %q for %+v", texts, res)
+	}
+	for _, never := range []string{"example", "secret", "version.", "TLS", "Certificate", "insecure", "weak", ".org", ".net"} {
+		if strings.Contains(texts[0], never) {
+			t.Errorf("the message carries %q", never)
+		}
+	}
+	if got := MessageFound(3, 2); got != "porch: 3 things to look at on 2 domains. Sign in to read them." {
+		t.Errorf("MessageFound(3, 2) = %q", got)
+	}
+}
+
+// Nothing is checked while the installation is locked, because nothing could
+// be kept; after a restart the channels are told so at once, and only where
+// Watch is on.
+func TestNothingRunsWhileLockedAndARestartSaysSo(t *testing.T) {
+	a := &api{reply: func(string, string) (int, string) { return 200, clean }}
+	ch := &said{}
+	s := newService(t, a, domains{{Name: "example.org"}}, &history{}, ch)
+	s.Unlocked = func() bool { return false }
+
+	if err := s.Start(); !errors.Is(err, ErrLocked) {
+		t.Errorf("a run started while locked: %v", err)
+	}
+
+	// Off: started and stopped, it says nothing and checks nothing.
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { s.Run(ctx); close(done) }()
+	time.Sleep(20 * time.Millisecond)
+	cancel()
+	<-done
+	if len(ch.all()) != 0 || len(a.asked) != 0 {
+		t.Errorf("Watch, off, sent %q and asked %d things", ch.all(), len(a.asked))
+	}
+
+	// On, and locked: it says it restarted, and checks nothing.
+	if err := s.Settings.Choose(true, 6); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel = context.WithCancel(context.Background())
+	done = make(chan struct{})
+	go func() { s.Run(ctx); close(done) }()
+	time.Sleep(50 * time.Millisecond)
+	cancel()
+	<-done
+	if got := ch.all(); len(got) != 1 || got[0] != MessageRestarted {
+		t.Errorf("a restart with Watch on sent %q", got)
+	}
+	if len(a.asked) != 0 {
+		t.Errorf("a locked installation checked %d things", len(a.asked))
+	}
+}
+
+// When the schedule next looks: today's hour while it is ahead, tomorrow's
+// once today's ran, and where the hour came and nothing ran, now if somebody
+// has signed in and in a few minutes if nobody has.
+func TestWhenTheScheduleLooks(t *testing.T) {
+	s := newService(t, &api{}, nil, &history{}, nil)
+	_ = s.Settings.Choose(true, 6)
+	s.jitter = 7 * time.Minute
+	at := func(h, m int) time.Time { return time.Date(2026, 11, 30, h, m, 0, 0, time.UTC) }
+
+	if got := s.nextRun(at(5, 0)); !got.Equal(at(6, 7)) {
+		t.Errorf("before the hour: %v", got)
+	}
+	if got := s.nextRun(at(9, 0)); !got.Equal(at(9, 0)) {
+		t.Errorf("after the hour, unlocked, nothing run: %v", got)
+	}
+	s.Unlocked = func() bool { return false }
+	if got := s.nextRun(at(9, 0)); !got.Equal(at(9, 5)) {
+		t.Errorf("after the hour, locked: %v", got)
+	}
+	_ = s.Settings.ran("2026-11-30")
+	if got := s.nextRun(at(9, 0)); !got.Equal(at(6, 7).Add(24 * time.Hour)) {
+		t.Errorf("after today's run: %v", got)
+	}
+	s.running = true
+	if got := s.nextRun(at(9, 0)); !got.Equal(at(9, 5)) {
+		t.Errorf("during a run from the page: %v", got)
+	}
+}
+
+// A quiet week is said once a week, and never in the first one.
+func TestAQuietWeekIsSaidOnceAWeek(t *testing.T) {
+	a := &api{reply: func(string, string) (int, string) { return 200, clean }}
+	ch := &said{}
+	s := newService(t, a, domains{{Name: "example.org"}}, &history{
+		entries: []vault.Entry{
+			{ID: "t", Check: "tls", Target: "example.org", Date: "2026-11-01"},
+			{ID: "w", Check: "web", Target: "example.org", Date: "2026-11-01"},
+			{ID: "m", Check: "mail", Target: "example.org", Date: "2026-11-01"},
+			{ID: "d", Check: "dns", Target: "example.org", Date: "2026-11-01"},
+		},
+		reports: map[string][]byte{"t": []byte(clean), "w": []byte(clean), "m": []byte(clean), "d": []byte(clean)},
+	}, ch)
+	day := time.Date(2026, 11, 1, 6, 0, 0, 0, time.UTC)
+	s.now = func() time.Time { return day }
+
+	for i := 0; i < 15; i++ {
+		s.run(context.Background())
+		day = day.Add(24 * time.Hour)
+	}
+	got := ch.all()
+	if len(got) != 2 || got[0] != MessageQuiet(1) || got[1] != MessageQuiet(1) {
+		t.Errorf("two quiet weeks sent %q", got)
+	}
+}
+
+// The test message goes to every channel, and is spaced apart.
+func TestTheTestMessageGoesEverywhereAndIsSpaced(t *testing.T) {
+	ch := &said{}
+	s := newService(t, &api{}, nil, &history{}, ch)
+	results, err := s.Test(context.Background())
+	if err != nil || len(results) != 1 || results[0].Problem != "" || ch.all()[0] != MessageTest {
+		t.Fatalf("test: %v %+v %q", err, results, ch.all())
+	}
+	if _, err := s.Test(context.Background()); !errors.Is(err, ErrTestSoon) {
+		t.Errorf("a second test at once: %v", err)
+	}
+	none := newService(t, &api{}, nil, &history{}, nil)
+	if _, err := none.Test(context.Background()); !errors.Is(err, ErrNoWay) {
+		t.Errorf("a test with no channel: %v", err)
+	}
+}
+
+// ── What is kept ────────────────────────────────────────────────────────
+
+// The choice is kept in a file readable by porchd alone, off by default, and
+// holds dates and numbers only. A file this version did not write is
+// refused, and the schedule stays off.
+func TestTheChoiceIsKeptAndOffByDefault(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "watch.json")
+	s := &Settings{Path: path}
+	if err := s.Load(); err != nil || s.On() || s.Hour() != DefaultHour {
+		t.Fatalf("a missing file loaded as on=%v hour=%d: %v", s.On(), s.Hour(), err)
+	}
+	if err := s.Choose(true, 7); err != nil {
+		t.Fatal(err)
+	}
+	_ = s.ran("2026-11-30")
+	again := &Settings{Path: path}
+	if err := again.Load(); err != nil || !again.On() || again.Hour() != 7 {
+		t.Errorf("the choice did not survive: on=%v hour=%d %v", again.On(), again.Hour(), err)
+	}
+	info, _ := os.Stat(path)
+	if runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
+		t.Errorf("the file is %v", info.Mode().Perm())
+	}
+	if err := s.Choose(true, 24); err == nil {
+		t.Error("hour 24 was kept")
+	}
+	for _, bad := range []string{`{"on":true,"hour":6,"domains":["example.org"]}`, `{"on":true,"hour":99}`, `{"on":true,"hour":6,"lastRun":"yesterday"}`, `not json`} {
+		_ = os.WriteFile(path, []byte(bad), 0o600)
+		s := &Settings{Path: path}
+		if err := s.Load(); err == nil || s.On() {
+			t.Errorf("%s loaded, on=%v", bad, s.On())
+		}
+	}
+}
+
+// ── The answers the page reads ──────────────────────────────────────────
+
+// The handler changes nothing for another site, takes only the two fields it
+// names, and never says what a channel is configured with.
+func TestTheHandlerAnswersOnlyItsOwnPagesAndSaysNoSecret(t *testing.T) {
+	dir := t.TempDir()
+	token := "123456789:AAH-secret-token-abcdefghijklmnopqrstu"
+	writeFile(t, filepath.Join(dir, TelegramFile), `{"token":"`+token+`","chat":"424242"}`, 0o600)
+	writeFile(t, filepath.Join(dir, MailFile), `{"server":"smtp.example.net:465","from":"porch@example.net","to":"me@example.net","username":"me","password":"hunter2-long-password"}`, 0o600)
+	channels, states := LoadChannels(dir, nil)
+	if len(channels) != 2 || !states[0].Configured || !states[1].Configured {
+		t.Fatalf("channels %d, states %+v", len(channels), states)
+	}
+	s := newService(t, &api{}, nil, &history{}, nil)
+	s.Channels, s.ChannelStates = channels, states
+	h := s.Handler()
+
+	ask := func(method, path, site, body string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(method, path, strings.NewReader(body))
+		if body != "" {
+			r.Header.Set("Content-Type", "application/json")
+		}
+		if site != "" {
+			r.Header.Set("Sec-Fetch-Site", site)
+		}
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w
+	}
+	got := ask(http.MethodGet, "/api/v1/watch", "same-origin", "")
+	for _, never := range []string{token, "424242", "hunter2", "me@example.net", "porch@example.net", "smtp.example.net"} {
+		if strings.Contains(got.Body.String(), never) {
+			t.Errorf("the page is told %q", never)
+		}
+	}
+	for _, path := range []string{"/api/v1/watch/settings", "/api/v1/watch/test", "/api/v1/watch/run"} {
+		if w := ask(http.MethodPost, path, "cross-site", `{"on":true,"hour":6}`); w.Code != http.StatusForbidden {
+			t.Errorf("another site's POST %s answered %d", path, w.Code)
+		}
+	}
+	for _, bad := range []string{`{"on":true}`, `{"on":true,"hour":24}`, `{"on":true,"hour":6,"chat":"1"}`} {
+		if w := ask(http.MethodPost, "/api/v1/watch/settings", "same-origin", bad); w.Code != http.StatusBadRequest {
+			t.Errorf("%s answered %d", bad, w.Code)
+		}
+	}
+	if w := ask(http.MethodPost, "/api/v1/watch/settings", "same-origin", `{"on":true,"hour":5}`); w.Code != http.StatusOK || !s.Settings.On() || s.Settings.Hour() != 5 {
+		t.Errorf("the page's own choice answered %d", w.Code)
+	}
+	if w := ask(http.MethodGet, "/api/v1/watch", "", ""); w.Header().Get("Cache-Control") != "no-store" {
+		t.Error("an answer may be cached")
+	}
+}

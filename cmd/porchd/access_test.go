@@ -175,8 +175,7 @@ func TestTheHistoryExistsOnlyBehindThePassword(t *testing.T) {
 		"\t\tdomains := &vault.Domains{Path: filepath.Join(filepath.Dir(*accessFile), \"domains.sealed\"), Key: gate.Key}\n" +
 		"\t\tapi.RememberProof(domains)\n" +
 		"\t\troot.Handle(\"/api/v1/domains\", domains.Handler())\n" +
-		"\t\troot.Handle(\"/api/v1/domains/\", domains.Handler())\n" +
-		"\t}\n"
+		"\t\troot.Handle(\"/api/v1/domains/\", domains.Handler())\n"
 	if !strings.Contains(src, block) {
 		t.Fatal("the vault is no longer made in the branch that makes the gate")
 	}
@@ -188,6 +187,51 @@ func TestTheHistoryExistsOnlyBehindThePassword(t *testing.T) {
 	}
 	if !strings.Contains(src, "if gate != nil {\n\t\thandler = gate.Wrap(handler)\n\t}") {
 		t.Error("the gate is not what the server is handed")
+	}
+}
+
+// Watch exists only behind a password and never on the demonstration: the
+// service, its channels and its routes are made inside the branch that makes
+// the gate and the history, under a test of the build, and nowhere else. It
+// runs only where it was made.
+func TestWatchExistsOnlyBehindThePasswordAndNotOnTheDemonstration(t *testing.T) {
+	src := repoFile(t, "cmd/porchd/main.go")
+	gate := strings.Index(src, "\t\tgate = access.NewGate(*accessFile, web.PublicPaths())\n")
+	const block = "\t\tif !demo.Enabled {\n" +
+		"\t\t\tdir := filepath.Dir(*accessFile)\n" +
+		"\t\t\tchannels, states := watch.LoadChannels(dir, roots)\n"
+	start := strings.Index(src, block)
+	if gate < 0 || start < gate {
+		t.Fatal("Watch is no longer made inside the branch that makes the gate, under a test of the build")
+	}
+	end := strings.Index(src[start:], "\n\t\t}\n")
+	if end < 0 {
+		t.Fatal("the branch that makes Watch is not closed where expected")
+	}
+	branch := src[start : start+end]
+	for _, want := range []string{
+		"watcher = &watch.Service{",
+		"API:           api,",
+		"Unlocked:      gate.Unlocked,",
+		`root.Handle("/api/v1/watch", watcher.Handler())`,
+		`root.Handle("/api/v1/watch/", watcher.Handler())`,
+	} {
+		if !strings.Contains(branch, want) {
+			t.Errorf("the branch does not contain %s", want)
+		}
+	}
+	// The branch is the one that makes the gate: it closes after Watch.
+	if closes := strings.Index(src[gate:], "\n\t}\n"); gate+closes < start+end {
+		t.Error("Watch is made after the branch that makes the gate has closed")
+	}
+	rest := src[:start] + src[start+end:]
+	for _, never := range []string{"watch.Service{", "watch.LoadChannels(", "watcher.Handler()", "/api/v1/watch"} {
+		if strings.Contains(rest, never) {
+			t.Errorf("main.go uses %q outside the branch that makes Watch", never)
+		}
+	}
+	if !strings.Contains(src, "\tif watcher != nil {\n\t\tgo watcher.Run(ctx)\n\t}") {
+		t.Error("Watch runs somewhere it may not have been made")
 	}
 }
 

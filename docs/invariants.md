@@ -809,6 +809,49 @@ name, never derived from anything the site said, and nothing they hold kept.
 *Guarded by:* `TestARebindingPageIsNotAnswered`,
 `TestTheHostGuardIsInFrontOfEverything`, `TestEveryRefusalCodeCanBeProduced`
 
+### N16 — Watch checks only through the API, only while unlocked, and says nothing about what it found
+
+Once a day, at the hour its operator chose, Watch runs the four checks on
+every proven domain through the API the pages use, in the same process, as a
+request from the installation's own page: proof of control, the exclusion
+list, the budgets, the scan slots and the keeper all apply, and its requests
+spend from a budget key of their own. It runs only while somebody has signed
+in since the service started, because the key that seals what is kept is in
+memory only (P6); after a restart it sends one message saying so.
+
+Its messages are four fixed sentences that carry counts and nothing else: no
+domain, no name, no finding, no verdict. They go only to channels the
+operator wrote into files beside the access file, readable by the service
+alone, and no page can set or read a channel. A Telegram bot is reached at
+api.telegram.org on 443, through safedial, with no redirect followed and no
+error passed on, since the bot's token is part of the address. A mail server
+is reached on 465 with TLS, or on 587 with STARTTLS, whose certificate is
+checked against its name; one that offers neither is sent nothing. Not on the
+demonstration (N6).
+
+*Enforced in:* `internal/watch` (`Service.Run`, `Service.run`,
+`Service.check`, `newThings`, `MessageFound`, `MessageQuiet`,
+`Telegram.Send`, `Mail.Send`, `LoadChannels`, `readChannelFile`,
+`Service.Handler`), `internal/access.Gate.Unlocked`, `cmd/porchd` (Watch is
+made only where there is a gate and no demonstration),
+`internal/web/assets/watch.html`, `internal/web/assets/app.js` (`readWatch`)
+
+*Guarded by:* `TestARunAsksTheAPIAsThePageWould`,
+`TestTheServiceAdmitsWhatWatchAsksAsThePagesOwn`, `TestWhatARunCountsAsNew`,
+`TestAMessageSaysNothingAboutWhatItFound`,
+`TestNothingRunsWhileLockedAndARestartSaysSo`, `TestWhenTheScheduleLooks`,
+`TestAQuietWeekIsSaidOnceAWeek`,
+`TestTheTestMessageGoesEverywhereAndIsSpaced`,
+`TestTheChoiceIsKeptAndOffByDefault`,
+`TestTheHandlerAnswersOnlyItsOwnPagesAndSaysNoSecret`,
+`TestTelegramSendsAndNeverSaysItsToken`,
+`TestATelegramFileIsReadStrictlyAndOnlyByItsOwner`,
+`TestAMailFileIsReadStrictly`, `TestMailGoesOnlyOverTLS`,
+`TestTheDemonstrationDoesNotWatch`,
+`TestWatchExistsOnlyBehindThePasswordAndNotOnTheDemonstration`,
+`TestTheWatchPageSaysWhatItSends`,
+`TestTheWatchScriptShowsNoSecretAndKeepsNothing`
+
 ## Input
 
 ### N14 — The organisation promises once, and a product may only promise more narrowly

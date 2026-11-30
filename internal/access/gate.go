@@ -148,6 +148,15 @@ func (g *Gate) Key() []byte {
 	return append([]byte(nil), g.key...)
 }
 
+// Unlocked reports whether somebody has signed in since the program started,
+// so that what is kept can be sealed and opened, without handing out the key
+// to find that out.
+func (g *Gate) Unlocked() bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.key != nil
+}
+
 // SignedIn reports whether a request carries a live session.
 func (g *Gate) SignedIn(r *http.Request) bool {
 	if !privateTransport(r) {

@@ -1,0 +1,95 @@
+<section class="workspace-page">
+
+  <!--
+    Watch: the four checks on every proven domain once a day, and a message
+    when something new needs looking at.
+
+    What the schedule is set to, and what it last found, as numbers, are asked
+    for once the page has loaded, through the gate. The channels are files the
+    operator writes beside the access file; this page says whether each is
+    there and whether it works, and never what it holds. The messages below
+    are the ones Watch sends, word for word: a test holds the two equal.
+  -->
+  <div class="work-heading">
+    <div>
+      <h1>Watch</h1>
+      <p>Checks every proven domain once a day, and tells you when something new needs looking at.</p>
+    </div>
+  </div>
+
+  <div class="panel watch" id="watch">
+    <p class="update-status" id="watch-status" role="status">Reading Watch…</p>
+    <dl class="state-grid">
+      <dt>Every day</dt>
+      <dd>
+        <label class="update-toggle">
+          <input type="checkbox" role="switch" id="watch-switch" disabled>
+          <span class="update-switch" aria-hidden="true"></span>
+          <span><strong id="watch-switch-state">Off.</strong> When on, this installation
+          runs Transport, Reach, Mail and DNS on every proven domain once a day, keeps each
+          report in History, and sends a message when something new needs looking at.</span>
+        </label>
+      </dd>
+
+      <dt><label for="watch-hour">At</label></dt>
+      <dd>
+        <span class="update-line">
+          <select class="field watch-hour" id="watch-hour" disabled></select>
+          <span class="watch-local" id="watch-local"></span>
+        </span>
+      </dd>
+
+      <dt>Last run</dt>
+      <dd>
+        <span class="update-line">
+          <span id="watch-last">None yet.</span>
+          <button class="update-check" type="button" id="watch-run" disabled>Run now</button>
+        </span>
+      </dd>
+
+      <dt>Next run</dt>
+      <dd id="watch-next">When it is on.</dd>
+
+      <dt>While locked</dt>
+      <dd>
+        Nothing is checked. The key that seals what is kept is in memory only,
+        once somebody has signed in, so after a restart Watch waits for a sign-in,
+        and says so in a message straight away.
+      </dd>
+    </dl>
+  </div>
+
+  <h2 class="work-section">Where it tells you</h2>
+  <div class="panel">
+    <ul class="watch-channels" id="watch-channels"></ul>
+    <p class="watch-send-problem" id="watch-send-problem" hidden></p>
+    <p>
+      Each channel is a file porchd reads when it starts, beside the access file:
+      <code>watch-telegram.json</code> for a Telegram bot of yours, and
+      <code>watch-mail.json</code> for your mail server, over TLS. Never this page:
+      a session somebody took over can turn Watch off, and cannot send its messages
+      anywhere else or read what the files hold.
+      <a href="https://github.com/denyfirst/porch/blob/main/docs/self-host.md#watch">How to write them</a>.
+    </p>
+    <span class="update-line">
+      <button class="update-check" type="button" id="watch-test" disabled>Send a test message</button>
+      <span class="update-status" id="watch-test-status" role="status"></span>
+    </span>
+  </div>
+
+  <h2 class="work-section">What a message says</h2>
+  <div class="panel">
+    <ul class="watch-messages">
+      <li><q>porch: 2 things to look at on 1 domain. Sign in to read them.</q> When a run finds something new: a finding no report before it had, a verdict that got worse, a domain that stopped answering, or one whose proof has gone.</li>
+      <li><q>porch: a week of watching 3 domains, and nothing new to look at.</q> Once a week when nothing was sent, so that a quiet week is never mistaken for a broken one.</li>
+      <li><q>porch restarted, and checks nothing until somebody signs in.</q> When porchd starts with Watch on.</li>
+      <li><q>porch: a test message. Watch can reach you here.</q> When you press the button above.</li>
+    </ul>
+    <p>
+      No domain, no name, no finding and no verdict is in any of them. Telegram, or
+      whoever carries the mail, learns that something changed. What changed is on the
+      <a href="/overview">Overview</a>, behind your password.
+    </p>
+  </div>
+
+</section>
