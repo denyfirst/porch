@@ -1794,6 +1794,31 @@ signature's validity is dns.signature-expired's and is not counted twice.
 `TestTheReportSerialisesWithoutItsSecrets`, `TestScanAndGradeAgreeOnTheHost`,
 `TestATargetThatIsNotAHostnameIsRefusedBeforeAnythingIsAttempted`
 
+### R25 — A report answers five questions first, and every finding says how to fix it
+
+Every rule names which of five questions it answers and how to put it right,
+in one table in `internal/policy/advice.go`: whether someone can send mail as
+the domain, whether someone can pass for it, whether anything is broken or
+about to break, whether what travels to and from it is protected, and whether
+strangers can reach what they should not. Both travel in each finding's JSON,
+so the pages, a saved report and the command line say the same. A report of
+more than one check opens with the five answers. A question no chosen check
+reads says "Not checked", and one its checks could not grade "Not
+established", never "No" (R4). Each finding carries its fix, with the domain
+filled into its examples, printed open on paper and printed in the terminal
+(R16). None of it is written to the clipboard: with the domain in it, an
+example says which host was asked about.
+
+*Enforced in:* `internal/policy/advice.go` (`advised`, `Finding.MarshalJSON`,
+`Finding.Advice`), `cmd/porch-scan.printFix`, `internal/web/assets/app.js`
+(`QUESTIONS`, `questionsSay`, `reportFix`)
+
+*Guarded by:* `TestEveryRuleSaysWhatItAnswersAndHowToFixIt`,
+`TestEveryFixIsAStepAndEveryExampleIsCopyable`,
+`TestAFindingCarriesItsQuestionAndFix`,
+`TestThePageAsksTheQuestionsTheRulesAnswer`,
+`TestAFindingIsPrintedWithItsFix`, `TestTheReportIsOfferedInOneFormatOnly`
+
 ## The page
 
 ### W1 — Nothing from a report reaches a markup parser

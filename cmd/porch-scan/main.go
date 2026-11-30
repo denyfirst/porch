@@ -685,7 +685,7 @@ func printReport(w io.Writer, r result) {
 	}
 
 	printCertificate(w, r)
-	printFindings(w, r.Findings())
+	printFindings(w, r.Findings(), r.Target)
 	printNotes(w, r.Notes(), tlsMethodPage)
 
 	if r.TLS != nil {
@@ -882,7 +882,10 @@ func orNone(value, absent string) string {
 // The findings and the notes are rendered from slices rather than from a
 // result, so that one renderer serves both checks. Two renderers composing
 // one claim from the same facts is how the two faces of this report drift.
-func printFindings(w io.Writer, findings []policy.Finding) {
+//
+// Each finding carries how to fix it, which the page prints on paper with the
+// domain filled in, and so does this (R16).
+func printFindings(w io.Writer, findings []policy.Finding, target string) {
 	if len(findings) == 0 {
 		fmt.Fprintf(w, "\n  No findings.\n")
 		return
@@ -892,10 +895,38 @@ func printFindings(w io.Writer, findings []policy.Finding) {
 	for _, f := range findings {
 		fmt.Fprintf(w, "\n    [%s] %s  (%s)\n", f.Verdict, f.Title, f.RuleID)
 		fmt.Fprintf(w, "      %s\n", wrap(f.Rationale, 72, "      "))
+		if _, fix := f.Advice(); fix != nil {
+			printFix(w, fix, hostOf(target))
+		}
 		for _, ref := range f.References {
 			fmt.Fprintf(w, "      · %s\n        %s\n", ref.Label, ref.URL)
 		}
 	}
+}
+
+// printFix is how to put one finding right: what to do, then configuration
+// for each server or record, the domain where the example leaves it blank.
+func printFix(w io.Writer, fix *policy.Fix, domain string) {
+	fill := func(s string) string { return strings.ReplaceAll(s, "{domain}", domain) }
+	fmt.Fprintf(w, "      Fix: %s\n", wrap(fill(fix.Steps), 72, "           "))
+	for _, e := range fix.Examples {
+		fmt.Fprintf(w, "        %s:\n", e.For)
+		for _, line := range strings.Split(fill(e.Text), "\n") {
+			fmt.Fprintf(w, "          %s\n", line)
+		}
+	}
+}
+
+// hostOf is the name in a target, without a selector before it or a port
+// after it: what an example names.
+func hostOf(target string) string {
+	if at := strings.LastIndex(target, "@"); at >= 0 {
+		target = target[at+1:]
+	}
+	if host, _, err := net.SplitHostPort(target); err == nil {
+		return host
+	}
+	return target
 }
 
 // noteSections is the order the three kinds are read in, and the words used
