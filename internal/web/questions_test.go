@@ -51,8 +51,13 @@ func TestThePageAsksTheQuestionsTheRulesAnswer(t *testing.T) {
 	// words, and a card is counted only from findings of its own concern.
 	for _, want := range []string{
 		`answer.textContent = "Not checked";`,
-		`answer.textContent = "Not established";`,
+		`if (!graded.length) return { verdict: "ungraded", answer: "Not established",`,
 		`const found = frame.items.filter((i) => i.f.concern === q.concern);`,
+		// The cards and the Overview answer with one function, so the two
+		// cannot say different things of the same reports.
+		`const said = questionAnswer(q, reading, found.map((i) => i.f));`,
+		`const said = questionAnswer(q, read, found);`,
+		`return { q, verdict: "ungraded", answer: "Not checked", why: "No kept report reads this." };`,
 		// A check answers what it measured: a graded one, or one that withheld
 		// its grade and said which questions it left unanswered. One that
 		// withheld and said nothing more answers none.
