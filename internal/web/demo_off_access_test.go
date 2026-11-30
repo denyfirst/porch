@@ -51,7 +51,7 @@ func guardedAs(t *testing.T, path string) string {
 // does not start without one. There is no bar across the top for it to sit
 // in (redrawn 2026-11-20).
 func TestEveryPageBehindAPasswordOffersAWayOut(t *testing.T) {
-	paths := []string{"/", "/domains", "/history", "/security", "/installation", "/privacy", "/terms"}
+	paths := []string{"/overview", "/", "/domains", "/history", "/security", "/installation", "/privacy", "/terms"}
 	for _, path := range paths {
 		page := guardedAs(t, path)
 		foot := strings.Index(page, `<div class="rail-foot">`)
@@ -75,7 +75,7 @@ func TestEveryPageBehindAPasswordOffersAWayOut(t *testing.T) {
 // no links into what is behind the gate.
 func TestTheSignInPageShowsNothingBehindTheGate(t *testing.T) {
 	page := guardedAs(t, "/login")
-	for _, never := range []string{`<aside class="rail">`, `class="topbar"`, "shown control of", `href="/domains"`, `href="/history"`, `href="/docs"`, `src="/app.js"`, "command-box", "docker compose logs"} {
+	for _, never := range []string{`<aside class="rail">`, `class="topbar"`, "shown control of", `href="/overview"`, `href="/domains"`, `href="/history"`, `href="/docs"`, `src="/app.js"`, "command-box", "docker compose logs"} {
 		if strings.Contains(page, never) {
 			t.Errorf("the sign-in page carries %q", never)
 		}
@@ -243,7 +243,7 @@ func TestThePagesSayWhetherAPasswordIsInFront(t *testing.T) {
 
 	// And no page has a sentence left for an installation without one: there
 	// is no such installation to describe.
-	for _, path := range []string{"/", "/security", "/installation", "/privacy", "/history", "/domains"} {
+	for _, path := range []string{"/", "/security", "/installation", "/privacy", "/history", "/domains", "/overview"} {
 		page := flatten(guardedAs(t, path))
 		for _, gone := range []string{"No password", "No cookies", "-results-dir", "porch-scan -history", "Not kept"} {
 			if strings.Contains(page, gone) {

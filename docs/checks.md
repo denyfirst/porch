@@ -19,7 +19,8 @@ authority for revocation. No service in between learns what is checked.
   *Not checked*, and one its checks could not measure *Not established*,
   never *No*. A check that measured part of what it reads answers what it
   measured: a mail check that cannot reach port 25 still says whether
-  someone can send mail as you.
+  someone can send mail as you. On an installation, **Overview** answers
+  them for every proven domain, from the newest reports it kept.
 - **How to fix** is under every finding: what to do, and configuration for
   the servers and records it applies to, with your domain in it. The page
   never writes it to your clipboard: select it and copy it yourself.

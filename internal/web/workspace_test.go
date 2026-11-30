@@ -9,15 +9,16 @@ import (
 	"github.com/denyfirst/porch/internal/demo"
 )
 
-// An installation is a workspace: four parts, each an address, and the rail
+// An installation is a workspace: five parts, each an address, and the rail
 // says which one a page is.
 //
 // The rail is links rather than tabs drawn by the script, so every part works
 // without it and can be bookmarked, and the current one is said to assistive
 // technology with aria-current as well as drawn. The demonstration is a site
 // and has none of this.
-func TestAnInstallationIsAWorkspaceOfFourParts(t *testing.T) {
+func TestAnInstallationIsAWorkspaceOfFiveParts(t *testing.T) {
 	parts := map[string]string{
+		"/overview":     "Overview",
 		"/":             "New check",
 		"/domains":      "Domains",
 		"/history":      "History",
@@ -73,6 +74,7 @@ func TestTheRailIsThreeNamedGroups(t *testing.T) {
 		t.Fatal("the rail is not Workspace, Settings and Reference, in that order")
 	}
 	for _, part := range []struct{ href, group string }{
+		{`href="/overview"`, rail[workspace:settings]},
 		{`href="/history"`, rail[workspace:settings]},
 		{`href="/security"`, rail[settings:reference]},
 		{`href="/installation"`, rail[settings:reference]},
@@ -102,7 +104,7 @@ func TestTheRailNarrowsToItsMarksAndSaysWhatItKeeps(t *testing.T) {
 	if !strings.Contains(body, `<button class="rail-fold" id="rail-fold" type="button" aria-label="Narrow the menu" title="Narrow the menu" hidden>`) {
 		t.Error("the rail has no button that narrows it, hidden until the script shows it")
 	}
-	for _, name := range []string{"New check", "Domains", "Names", "History", "Security", "This installation", "Docs"} {
+	for _, name := range []string{"Overview", "New check", "Domains", "Names", "History", "Security", "This installation", "Docs"} {
 		if !strings.Contains(body, `<span class="rail-label">`+name+`</span>`) {
 			t.Errorf("the rail's %q has no label a narrowed rail can hide and a screen reader still reads", name)
 		}
