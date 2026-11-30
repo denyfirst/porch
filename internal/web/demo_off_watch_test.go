@@ -3,6 +3,9 @@
 package web
 
 import (
+	"html"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -79,5 +82,73 @@ func TestTheWatchScriptShowsNoSecretAndKeepsNothing(t *testing.T) {
 		if strings.Contains(module, never) {
 			t.Errorf("the Watch script contains %q", never)
 		}
+	}
+}
+
+// shBlock is the sh block in docs/self-host.md holding marker, as written.
+func shBlock(t *testing.T, marker string) string {
+	t.Helper()
+	guide, err := os.ReadFile(filepath.Join("..", "..", "docs", "self-host.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, part := range strings.Split(string(guide), "```sh\n")[1:] {
+		body, _, _ := strings.Cut(part, "\n```")
+		if strings.Contains(body, marker) {
+			return body
+		}
+	}
+	t.Fatalf("docs/self-host.md has no sh block holding %q", marker)
+	return ""
+}
+
+// Watch walks through setting a channel up, step by step, with the guide's
+// own lines to copy: the same lines, word for word, so the page and the
+// guide cannot tell somebody two things. The lines ask for the token or the
+// password on the server; the page has no field for either and carries none.
+func TestWatchWalksThroughSettingAChannelUpWithTheGuidesLines(t *testing.T) {
+	page := guardedAs(t, "/watch")
+	for id, marker := range map[string]string{
+		"watch-telegram-command": watch.TelegramFile,
+		"watch-mail-command":     watch.MailFile,
+	} {
+		start := strings.Index(page, `<code id="`+id+`">`)
+		if start < 0 {
+			t.Fatalf("Watch shows no %s", id)
+		}
+		body := page[start+len(`<code id="`+id+`">`):]
+		body = html.UnescapeString(body[:strings.Index(body, "</code>")])
+		if want := shBlock(t, marker); body != want {
+			t.Errorf("Watch's %s is not the guide's:\n%s\nwant\n%s", id, body, want)
+		}
+		if !strings.Contains(page, `data-copy="`+id+`"`) {
+			t.Errorf("%s has no Copy button", id)
+		}
+		for _, want := range []string{"cd ~/porch\n", "read -rs -p", "sudo install -m 600 -o 65534 -g 65534 /dev/stdin porch-data/" + marker} {
+			if !strings.Contains(body, want) {
+				t.Errorf("%s does not contain %q", id, want)
+			}
+		}
+	}
+	telegram := shBlock(t, watch.TelegramFile)
+	for _, want := range []string{"curl -s --max-time 20 --config -", "unset TOKEN CHAT R", `elif [ -z "$CHAT" ]; then echo "STOP:`} {
+		if !strings.Contains(telegram, want) {
+			t.Errorf("the Telegram lines do not contain %q", want)
+		}
+	}
+	for _, want := range []string{
+		"<p class=\"watch-step-title\">Make a bot for porch alone</p>",
+		"<p class=\"watch-step-title\">Press Start in it</p>",
+		"<p class=\"watch-step-title\">Give it to porch, on the server</p>",
+		"<p class=\"watch-step-title\">Send a test message</p>",
+		"This page has no field for it.",
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("the steps lack %s", want)
+		}
+	}
+	module := watchModule(t)
+	if !strings.Contains(module, `const tg = state.channels.find((c) => c.name === "Telegram");`) {
+		t.Error("the steps do not say where they have got to")
 	}
 }

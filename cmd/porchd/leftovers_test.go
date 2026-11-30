@@ -175,16 +175,19 @@ func TestTheInstallKeepsOnlyTheComposeFile(t *testing.T) {
 func TestAnUpdateLeavesOnlyTheComposeFileAndTheData(t *testing.T) {
 	needSh(t)
 	update := named(t, guideBlock(t, `mkdir -p "update-${V}"`), "v9.9.9")
-	const inUse = "the compose file in use\n"
-	installation := func(t *testing.T) string {
-		dir := t.TempDir()
+	const inUse = "image: ghcr.io/denyfirst/porch@sha256:aaaa\n"
+	// installation makes one where the install puts it, ~/porch, and returns
+	// the home folder the lines are pasted in, and the installation.
+	installation := func(t *testing.T) (string, string) {
+		home := t.TempDir()
+		dir := filepath.Join(home, "porch")
+		if err := os.MkdirAll(filepath.Join(dir, "porch-data"), 0o700); err != nil {
+			t.Fatal(err)
+		}
 		if err := os.WriteFile(filepath.Join(dir, "docker-compose.yml"), []byte(inUse), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.Mkdir(filepath.Join(dir, "porch-data"), 0o700); err != nil {
-			t.Fatal(err)
-		}
-		return dir
+		return home, dir
 	}
 	compose := func(t *testing.T, dir string) string {
 		b, err := os.ReadFile(filepath.Join(dir, "docker-compose.yml"))
@@ -195,8 +198,8 @@ func TestAnUpdateLeavesOnlyTheComposeFileAndTheData(t *testing.T) {
 	}
 
 	t.Run("verified and started", func(t *testing.T) {
-		dir := installation(t)
-		asked := guideRun{signature: "good"}.run(t, dir, update)
+		home, dir := installation(t)
+		asked := guideRun{signature: "good"}.run(t, home, update)
 		if got := compose(t, dir); got != "served v9.9.9 docker-compose.yml\n" {
 			t.Errorf("the compose file in use is %q, want v9.9.9's", got)
 		}
@@ -211,8 +214,8 @@ func TestAnUpdateLeavesOnlyTheComposeFileAndTheData(t *testing.T) {
 	})
 
 	t.Run("not verified", func(t *testing.T) {
-		dir := installation(t)
-		asked := guideRun{signature: "bad"}.run(t, dir, update)
+		home, dir := installation(t)
+		asked := guideRun{signature: "bad"}.run(t, home, update)
 		if got := compose(t, dir); got != inUse {
 			t.Errorf("a release that did not verify replaced the compose file in use with %q", got)
 		}
@@ -227,8 +230,8 @@ func TestAnUpdateLeavesOnlyTheComposeFileAndTheData(t *testing.T) {
 	// A start that fails removes nothing: the folder stays for the lines to be
 	// run again, and no image goes while the new one has not started.
 	t.Run("verified and not started", func(t *testing.T) {
-		dir := installation(t)
-		asked := guideRun{signature: "good", up: "fails"}.run(t, dir, update)
+		home, dir := installation(t)
+		asked := guideRun{signature: "good", up: "fails"}.run(t, home, update)
 		if got, want := entries(t, dir), []string{"docker-compose.yml", "porch-data", "update-v9.9.9"}; !slices.Equal(got, want) {
 			t.Errorf("after a start that failed the directory holds %q, want %q", got, want)
 		}
@@ -247,6 +250,40 @@ func TestAnUpdateLeavesOnlyTheComposeFileAndTheData(t *testing.T) {
 			t.Errorf("run where there is no compose file, the lines asked Docker %q", asked)
 		}
 	})
+
+	// Pasted in another project's folder, with no ~/porch: its compose file
+	// is not Porch's, so nothing is fetched, written or started (reported on
+	// 2026-11-30, when the lines were run from the wrong folder).
+	t.Run("run in another project's folder", func(t *testing.T) {
+		dir := t.TempDir()
+		const theirs = "image: example.org/somebody-else:1\n"
+		if err := os.WriteFile(filepath.Join(dir, "docker-compose.yml"), []byte(theirs), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		asked := guideRun{signature: "good"}.run(t, dir, update)
+		if got := compose(t, dir); got != theirs {
+			t.Errorf("another project's compose file became %q", got)
+		}
+		if got := entries(t, dir); !slices.Equal(got, []string{"docker-compose.yml"}) {
+			t.Errorf("in another project's folder the lines left %q", got)
+		}
+		if asked[0] != "" {
+			t.Errorf("in another project's folder the lines asked Docker %q", asked)
+		}
+	})
+
+	// An installation somewhere other than ~/porch, with the lines pasted in
+	// it, is updated there.
+	t.Run("run in an installation elsewhere", func(t *testing.T) {
+		_, dir := installation(t)
+		asked := guideRun{signature: "good"}.run(t, dir, update)
+		if got := compose(t, dir); got != "served v9.9.9 docker-compose.yml\n" {
+			t.Errorf("the compose file in use is %q, want v9.9.9's", got)
+		}
+		if want := []string{"docker compose up -d", pruneLine()}; !slices.Equal(asked, want) {
+			t.Errorf("Docker was asked %q, want %q", asked, want)
+		}
+	})
 }
 
 // What earlier versions of the lines left is removed by the guide's own
@@ -254,7 +291,8 @@ func TestAnUpdateLeavesOnlyTheComposeFileAndTheData(t *testing.T) {
 func TestWhatEarlierLinesLeftIsRemoved(t *testing.T) {
 	needSh(t)
 	tidy := guideBlock(t, "docker-compose.yml.before-v*")
-	dir := t.TempDir()
+	home := t.TempDir()
+	dir := filepath.Join(home, "porch")
 	for _, name := range []string{
 		"docker-compose.yml", "docker-compose.yml.before-v0.30.1", "docker-compose.yml.before-v0.31.0",
 		"allowed_signers", "SHA256SUMS", "SHA256SUMS.sig", "update-v0.31.0/SHA256SUMS", "porch-data/secret",
@@ -263,11 +301,15 @@ func TestWhatEarlierLinesLeftIsRemoved(t *testing.T) {
 		if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, name)), 0o700); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(filepath.Join(dir, name), []byte(name), 0o600); err != nil {
+		body := name
+		if name == "docker-compose.yml" {
+			body = "image: ghcr.io/denyfirst/porch@sha256:aaaa\n"
+		}
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
-	asked := guideRun{}.run(t, dir, tidy)
+	asked := guideRun{}.run(t, home, tidy)
 	if got, want := entries(t, dir), []string{"docker-compose.override.yml", "docker-compose.yml", "porch-data"}; !slices.Equal(got, want) {
 		t.Errorf("after the tidy the directory holds %q, want %q", got, want)
 	}
@@ -276,5 +318,17 @@ func TestWhatEarlierLinesLeftIsRemoved(t *testing.T) {
 	}
 	if want := []string{pruneLine()}; !slices.Equal(asked, want) {
 		t.Errorf("Docker was asked %q, want %q", asked, want)
+	}
+
+	// Pasted in another project's folder, they remove nothing of its.
+	other := t.TempDir()
+	for _, name := range []string{"docker-compose.yml", "allowed_signers", "SHA256SUMS", "SHA256SUMS.sig"} {
+		if err := os.WriteFile(filepath.Join(other, name), []byte("theirs"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	guideRun{}.run(t, other, tidy)
+	if got := entries(t, other); len(got) != 4 {
+		t.Errorf("in another project's folder the tidy left only %q", got)
 	}
 }

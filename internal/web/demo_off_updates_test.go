@@ -164,3 +164,44 @@ func TestTheUpdatePartsAreOnTheirPages(t *testing.T) {
 		}
 	}
 }
+
+// The update lines go to ~/porch, where the install puts it, and go on only
+// where the compose file there is Porch's: pasted in another project's
+// folder, they fetch nothing and replace nothing (reported on 2026-11-30).
+// The guide's lines are run in cmd/porchd, in another project's folder too
+// (TestAnUpdateLeavesOnlyTheComposeFileAndTheData).
+func TestTheUpdateLinesStartWhereTheInstallIsAndOnlyThere(t *testing.T) {
+	src := script(t)
+	cmds := src[strings.Index(src, "function updateCommands("):strings.Index(src, "function drawCommands(")]
+	cd := strings.Index(cmds, `[C("cd"), " ~/porch"],`)
+	guard := strings.Index(cmds, `[C("grep"), " ", F("-qs"), " ", S("'" + RELEASE_IMAGE + "@sha256:'"), " docker-compose.yml ", O("&&"), " ", C("mkdir"), " ", F("-p"), " " + dir],`)
+	fetch := strings.Index(cmds, `[C("for"), " f "`)
+	if cd < 0 || guard < cd || fetch < guard {
+		t.Error("the update lines do not go to ~/porch and check the compose file is Porch's before fetching anything")
+	}
+	if jsConst(t, src, "RELEASE_IMAGE") != "ghcr.io/denyfirst/porch" {
+		t.Error("the lines look for another image than Porch's")
+	}
+	if strings.Contains(cmds, `C("test"), " ", F("-f"), " docker-compose.yml "`) {
+		t.Error("the lines still go on wherever there is any compose file")
+	}
+}
+
+// A release the daily check found more than an hour before is asked about
+// again before its commands are shown, where the operator let the
+// installation ask daily, so the commands name the newest release rather
+// than the one the morning found (reported on 2026-11-30, when an update took
+// two rounds). Where the daily check is off, the page never asks by itself.
+func TestAnOldUpdateIsAskedAgainWhereTheDailyCheckIsOn(t *testing.T) {
+	src := script(t)
+	for _, want := range []string{
+		"const UPDATES_FRESH = 60 * 60 * 1000;",
+		`checkedAt: typeof d.checkedAt === "string" ? Date.parse(d.checkedAt) || 0 : 0,`,
+		"if (state.daily && state.newer && state.checkedAt && Date.now() - state.checkedAt > UPDATES_FRESH) {",
+		`state = await updatesRequest("POST", "/api/v1/updates/check");`,
+	} {
+		if !strings.Contains(src, want) {
+			t.Errorf("app.js no longer contains %s", want)
+		}
+	}
+}
