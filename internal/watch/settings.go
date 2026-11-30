@@ -44,7 +44,25 @@ type settingsFile struct {
 	Since       string `json:"since,omitempty"`
 	LastRun     string `json:"lastRun,omitempty"`
 	LastMessage string `json:"lastMessage,omitempty"`
+
+	// Ran is how much the latest run checked, so that the page can still say
+	// it after a restart. How much, never what it found: the number of
+	// things to look at, like the things themselves, is behind the password
+	// in History and nowhere on disk in the clear.
+	Ran *Ran `json:"ran,omitempty"`
 }
+
+// Ran is how much one run checked: on which day, how many domains, how many
+// checks, and how many of those could not run. Nothing about the domains.
+type Ran struct {
+	Date    string `json:"date"`
+	Domains int    `json:"domains"`
+	Checks  int    `json:"checks"`
+	NotRun  int    `json:"notRun"`
+}
+
+// maxCount bounds a count read back from the file: more than any run makes.
+const maxCount = 1 << 20
 
 var day = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
 
@@ -83,6 +101,19 @@ func (f settingsFile) valid() bool {
 			return false
 		}
 	}
+	if r := f.Ran; r != nil {
+		if !day.MatchString(r.Date) {
+			return false
+		}
+		for _, n := range []int{r.Domains, r.Checks, r.NotRun} {
+			if n < 0 || n > maxCount {
+				return false
+			}
+		}
+		if r.NotRun > r.Checks {
+			return false
+		}
+	}
 	return true
 }
 
@@ -110,13 +141,15 @@ func (s *Settings) Choose(on bool, hour int) error {
 	})
 }
 
-// ran records a scheduled check on today, and the first one.
-func (s *Settings) ran(today string) error {
+// ran records a run on today, the first one, and how much it checked.
+func (s *Settings) ran(today string, how Ran) error {
 	return s.change(func(f *settingsFile) {
 		if f.Since == "" {
 			f.Since = today
 		}
 		f.LastRun = today
+		how.Date = today
+		f.Ran = &how
 	})
 }
 

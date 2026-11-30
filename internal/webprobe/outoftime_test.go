@@ -315,11 +315,19 @@ func TestTheOtherFormSaysTheScanRanOutWhenTheDeadlinePassesMidRequest(t *testing
 // abandons the request at its own deadline, and on a kept-alive connection the
 // server side is not always told. The bound is well past every deadline these
 // tests set, so what is measured is still the client giving up.
+//
+// And then it never answers: the connection is dropped without a response.
+// Returning normally made the server write an empty 200 the moment the client
+// left, and the transport uses a response that races its own cancellation
+// (net/http, persistConn.roundTrip), so now and then a site that never
+// answered read as one that served an empty security.txt (CI on 2026-11-30,
+// reproduced here under load, 1 run in 24).
 func hang(r *http.Request) {
 	select {
 	case <-r.Context().Done():
 	case <-time.After(4 * time.Second):
 	}
+	panic(http.ErrAbortHandler)
 }
 
 // A deadline that passes during the IPv6 handshake is answered before this

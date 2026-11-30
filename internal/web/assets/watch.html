@@ -20,135 +20,176 @@
   <div class="panel watch" id="watch">
     <p class="update-status" id="watch-status" role="status">Reading Watch…</p>
     <dl class="state-grid">
-      <dt>Every day</dt>
-      <dd>
-        <label class="update-toggle">
-          <input type="checkbox" role="switch" id="watch-switch" disabled>
-          <span class="update-switch" aria-hidden="true"></span>
-          <span><strong id="watch-switch-state">Off.</strong> When on, this installation
-          runs Transport, Reach, Mail and DNS on every proven domain once a day, keeps each
-          report in History, and sends a message when something new needs looking at.</span>
-        </label>
-      </dd>
+      <div class="state-row">
+        <dt>Every day</dt>
+        <dd>
+          <label class="update-toggle">
+            <input type="checkbox" role="switch" id="watch-switch" disabled>
+            <span class="update-switch" aria-hidden="true"></span>
+            <span><strong id="watch-switch-state">Off.</strong> When on, this installation
+            runs Transport, Reach, Mail and DNS on every proven domain once a day, keeps each
+            report in History, and sends a message when something new needs looking at.</span>
+          </label>
+        </dd>
+      </div>
 
-      <dt><label for="watch-hour">At</label></dt>
-      <dd>
-        <span class="update-line">
-          <select class="field watch-hour" id="watch-hour" disabled></select>
-          <span class="watch-local" id="watch-local"></span>
-        </span>
-      </dd>
+      <div class="state-row">
+        <dt><label for="watch-hour">At</label></dt>
+        <dd>
+          <span class="update-line">
+            <select class="field watch-hour" id="watch-hour" disabled></select>
+            <span class="watch-local" id="watch-local"></span>
+          </span>
+        </dd>
+      </div>
 
-      <dt>Last run</dt>
-      <dd>
-        <span class="update-line">
-          <span id="watch-last">None yet.</span>
-          <button class="update-check" type="button" id="watch-run" disabled>Run now</button>
-        </span>
-      </dd>
+      <div class="state-row">
+        <dt>Last run</dt>
+        <dd>
+          <span class="update-line">
+            <span id="watch-last">None yet.</span>
+            <button class="update-check" type="button" id="watch-run" disabled>Run now</button>
+          </span>
+        </dd>
+      </div>
 
-      <dt>Next run</dt>
-      <dd id="watch-next">When it is on.</dd>
+      <div class="state-row">
+        <dt>Next run</dt>
+        <dd id="watch-next">When it is on.</dd>
+      </div>
 
-      <dt>While locked</dt>
-      <dd>
-        Nothing is checked. The key that seals what is kept is in memory only,
-        once somebody has signed in, so after a restart Watch waits for a sign-in,
-        and says so in a message straight away.
-      </dd>
+      <div class="state-row">
+        <dt>While locked</dt>
+        <dd>
+          Nothing is checked. The key that seals what is kept is in memory only,
+          once somebody has signed in, so after a restart Watch waits for a sign-in,
+          and says so in a message straight away.
+        </dd>
+      </div>
     </dl>
   </div>
 
+  <!--
+    The channels, one row each, drawn alike: its name, whether it is set up,
+    and its steps folded beneath it. Both fold the same way, so neither reads
+    as the one to use (asked on 2026-11-30: why was Telegram's open and
+    mail's shut?).
+  -->
   <h2 class="work-section">Where it tells you</h2>
-  <div class="panel">
-    <ul class="watch-channels" id="watch-channels"></ul>
-    <p class="watch-send-problem" id="watch-send-problem" hidden></p>
-    <p>
-      Each channel is a file porchd reads when it starts, beside the access file:
-      <code>watch-telegram.json</code> for a Telegram bot of yours, and
-      <code>watch-mail.json</code> for your mail server, over TLS. Never this page:
-      a session somebody took over can turn Watch off, and cannot send its messages
-      anywhere else or read what the files hold. The steps are below.
-    </p>
-    <span class="update-line">
-      <button class="update-check" type="button" id="watch-test" disabled>Send a test message</button>
-      <span class="update-status" id="watch-test-status" role="status"></span>
-    </span>
-  </div>
-
-  <h2 class="work-section" id="telegram">Telegram, step by step</h2>
-  <div class="panel watch-steps" id="watch-steps">
-    <p class="watch-step-state" id="watch-telegram-state" role="status"></p>
-    <ol class="watch-step-list">
-      <li>
-        <p class="watch-step-title">Make a bot for porch alone</p>
-        <p>In Telegram, open <strong>@BotFather</strong>, the one with the blue tick, and send
-        <code>/newbot</code>. Give it a name, and a username that ends in <code>bot</code>. Its
-        answer holds the bot's token, such as <code>123456789:AA…</code>: keep it for step 3,
-        which types it on the server. This page has no field for it.</p>
-        <p>Then send BotFather <code>/setjoingroups</code>, choose the bot and
-        <strong>Disable</strong>, so nobody can add it to a group.</p>
-      </li>
-      <li>
-        <p class="watch-step-title">Press Start in it</p>
-        <p>Open the bot from the link in BotFather's answer and press <strong>Start</strong>.
-        A bot cannot write to anybody who has not written to it first, and step 3 finds your
-        chat from that.</p>
-      </li>
-      <li>
-        <p class="watch-step-title">Give it to porch, on the server</p>
-        <div class="command terminal">
-          <div class="terminal-bar">
-            <span class="terminal-dots" aria-hidden="true"></span>
-            <span class="terminal-where">on the server</span>
-            <button class="command-copy" type="button" data-copy="watch-telegram-command" aria-label="Copy the lines that give the bot to porch">Copy</button>
-          </div>
-          <pre><code id="watch-telegram-command">cd ~/porch
+  <div class="panel watch-ways">
+    <details class="watch-way" id="watch-steps">
+      <summary>
+        <span class="watch-way-head">
+          <span class="watch-way-name">Telegram</span>
+          <span class="watch-way-state" id="watch-telegram-state">Not known yet.</span>
+          <span class="watch-way-open">Steps</span>
+        </span>
+      </summary>
+      <ol class="watch-step-list">
+        <li>
+          <p class="watch-step-title">Make a bot for porch alone</p>
+          <p>In Telegram, open <strong>@BotFather</strong>, the one with the blue tick, and send
+          <code>/newbot</code>. Give it a name, and a username that ends in <code>bot</code>. Its
+          answer holds the bot's token, such as <code>123456789:AA…</code>: keep it for step 3,
+          which types it on the server. This page has no field for it.</p>
+          <p>Then send BotFather <code>/setjoingroups</code>, choose the bot and
+          <strong>Disable</strong>, so nobody can add it to a group.</p>
+        </li>
+        <li>
+          <p class="watch-step-title">Press Start in it</p>
+          <p>Open the bot from the link in BotFather's answer and press <strong>Start</strong>.
+          A bot cannot write to anybody who has not written to it first, and step 3 finds your
+          chat from that.</p>
+        </li>
+        <li>
+          <p class="watch-step-title">Give it to porch, on the server</p>
+          <div class="command terminal">
+            <div class="terminal-bar">
+              <span class="terminal-dots" aria-hidden="true"></span>
+              <span class="terminal-where">on the server</span>
+              <button class="command-copy" type="button" data-copy="watch-telegram-command" aria-label="Copy the lines that give the bot to porch">Copy</button>
+            </div>
+            <pre><code id="watch-telegram-command">cd ~/porch
 read -rs -p 'Bot token: ' TOKEN; echo
 R=$(printf 'url = "https://api.telegram.org/bot%s/getUpdates"\n' "$TOKEN" | curl -s --max-time 20 --config -)
 CHAT=$(printf '%s' "$R" | grep -o '"chat":{"id":-*[0-9]*' | head -n 1 | grep -o -- '-*[0-9]*$')
 if [ -z "$R" ]; then echo "STOP: api.telegram.org could not be reached from this server; nothing was written"; elif [ -z "$CHAT" ]; then echo "STOP: Telegram refused the token, or nobody has pressed Start in the bot yet; nothing was written"; else printf '{"token":"%s","chat":"%s"}\n' "$TOKEN" "$CHAT" | sudo install -m 600 -o 65534 -g 65534 /dev/stdin porch-data/watch-telegram.json &amp;&amp; sudo docker compose restart porch &amp;&amp; echo "Done: sign in again, and press Send a test message"; fi
 unset TOKEN CHAT R</code></pre>
-        </div>
-        <p>Paste the token when it asks. Nothing shows as you type it, on purpose, and it
-        goes into no history and no process list. The lines find your chat themselves, write
-        it with the token to <code>porch-data/watch-telegram.json</code>, readable by porch
-        alone, and restart porch, which says so on Telegram. Then sign in again.</p>
-      </li>
-      <li>
-        <p class="watch-step-title">Send a test message</p>
-        <p>Telegram then says <strong>Configured</strong> above. Press <strong>Send a test
-        message</strong>, and turn on <strong>Every day</strong>.</p>
-      </li>
-    </ol>
-  </div>
+          </div>
+          <p>Paste the token when it asks. Nothing shows as you type it, on purpose, and it
+          goes into no history and no process list. The lines find your chat themselves, write
+          it with the token to <code>porch-data/watch-telegram.json</code>, readable by porch
+          alone, and restart porch, which says so on Telegram. Then sign in again.</p>
+        </li>
+        <li>
+          <p class="watch-step-title">Send a test message</p>
+          <p>Telegram then says <strong>Configured</strong> here. Press <strong>Send a test
+          message</strong> below, and turn on <strong>Every day</strong>.</p>
+        </li>
+      </ol>
+    </details>
 
-  <details class="watch-mail-guide" id="watch-mail-steps">
-    <summary>Mail, instead or as well</summary>
-    <div class="panel">
-      <p>A mail server of yours, as a submission: port 465 with TLS from the first byte, or
-      587 with STARTTLS. A server that offers neither is never sent a password or a message.
-      Use an account or an app password made for this, and run on the server:</p>
-      <div class="command terminal">
-        <div class="terminal-bar">
-          <span class="terminal-dots" aria-hidden="true"></span>
-          <span class="terminal-where">on the server</span>
-          <button class="command-copy" type="button" data-copy="watch-mail-command" aria-label="Copy the lines that give the mail server to porch">Copy</button>
-        </div>
-        <pre><code id="watch-mail-command">cd ~/porch
+    <details class="watch-way" id="watch-mail-steps">
+      <summary>
+        <span class="watch-way-head">
+          <span class="watch-way-name">Mail</span>
+          <span class="watch-way-state" id="watch-mail-state">Not known yet.</span>
+          <span class="watch-way-open">Steps</span>
+        </span>
+      </summary>
+      <ol class="watch-step-list">
+        <li>
+          <p class="watch-step-title">Have an account for porch alone</p>
+          <p>On a mail server of yours, as a submission: port 465 with TLS from the first byte,
+          or 587 with STARTTLS. A server that offers neither is never sent a password or a
+          message. Use an account or an app password made for this.</p>
+        </li>
+        <li>
+          <p class="watch-step-title">Give it to porch, on the server</p>
+          <div class="command terminal">
+            <div class="terminal-bar">
+              <span class="terminal-dots" aria-hidden="true"></span>
+              <span class="terminal-where">on the server</span>
+              <button class="command-copy" type="button" data-copy="watch-mail-command" aria-label="Copy the lines that give the mail server to porch">Copy</button>
+            </div>
+            <pre><code id="watch-mail-command">cd ~/porch
 read -r -p 'Server (name:465 or name:587): ' SERVER
 read -r -p 'From: ' FROM; read -r -p 'To: ' TO; read -r -p 'Username: ' USER_NAME
 read -rs -p 'Password: ' PASSWORD; echo
 printf '{"server":"%s","from":"%s","to":"%s","username":"%s","password":"%s"}\n' "$SERVER" "$FROM" "$TO" "$USER_NAME" "$PASSWORD" | sudo install -m 600 -o 65534 -g 65534 /dev/stdin porch-data/watch-mail.json &amp;&amp; sudo docker compose restart porch &amp;&amp; echo "Done: sign in again, and press Send a test message"
 unset SERVER FROM TO USER_NAME PASSWORD</code></pre>
-      </div>
-      <p>Then sign in again. Mail says <strong>Configured</strong> above, and the test
-      message goes there too.</p>
+          </div>
+          <p>The password goes in as the token does: unseen, and into no history. The lines
+          write <code>porch-data/watch-mail.json</code>, readable by porch alone, and restart
+          porch. Then sign in again.</p>
+        </li>
+        <li>
+          <p class="watch-step-title">Send a test message</p>
+          <p>Mail then says <strong>Configured</strong> here. Press <strong>Send a test
+          message</strong> below; it goes to every channel that is.</p>
+        </li>
+      </ol>
+    </details>
+
+    <div class="watch-way-test">
+      <span class="watch-way-name">Test</span>
+      <span class="update-line">
+        <button class="update-check" type="button" id="watch-test" disabled>Send a test message</button>
+        <span class="update-status" id="watch-test-status" role="status"></span>
+      </span>
+      <p class="watch-send-problem" id="watch-send-problem" hidden></p>
     </div>
-  </details>
+  </div>
+  <p class="work-help">
+    Each channel is a file porchd reads when it starts, beside the access file:
+    <code>watch-telegram.json</code> for a Telegram bot of yours, and
+    <code>watch-mail.json</code> for your mail server, over TLS. Never this page:
+    a session somebody took over can turn Watch off, and cannot send its messages
+    anywhere else or read what the files hold.
+  </p>
 
   <h2 class="work-section">What a message says</h2>
-  <div class="panel">
+  <div class="panel watch-said">
     <ul class="watch-messages">
       <li><q>porch: 2 things to look at on 1 domain. Sign in to read them.</q> When a run finds something new: a finding no report before it had, a verdict that got worse, a domain that stopped answering, or one whose proof has gone.</li>
       <li><q>porch: a week of watching 3 domains, and nothing new to look at.</q> Once a week when nothing was sent, so that a quiet week is never mistaken for a broken one.</li>
