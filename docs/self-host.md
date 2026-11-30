@@ -417,6 +417,80 @@ beside it; turning the switch off and on again lists it under `denyfirst`.
 
 ---
 
+## Watch
+
+Under **Watch**, turn on **Every day** and choose the hour, in UTC. Once a
+day, a few minutes past it, the installation runs Transport, Reach, Mail and
+DNS on every proven domain, and sends a message when something new needs
+looking at.
+
+- **It checks as New check does.** Each check goes through the same service,
+  with the same proof of control, limits and budgets, about half a minute
+  apart. Every report is kept in History, and the **Overview** answers from
+  them.
+- **Only while unlocked.** The key that seals what is kept is in memory once
+  somebody has signed in, and never on disk. After a restart nothing is
+  checked until somebody signs in, and Watch sends a message saying so straight
+  away. An hour that passed while it was locked is made up as soon as somebody
+  signs in that day.
+- **What counts as new**: a finding no report before it had, a verdict that
+  got worse under the same rule set, a domain that stopped answering, and a
+  domain whose proof has gone. A finding that went away is in History, and
+  sends nothing.
+- **What a message says**: how many things and on how many domains, and
+  nothing else. No domain, no name, no finding and no verdict is in any
+  message. The page shows all four, word for word.
+- **Run now** and **Send a test message** are on the page.
+
+### Where it tells you
+
+Two files in `porch-data`, beside the access file, readable by the service
+alone. porchd reads them when it starts; never from a page, so a session
+somebody took over cannot send the messages elsewhere or read what the files
+hold. They are kept in the clear, like the verification secret: whoever can
+read `porch-data` already holds everything the service does.
+
+**Telegram.** Make a bot for Porch alone: in Telegram, send `/newbot` to
+`@BotFather` and follow it; it gives a token like `123456789:AA…`. Send the
+new bot any message from the chat the alerts should go to. Then, on the
+server, in the installation's directory, read the chat's number and write the
+file. The token is typed, not passed on a command line, so it is in no shell
+history and no process list:
+
+```sh
+read -rs -p 'Bot token: ' TOKEN; echo
+printf 'url = "https://api.telegram.org/bot%s/getUpdates"\n' "$TOKEN" | curl -s --config - | grep -o '"chat":{"id":-*[0-9]*' | sort -u
+read -r -p 'Chat number: ' CHAT
+printf '{"token":"%s","chat":"%s"}\n' "$TOKEN" "$CHAT" | sudo install -m 600 -o 65534 -g 65534 /dev/stdin porch-data/watch-telegram.json
+unset TOKEN CHAT
+sudo docker compose restart porch
+```
+
+**Mail.** A mail server of yours, as a submission: port 465 with TLS from the
+first byte, or 587 with STARTTLS. A server that offers neither is never sent
+a password or a message. Use an account or an app password made for this:
+
+```sh
+read -r -p 'Server (name:465 or name:587): ' SERVER
+read -r -p 'From: ' FROM; read -r -p 'To: ' TO; read -r -p 'Username: ' USER_NAME
+read -rs -p 'Password: ' PASSWORD; echo
+printf '{"server":"%s","from":"%s","to":"%s","username":"%s","password":"%s"}\n' "$SERVER" "$FROM" "$TO" "$USER_NAME" "$PASSWORD" \
+  | sudo install -m 600 -o 65534 -g 65534 /dev/stdin porch-data/watch-mail.json
+unset SERVER FROM TO USER_NAME PASSWORD
+sudo docker compose restart porch
+```
+
+A token, an address or a password with a `"` or a `\` in it needs a `\`
+before each, as JSON does. The Watch page then says each is **Configured**,
+or why it is not used: a
+file other users can read, or one that does not hold what is shown above.
+Press **Send a test message**. Both connect through the same dialer as every
+check, to public addresses only, so a mail server on this machine or on your
+own network is not one Watch can use. To stop using one, delete its file and
+restart.
+
+---
+
 ## The container
 
 `docker-compose.yml` runs the service with `read_only: true`,

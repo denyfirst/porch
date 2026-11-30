@@ -76,6 +76,7 @@ func TestTheRailIsThreeNamedGroups(t *testing.T) {
 	for _, part := range []struct{ href, group string }{
 		{`href="/overview"`, rail[workspace:settings]},
 		{`href="/history"`, rail[workspace:settings]},
+		{`href="/watch"`, rail[settings:reference]},
 		{`href="/security"`, rail[settings:reference]},
 		{`href="/installation"`, rail[settings:reference]},
 		{`href="https://github.com/denyfirst/porch/tree/main/docs"`, rail[reference:]},
@@ -104,7 +105,7 @@ func TestTheRailNarrowsToItsMarksAndSaysWhatItKeeps(t *testing.T) {
 	if !strings.Contains(body, `<button class="rail-fold" id="rail-fold" type="button" aria-label="Narrow the menu" title="Narrow the menu" hidden>`) {
 		t.Error("the rail has no button that narrows it, hidden until the script shows it")
 	}
-	for _, name := range []string{"Overview", "New check", "Domains", "Names", "History", "Security", "This installation", "Docs"} {
+	for _, name := range []string{"Overview", "New check", "Domains", "Names", "History", "Watch", "Security", "This installation", "Docs"} {
 		if !strings.Contains(body, `<span class="rail-label">`+name+`</span>`) {
 			t.Errorf("the rail's %q has no label a narrowed rail can hide and a screen reader still reads", name)
 		}
