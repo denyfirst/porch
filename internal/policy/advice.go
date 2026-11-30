@@ -80,7 +80,7 @@ func (f Finding) MarshalJSON() ([]byte, error) {
 // Fixes shared by several rules.
 var (
 	fixProtocols = &Fix{
-		Steps: "Accept TLS 1.2 and TLS 1.3 and nothing older. Every browser and mail server in use speaks one of them.",
+		Steps: "Accept TLS 1.2 and TLS 1.3 and nothing older. Every browser in use today speaks one of them, and so does every mail server kept up to date.",
 		Examples: []Example{
 			{"nginx", "ssl_protocols TLSv1.2 TLSv1.3;"},
 			{"Apache", "SSLProtocol -all +TLSv1.2 +TLSv1.3"},
@@ -309,7 +309,7 @@ var advised = map[string]advice{
 	"exposure.service-open": {OpenToStrangers, &Fix{
 		Steps: "Close the port to the internet: bind the service to localhost or a private network, and drop the port in the firewall. Reach it over a VPN or an SSH tunnel instead.",
 		Examples: []Example{
-			{"nftables", "nft add rule inet filter input tcp dport 3306 drop"},
+			{"nftables", "nft insert rule inet filter input tcp dport 3306 drop"},
 			{"MySQL", "[mysqld]\nbind-address = 127.0.0.1"},
 		},
 	}},
