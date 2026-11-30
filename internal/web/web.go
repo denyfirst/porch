@@ -141,7 +141,7 @@ type page struct {
 	Data any
 
 	// Section is which part of an installation's workspace the page belongs
-	// to: check, domains, history or installation, or reference for the
+	// to: overview, check, domains, history or installation, or reference for the
 	// documents. The rail marks it current. Empty is reference, set by render;
 	// the demonstration has no rail and ignores it.
 	Section string
@@ -736,6 +736,7 @@ func renderAlone(title, description, fragment string) []byte {
 // rather than a blank response.
 // sectionHeadings names each part of the workspace in its top bar.
 var sectionHeadings = map[string]string{
+	"overview":     "Overview",
 	"check":        "New check",
 	"domains":      "Domains",
 	"history":      "History",
@@ -751,6 +752,8 @@ func renderWorkspace(in Installation) {
 	rendered["/"] = renderConsole()
 	rendered["/privacy"] = renderPrivacy(in)
 	for _, part := range []struct{ path, section, fragment, description string }{
+		{"/overview", "overview", "assets/overview.html",
+			"Every proven domain against the five questions, from the newest reports this installation kept."},
 		{"/domains", "domains", "assets/domains.html",
 			"The domains this installation may check, and the record that shows each one is yours."},
 		{"/history", "history", "assets/history.html",
@@ -765,7 +768,7 @@ func renderWorkspace(in Installation) {
 			Description: part.description,
 			Fragment:    part.fragment,
 			Section:     part.section,
-			Script:      part.section == "domains" || part.section == "installation" || (part.section == "history" && signedIn),
+			Script:      part.section == "domains" || part.section == "installation" || ((part.section == "history" || part.section == "overview") && signedIn),
 			Data:        workspaceData(),
 		}
 		body, err := render(p)

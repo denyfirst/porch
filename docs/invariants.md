@@ -1824,6 +1824,36 @@ example says which host was asked about.
 `TestThePageAsksTheQuestionsTheRulesAnswer`,
 `TestAFindingIsPrintedWithItsFix`, `TestTheReportIsOfferedInOneFormatOnly`
 
+### R26 — The Overview answers as a report answers, from what is kept, and says when it was kept
+
+Behind the password, Overview puts every proven domain against the five
+questions, answered from the newest report each check kept for the domain and
+for every name under it. A report's cards and the table answer with one
+function, so the two cannot say different things of the same reports (R16,
+R25): a question no kept report reads says "Not checked", one that nothing
+kept could measure "Not established", and a newest report that did not open
+answers nothing and says so (R4). An answer that rests on a name under the
+domain names it. Every row says when its reports were kept, and the page the
+first and last of those dates, so an old answer is not read as today's.
+Under the table is what changed between each check's newest report and the
+one kept before it, in History's words; a pair in which either measured
+nothing is not compared, and the page says so. A domain added and not proven
+is not shown, and the page says how many there are.
+
+The page asks the installation for nothing new: the domain list and History,
+through the gate, one report at a time. It runs no check, writes nothing to
+the browser's stores or the clipboard, and keeps nothing.
+
+*Enforced in:* `internal/web/assets/app.js` (`questionAnswer`,
+`overviewAnswers`, `overviewLoad`, `overviewChanges`),
+`internal/web/assets/overview.html`, `internal/web/web.go`
+(`renderWorkspace`)
+
+*Guarded by:* `TestTheOverviewIsAPartOfTheWorkspace`,
+`TestTheOverviewAnswersAsAReportAnswers`, `TestTheOverviewAsksNothingNew`,
+`TestThePageAsksTheQuestionsTheRulesAnswer`,
+`TestAnInstallationIsAWorkspaceOfFiveParts`
+
 ## The page
 
 ### W1 — Nothing from a report reaches a markup parser

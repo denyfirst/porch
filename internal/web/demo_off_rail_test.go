@@ -17,6 +17,7 @@ import (
 // not.
 func TestTheRailMarksThePageBeingRead(t *testing.T) {
 	for path, want := range map[string]string{
+		"/overview":     `href="/overview" aria-current="page"`,
 		"/":             `href="/" aria-current="page"`,
 		"/names":        `href="/names" aria-current="page"`,
 		"/domains":      `href="/domains" aria-current="page"`,

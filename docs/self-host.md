@@ -339,6 +339,11 @@ There is one password, for whoever runs the installation.
   per report under a random name, at most a thousand, oldest dropped first.
   Any report can be deleted for good. Opening one sets it beside the previous
   report for the same check and host.
+- **Overview** puts every proven domain against the five questions a report
+  opens with, answered from the newest report each check kept for it and for
+  every name under it, with the dates they were kept. Under the table is what
+  changed since each check's report before. It reads only what History and
+  Domains hold: nothing is checked from it, and nothing is kept for it.
 - **Domains** are kept in `porch-data/domains.sealed`: the names and the date
   each was added. Whether each is proven is asked again every time.
 - **A lost password cannot be recovered**, by anyone. Move

@@ -2484,17 +2484,47 @@ document.addEventListener("click", (event) => {
   "No" (R4).
 */
 const QUESTIONS = [
-  { concern: "send-as-you", ask: "Can someone send mail as you?", checks: ["mail"],
+  { concern: "send-as-you", ask: "Can someone send mail as you?", checks: ["mail"], short: "Mail as you?",
     says: { insecure: "Yes", weak: "Partly", strong: "No" } },
-  { concern: "pass-for-you", ask: "Can someone pass for you, or take your name?", checks: ["tls", "dns"],
+  { concern: "pass-for-you", ask: "Can someone pass for you, or take your name?", checks: ["tls", "dns"], short: "Pass for you?",
     says: { insecure: "Yes", weak: "Partly", strong: "No" } },
-  { concern: "breaks", ask: "Is anything broken, or about to break?", checks: ["tls", "dns", "mail"],
+  { concern: "breaks", ask: "Is anything broken, or about to break?", checks: ["tls", "dns", "mail"], short: "Breaking?",
     says: { insecure: "Broken", weak: "At risk", strong: "No" } },
-  { concern: "in-transit", ask: "Is what travels to and from you protected?", checks: ["tls", "web", "mail"],
+  { concern: "in-transit", ask: "Is what travels to and from you protected?", checks: ["tls", "web", "mail"], short: "Protected in transit?",
     says: { insecure: "No", weak: "Partly", strong: "Yes" } },
-  { concern: "open-to-strangers", ask: "Can strangers reach what they should not?", checks: ["tls", "web", "mail", "dns"],
+  { concern: "open-to-strangers", ask: "Can strangers reach what they should not?", checks: ["tls", "web", "mail", "dns"], short: "Open to strangers?",
     says: { insecure: "Yes", weak: "Partly", strong: "No" } },
 ];
+
+// questionAnswer is one question's answer from the checks that read it, once
+// each has finished: the worst of the findings that answer it, no rule broken
+// in what was measured, or Not established where nothing that read it could
+// measure it. A report's cards and the Overview's table both answer with it,
+// so the two cannot say different things of the same reports (R16, R25).
+// reading is the checks, each with its verdict and its data; found is the
+// findings that answer this question.
+function questionAnswer(q, reading, found) {
+  // A check answers a question when it graded, or measured and withheld
+  // its grade while saying which questions it left unanswered, and this is
+  // not one of them. A check that withheld its grade and said nothing more
+  // answers none: what it did not measure is not known (R4).
+  const answers = (e) => {
+    const data = e.data || {};
+    const unanswered = Array.isArray(data.unanswered) ? data.unanswered : null;
+    if (unanswered && unanswered.includes(q.concern)) return false;
+    if (e.verdict && e.verdict !== "ungraded") return true;
+    return Boolean(data.withheld && unanswered);
+  };
+  const graded = reading.filter(answers);
+  const missing = reading.filter((e) => !answers(e));
+  if (found.length) {
+    const worst = found.reduce((a, b) => ((VERDICT_ORDER[b.verdict] || 0) > (VERDICT_ORDER[a.verdict] || 0) ? b : a));
+    const verdict = VERDICTS.includes(worst.verdict) ? worst.verdict : "weak";
+    return { verdict, answer: q.says[verdict] || q.says.weak, worst, count: found.length, graded, missing };
+  }
+  if (!graded.length) return { verdict: "ungraded", answer: "Not established", worst: null, count: 0, graded, missing };
+  return { verdict: "strong", answer: q.says.strong, worst: null, count: 0, graded, missing };
+}
 
 // questionsSay fills the five cards from what has arrived so far. firstOf
 // maps a question to the finding to read first, the worst of its findings.
@@ -2523,41 +2553,23 @@ function questionsSay(frame, firstOf) {
       continue;
     }
 
-    // A check answers a question when it graded, or measured and withheld
-    // its grade while saying which questions it left unanswered, and this is
-    // not one of them. A check that withheld its grade and said nothing more
-    // answers none: what it did not measure is not known (R4).
-    const answers = (e) => {
-      const data = e.data || {};
-      const unanswered = Array.isArray(data.unanswered) ? data.unanswered : null;
-      if (unanswered && unanswered.includes(q.concern)) return false;
-      if (e.verdict && e.verdict !== "ungraded") return true;
-      return Boolean(data.withheld && unanswered);
-    };
     const found = frame.items.filter((i) => i.f.concern === q.concern);
-    const graded = reading.filter(answers);
-    const missing = reading.filter((e) => !answers(e));
-    if (found.length) {
-      const worst = found.reduce((a, b) => ((VERDICT_ORDER[b.f.verdict] || 0) > (VERDICT_ORDER[a.f.verdict] || 0) ? b : a));
-      const verdict = VERDICTS.includes(worst.f.verdict) ? worst.f.verdict : "weak";
-      card.className = "report-question " + verdictClass("report-question", verdict);
-      answer.textContent = q.says[verdict] || q.says.weak;
-      why.textContent = (worst.f.title || "A rule is broken") + (found.length > 1 ? ", and " + (found.length - 1) + " more." : ".");
+    const said = questionAnswer(q, reading, found.map((i) => i.f));
+    card.className = "report-question " + verdictClass("report-question", said.verdict);
+    answer.textContent = said.answer;
+    if (said.worst) {
+      why.textContent = (said.worst.title || "A rule is broken") + (said.count > 1 ? ", and " + (said.count - 1) + " more." : ".");
       const id = firstOf.get(q.concern);
       if (id) {
-        const more = el("a", "report-question-more", found.length === 1 ? "How to fix it" : "How to fix them");
+        const more = el("a", "report-question-more", said.count === 1 ? "How to fix it" : "How to fix them");
         more.href = "#" + id;
         card.appendChild(more);
       }
-    } else if (!graded.length) {
-      card.className = "report-question report-question-ungraded";
-      answer.textContent = "Not established";
-      why.textContent = labels(missing) + " could not measure it, so no answer is given.";
+    } else if (said.verdict === "ungraded") {
+      why.textContent = labels(said.missing) + " could not measure it, so no answer is given.";
     } else {
-      card.className = "report-question " + verdictClass("report-question", "strong");
-      answer.textContent = q.says.strong;
-      why.textContent = "No rule broken in what " + labels(graded) + " read." +
-        (missing.length ? " " + labels(missing) + " could not measure it." : "");
+      why.textContent = "No rule broken in what " + labels(said.graded) + " read." +
+        (said.missing.length ? " " + labels(said.missing) + " could not measure it." : "");
     }
   }
 }
@@ -4419,6 +4431,367 @@ if (historyBox && historyReport) {
     })
     .catch(err => historyStatus(err.message));
 }
+
+/*
+  Overview, on an installation behind a password.
+
+  Every proven domain on one page, against the five questions a report opens
+  with, answered from the newest report each check kept for the domain and
+  for every name under it. The answers are a report's own: the same
+  questions, the same words, and the same rule for what was not measured
+  (questionAnswer), so the table and a report drawn from the same reports
+  cannot say different things (R16, R25). Under it, what changed between each
+  check's newest report and the one kept before it, in History's words.
+
+  Nothing new is asked of the installation: the domain list and History,
+  through the gate, as Domains and History read them. Nothing is checked from
+  here, and nothing is kept in the browser; the page is drawn from what was
+  read, and goes with it.
+*/
+const overviewBox = document.getElementById("overview");
+const overviewReport = document.getElementById("overview-report");
+
+function overviewStatus(text) {
+  const status = document.getElementById("overview-status");
+  status.textContent = text;
+  status.hidden = !text;
+}
+
+// overviewOwner is the proven domain a kept report is about: the longest one
+// that is its name or ends its name, so a report on a.b.example.com goes to
+// b.example.com when both are proven. Empty when none is.
+function overviewOwner(target, domains) {
+  const name = String(target).toLowerCase();
+  let owner = "";
+  for (const d of domains) {
+    if ((name === d || name.endsWith("." + d)) && d.length > owner.length) owner = d;
+  }
+  return owner;
+}
+
+// overviewRuns groups a domain's kept reports by check and name, newest first
+// in each: the table reads the first of each, and what changed is the first
+// against the second.
+function overviewRuns(entries) {
+  const runs = new Map();
+  for (const e of entries) {
+    const key = e.check + "\u0000" + String(e.target).toLowerCase();
+    if (!runs.has(key)) runs.set(key, []);
+    runs.get(key).push(e);
+  }
+  const newestFirst = (a, b) => (a.date !== b.date ? (a.date < b.date ? 1 : -1) : b.seq - a.seq);
+  const out = [...runs.values()].map((list) => list.sort(newestFirst));
+  // In the order a report draws its checks, then by name.
+  return out.sort((a, b) => CHECK_ORDER.indexOf(a[0].check) - CHECK_ORDER.indexOf(b[0].check) ||
+    String(a[0].target).localeCompare(String(b[0].target)));
+}
+
+// overviewLabel names a check for a domain: its name alone on the domain
+// itself, and the name it ran on under it.
+function overviewLabel(e, domain) {
+  const spec = CHECKS[e.check];
+  const target = String(e.target).toLowerCase();
+  return target === domain ? spec.label : spec.label + " on " + target;
+}
+
+// overviewAnswers is the five answers for one domain, from the newest report
+// of each check on each of its names. A newest report that did not open is a
+// check that measured nothing this page can read: it answers nothing, and
+// says why, rather than leaving its question looking unasked (R4).
+function overviewAnswers(domain, newest, unopened) {
+  const reading = newest.map(({ e, r }) => ({
+    name: e.check,
+    verdict: verdictOf(r.report),
+    data: r.report,
+    label: overviewLabel(e, domain),
+  })).concat(unopened.map((e) => ({ name: e.check, verdict: "ungraded", data: {}, label: overviewLabel(e, domain), lost: true })));
+  const findings = (r) => (Array.isArray(r.report.findings) ? r.report.findings : []);
+  const labels = (list) => list.map((x) => x.label).join(" and ");
+  const unmeasured = (missing) => {
+    const lost = missing.filter((x) => x.lost);
+    const blind = missing.filter((x) => !x.lost);
+    return [
+      blind.length ? labels(blind) + " could not measure it." : "",
+      lost.length ? labels(lost) + ": the kept report did not open." : "",
+    ].filter(Boolean).join(" ");
+  };
+  return QUESTIONS.map((q) => {
+    const read = reading.filter((x) => q.checks.includes(x.name));
+    if (!read.length) {
+      return { q, verdict: "ungraded", answer: "Not checked", why: "No kept report reads this." };
+    }
+    // Each finding with the name it was found on, so an answer that rests
+    // on a name under the domain says which.
+    const found = newest.filter(({ e }) => q.checks.includes(e.check))
+      .flatMap(({ e, r }) => findings(r).filter((f) => f && f.concern === q.concern)
+        .map((f) => ({ verdict: f.verdict, title: f.title, on: String(e.target).toLowerCase() })));
+    const said = questionAnswer(q, read, found);
+    let why = "";
+    if (said.worst) {
+      why = (said.worst.title || "A rule is broken") + (said.worst.on !== domain ? ", on " + said.worst.on : "") +
+        (said.count > 1 ? ", and " + (said.count - 1) + " more." : ".");
+    } else if (said.missing.length) {
+      why = unmeasured(said.missing);
+    }
+    return { q, verdict: said.verdict, answer: said.answer, why };
+  });
+}
+
+// overviewOpen draws the newest reports of one name below the table, in the
+// frame every report is drawn in, saying when they were kept.
+function overviewOpen(target, newest) {
+  const run = newest.filter(({ e }) => String(e.target).toLowerCase() === target);
+  const checks = CHECK_ORDER.filter((name) => run.some(({ e }) => e.check === name));
+  const dates = run.map(({ e }) => e.date).sort();
+  const when = dates[0] === dates[dates.length - 1] ? dates[0] : dates[0] + " to " + dates[dates.length - 1];
+  const frame = reportFrame(overviewReport, target, CHECK_ORDER, checks, { when: when });
+  for (const entry of frame.entries) {
+    const kept = run.find(({ e }) => e.check === entry.name);
+    if (kept) reportShow(frame, entry, kept.r.report);
+  }
+  overviewReport.scrollIntoView({ block: "start" });
+}
+
+// overviewKept says when what a line rests on was kept: one date, or the
+// first and the last. A date is not broken at its hyphens.
+function overviewKept(className, words, dates) {
+  const line = el("span", className);
+  line.appendChild(document.createTextNode(words));
+  line.appendChild(el("span", "overview-date", dates[0]));
+  if (dates[dates.length - 1] !== dates[0]) {
+    line.appendChild(document.createTextNode(" to "));
+    line.appendChild(el("span", "overview-date", dates[dates.length - 1]));
+  }
+  return line;
+}
+
+function overviewRow(domain, newest, unopened) {
+  const row = el("tr");
+  const head = el("th", "overview-domain");
+  head.scope = "row";
+  head.appendChild(el("span", "overview-name", domain));
+  const answers = overviewAnswers(domain, newest, unopened);
+  if (newest.length) {
+    head.appendChild(overviewKept("overview-kept", "Kept ", newest.map(({ e }) => e.date).sort()));
+    const names = [...new Set(newest.map(({ e }) => String(e.target).toLowerCase()))].sort();
+    const opens = el("span", "overview-opens");
+    for (const name of names) {
+      const open = el("button", "overview-open", names.length === 1 ? "Open" : "Open " + name);
+      open.type = "button";
+      open.addEventListener("click", () => overviewOpen(name, newest));
+      opens.appendChild(open);
+    }
+    head.appendChild(opens);
+  } else if (unopened.length) {
+    head.appendChild(el("span", "overview-kept", "What is kept did not open"));
+  } else {
+    head.appendChild(el("span", "overview-kept", "Nothing kept yet"));
+    const go = el("a", "overview-check", "Check it");
+    go.href = "/";
+    head.appendChild(go);
+  }
+  row.appendChild(head);
+
+  for (const a of answers) {
+    const cell = el("td", "overview-cell " + verdictClass("overview-cell", a.verdict));
+    cell.dataset.label = a.q.short;
+    cell.appendChild(el("span", "overview-answer", a.answer));
+    if (a.why) cell.appendChild(el("span", "overview-why", a.why));
+    row.appendChild(cell);
+  }
+  const todo = newest.reduce((n, { r }) => n + (Array.isArray(r.report.findings) ? r.report.findings.length : 0), 0);
+  const count = el("td", "overview-todo", newest.length ? String(todo) : "—");
+  count.dataset.label = "To do";
+  row.appendChild(count);
+  return { row, answers, todo };
+}
+
+// overviewChange is one check on one name whose newest report differs from
+// the one kept before it, said as History says it.
+function overviewChange(domain, e, now, before, previous) {
+  const item = el("li", "overview-change");
+  const name = el("p", "overview-change-name");
+  name.appendChild(overviewKept("overview-change-what", domain + ": " + overviewLabel(e, domain) + ", kept ", [e.date]));
+  item.appendChild(name);
+  item.appendChild(changesBlock(reportChanges(now, before), now, before, previous.date));
+  return item;
+}
+
+async function overviewLoad() {
+  let listed;
+  let kept;
+  try {
+    const domains = await historyRequest("GET", "/api/v1/domains");
+    const history = await historyRequest("GET", "/api/v1/history");
+    listed = (domains && domains.domains) || [];
+    kept = (history && history.entries) || [];
+  } catch (err) {
+    overviewStatus(err.message);
+    overviewNothingCompared();
+    return;
+  }
+
+  const proven = listed.filter((d) => d && typeof d.name === "string" && d.proven !== false)
+    .map((d) => d.name.toLowerCase());
+  const waiting = listed.length - proven.length;
+  const notes = [];
+  if (waiting > 0) {
+    notes.push((waiting === 1 ? "1 domain is" : waiting + " domains are") + " added and not proven yet, " +
+      "and not shown here. Domains has the record each needs.");
+  }
+  if (!proven.length) {
+    overviewStatus("");
+    document.getElementById("overview-empty").hidden = false;
+    overviewNote(notes);
+    overviewNothingCompared();
+    return;
+  }
+
+  // Each kept report of a check the table reads, under the proven domain it
+  // is about. Names reports grade nothing and answer no question.
+  const owned = new Map(proven.map((d) => [d, []]));
+  for (const e of kept) {
+    if (!e || typeof e.id !== "string" || !CHECK_ORDER.includes(e.check)) continue;
+    const owner = overviewOwner(e.target, proven);
+    if (owner) owned.get(owner).push(e);
+  }
+  const runs = new Map([...owned].map(([d, es]) => [d, overviewRuns(es)]));
+
+  // The newest report of each run, and the one before it where there is one.
+  const wanted = [];
+  for (const list of runs.values()) {
+    for (const run of list) {
+      wanted.push(run[0]);
+      if (run[1]) wanted.push(run[1]);
+    }
+  }
+  overviewStatus(wanted.length ? "Opening " + wanted.length + (wanted.length === 1 ? " report…" : " reports…") : "");
+  // One at a time, as every page here asks: each is one file opened under
+  // the key, and a long history is a short wait rather than a thousand
+  // requests at once.
+  const records = new Map();
+  let unread = 0;
+  for (const e of wanted) {
+    try {
+      const r = await historyRequest("GET", "/api/v1/history/" + encodeURIComponent(e.id));
+      if (r && r.report && typeof r.report === "object") records.set(e.id, r);
+      else unread++;
+    } catch {
+      unread++;
+    }
+  }
+  if (unread) {
+    notes.push((unread === 1 ? "1 report" : unread + " reports") + " could not be opened, and what " +
+      (unread === 1 ? "it says is" : "they say is") + " not in this overview. History lists what is kept.");
+  }
+
+  // The table: the domains with the most to answer for first.
+  const rows = [];
+  const dates = [];
+  for (const [domain, list] of runs) {
+    const newest = list.filter((run) => records.has(run[0].id)).map((run) => ({ e: run[0], r: records.get(run[0].id) }));
+    for (const { e } of newest) dates.push(e.date);
+    const unopened = list.filter((run) => !records.has(run[0].id)).map((run) => run[0]);
+    const drawn = overviewRow(domain, newest, unopened);
+    const worst = drawn.answers.reduce((n, a) => Math.max(n, VERDICT_ORDER[a.verdict] || 0), 0);
+    rows.push({ domain, worst, todo: drawn.todo, row: drawn.row });
+  }
+  rows.sort((a, b) => b.worst - a.worst || b.todo - a.todo || a.domain.localeCompare(b.domain));
+  const head = document.getElementById("overview-head");
+  clear(head);
+  const headRow = el("tr");
+  const first = el("th", null, "Domain");
+  first.scope = "col";
+  headRow.appendChild(first);
+  for (const q of QUESTIONS) {
+    const th = el("th", null, q.short);
+    th.scope = "col";
+    th.title = q.ask;
+    headRow.appendChild(th);
+  }
+  const last = el("th", null, "To do");
+  last.scope = "col";
+  headRow.appendChild(last);
+  head.appendChild(headRow);
+  const body = document.getElementById("overview-rows");
+  clear(body);
+  for (const r of rows) body.appendChild(r.row);
+  document.getElementById("overview-board").hidden = false;
+
+  dates.sort();
+  document.getElementById("overview-lead").textContent =
+    (proven.length === 1 ? "1 proven domain" : proven.length + " proven domains") +
+    (!dates.length
+      ? ". Nothing that opens is kept about " + (proven.length === 1 ? "it" : "them") + " yet: run a check from New check."
+      : dates[0] === dates[dates.length - 1]
+        ? ", answered from the newest report each check kept, on " + dates[0] + "."
+        : ", answered from the newest report each check kept, between " + dates[0] + " and " + dates[dates.length - 1] + ".");
+  overviewStatus("");
+  overviewNote(notes);
+  overviewChanges(runs, records);
+}
+
+// overviewNothingCompared says why nothing is listed under the table, where
+// there is no table.
+function overviewNothingCompared() {
+  document.getElementById("overview-changes-say").textContent =
+    "Nothing is compared until a proven domain has two reports kept for a check.";
+}
+
+function overviewNote(notes) {
+  const note = document.getElementById("overview-note");
+  note.textContent = notes.join(" ");
+  note.hidden = notes.length === 0;
+}
+
+// overviewChanges lists every run whose newest report differs from the one
+// kept before it, newest first. A pair where either measured nothing is not
+// compared, and said to be (R4).
+function overviewChanges(runs, records) {
+  const list = document.getElementById("overview-change-list");
+  const say = document.getElementById("overview-changes-say");
+  clear(list);
+  const changed = [];
+  let pairs = 0;
+  let unmeasured = 0;
+  for (const [domain, domainRuns] of runs) {
+    for (const run of domainRuns) {
+      const now = run[0] && records.get(run[0].id);
+      const before = run[1] && records.get(run[1].id);
+      if (!now || !before) continue;
+      pairs++;
+      const changes = reportChanges(now.report, before.report);
+      if (!changes.measured) {
+        unmeasured++;
+        continue;
+      }
+      const verdictMoved = changes.samePolicy && changes.verdictNow !== changes.verdictBefore;
+      if (!changes.appeared.length && !changes.gone.length && !verdictMoved) continue;
+      changed.push({ domain, e: run[0], now: now.report, before: before.report, previous: run[1] });
+    }
+  }
+  changed.sort((a, b) => (a.e.date !== b.e.date ? (a.e.date < b.e.date ? 1 : -1) : b.e.seq - a.e.seq));
+  for (const c of changed) list.appendChild(overviewChange(c.domain, c.e, c.now, c.before, c.previous));
+  list.hidden = changed.length === 0;
+
+  let text;
+  if (!pairs) {
+    text = "Each check has one report kept so far, so there is nothing yet to compare.";
+  } else if (!changed.length) {
+    text = "Nothing changed: each check's newest report found what the one before it found.";
+  } else {
+    text = changed.length === 1 ? "1 check found something different from the report before." :
+      changed.length + " checks found something different from the report before.";
+  }
+  if (unmeasured) {
+    text += " " + (unmeasured === 1 ? "1 check was" : unmeasured + " checks were") + " not compared: " +
+      "one of the two reports measured nothing that could be graded, and a finding missing from it " +
+      "was not looked for, which is not the same as gone.";
+  }
+  say.textContent = text;
+}
+
+if (overviewBox && overviewReport) overviewLoad();
 
 // daneSummary says how many exchangers publish DANE records, or why the
 // question could not be put, in the words the terminal uses (R16).

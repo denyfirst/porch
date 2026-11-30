@@ -5936,6 +5936,136 @@ main > .band:last-child { border-bottom: 0; }
 .history-changes ul { margin: 0 0 0.6rem; padding-left: 1.2rem; }
 .history-changes-title { color: var(--ink-soft); }
 
+/*
+  Overview: every proven domain against the five questions, a row each, in
+  the words a report's cards use. An answer carries its verdict's colour and
+  a dot of it, so the column reads at a glance; one that is not established,
+  or not checked, keeps the faint ink and a dashed ring, as an absence is
+  drawn everywhere here, so it never reads as a result (R4).
+*/
+.overview-status:empty, .overview-status[hidden] { display: none; }
+.overview-note { margin: 0 0 0.8rem; color: var(--ink-soft); }
+.overview-note[hidden], .overview-empty[hidden], .overview-board[hidden] { display: none; }
+.overview-empty p { margin: 0; color: var(--ink-soft); }
+.overview-board { overflow-x: auto; }
+/* Sans and proportional, as the rest of the workspace: a table's mono and
+   tabular figures set the stop in "example.org" a letter wide. */
+.overview-table { font-family: var(--sans); font-size: 0.875rem; font-variant-numeric: normal; }
+.overview-table th {
+  font-family: var(--sans);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  vertical-align: bottom;
+}
+.overview-table thead th:last-child { white-space: nowrap; }
+.overview-table tbody th { font-size: inherit; color: var(--ink); }
+.overview-table tbody th,
+.overview-table td { padding: 0.8rem 0.9rem 0.8rem 0; vertical-align: top; }
+.overview-table tbody th { border-bottom: 1px solid var(--rule); }
+.overview-table tbody tr:last-child > * { border-bottom: 0; }
+.overview-domain { min-width: 10rem; text-align: left; font-weight: 400; }
+.overview-name { display: block; font-weight: 650; overflow-wrap: anywhere; }
+.overview-kept { display: block; margin-top: 0.15rem; font-size: 0.78rem; color: var(--ink-soft); }
+.overview-date { white-space: nowrap; }
+.overview-change-what { overflow-wrap: anywhere; }
+.overview-opens { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.5rem; }
+.overview-open {
+  min-height: 2rem;
+  padding: 0.25rem 0.75rem;
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--ink-soft);
+  background: transparent;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.overview-open:hover { color: var(--ink); border-color: var(--ink-faint); }
+.overview-check { display: inline-block; margin-top: 0.45rem; font-size: 0.8125rem; font-weight: 600; }
+
+.overview-cell { --sev: var(--ink-faint); min-width: 7.5rem; }
+.overview-cell-strong   { --sev: var(--strong); }
+.overview-cell-weak     { --sev: var(--weak); }
+.overview-cell-insecure { --sev: var(--insecure); }
+.overview-answer {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-weight: 650;
+  color: var(--ink-faint);
+}
+.overview-answer::before {
+  content: "";
+  flex: none;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: var(--sev);
+}
+.overview-cell-ungraded .overview-answer::before {
+  box-sizing: border-box;
+  background: transparent;
+  border: 1.5px dashed var(--sev);
+}
+.overview-cell-strong .overview-answer   { color: var(--strong); }
+.overview-cell-weak .overview-answer     { color: var(--weak); }
+.overview-cell-insecure .overview-answer { color: var(--insecure); }
+.overview-why {
+  display: block;
+  margin-top: 0.2rem;
+  padding-left: 1.05rem;
+  font-size: 0.78rem;
+  line-height: 1.35;
+  color: var(--ink-soft);
+}
+.overview-todo { font-weight: 650; font-variant-numeric: tabular-nums; text-align: right; }
+
+/* On a narrow screen a row becomes a card: the domain, then each question
+   with its answer beside it, named from the column it was in. */
+@media (max-width: 46rem) {
+  .overview-board { overflow-x: visible; }
+  .overview-table,
+  .overview-table tbody,
+  .overview-table tr,
+  .overview-table tbody th,
+  .overview-table td { display: block; width: auto; }
+  .overview-table thead { display: none; }
+  .overview-table tr { padding: 0.9rem 0; border-bottom: 1px solid var(--rule); }
+  .overview-table tbody tr:first-child { padding-top: 0; }
+  .overview-table tbody tr:last-child { padding-bottom: 0; border-bottom: 0; }
+  .overview-table tbody th,
+  .overview-table td { padding: 0.3rem 0; border-bottom: 0; }
+  .overview-table tbody th { padding-bottom: 0.5rem; }
+  .overview-table td.overview-cell {
+    display: grid;
+    grid-template-columns: minmax(7rem, 42%) minmax(0, 1fr);
+    column-gap: 0.75rem;
+  }
+  .overview-cell::before,
+  .overview-todo::before {
+    content: attr(data-label);
+    font-size: 0.8125rem;
+    font-weight: 400;
+    color: var(--ink-soft);
+  }
+  .overview-cell::before { grid-row: span 2; }
+  .overview-why { padding-left: 1.05rem; }
+  .overview-table td.overview-todo { display: grid; grid-template-columns: minmax(7rem, 42%) minmax(0, 1fr); column-gap: 0.75rem; text-align: left; }
+}
+
+/* What changed since the report before, a check on a name each, in
+   History's words. */
+.overview-changes-say { margin: 0; color: var(--ink-soft); }
+.overview-change-list { display: grid; gap: 1rem; margin: 1rem 0 0; padding: 0; list-style: none; }
+.overview-change-list[hidden] { display: none; }
+.overview-change { min-width: 0; }
+.overview-change-name { margin: 0 0 0.4rem; font-weight: 650; overflow-wrap: anywhere; }
+.overview-change .history-changes { margin: 0; }
+#overview-report { margin-top: 1.5rem; }
+
 /* The sign-in page's footer sits at the foot of the window, centred under the
    card like everything else on the page. It floated in the middle, flush
    left, because the page had no rail to stretch it. */

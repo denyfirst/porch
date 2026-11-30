@@ -1,0 +1,51 @@
+<section class="workspace-page">
+
+  <!--
+    Overview: every proven domain against the five questions a report opens
+    with, from the newest report each check kept, and what changed since the
+    report before.
+
+    The domain list and the history are asked for once the page has loaded,
+    through the gate, and nothing of either is in the page itself: these
+    bytes are rendered at startup, before any check has run. Nothing is
+    checked from here.
+  -->
+  <div class="work-heading">
+    <div>
+      <h1>Overview</h1>
+      <p id="overview-lead">Every proven domain, answered from the newest report each check kept.</p>
+    </div>
+  </div>
+
+  <div class="panel overview" id="overview">
+    <p class="overview-status" id="overview-status" role="status">Reading what is kept…</p>
+    <p class="overview-note" id="overview-note" hidden></p>
+    <div class="overview-empty" id="overview-empty" hidden>
+      <p>No domain is proven yet. <a href="/domains">Domains</a> has the record each needs, and a
+      domain shows here once it is proven and checked.</p>
+    </div>
+    <div class="overview-board" id="overview-board" hidden>
+      <table class="rows overview-table">
+        <caption class="visually-hidden">Each proven domain, and what its newest reports answer to the five questions</caption>
+        <thead id="overview-head"></thead>
+        <tbody id="overview-rows"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <h2 class="work-section">Since the report before</h2>
+  <div class="panel overview-changes" id="overview-changes">
+    <p class="overview-changes-say" id="overview-changes-say">Waiting for the table above.</p>
+    <ol class="overview-change-list" id="overview-change-list" hidden></ol>
+  </div>
+
+  <div class="console-results" id="overview-report" hidden></div>
+
+  <p class="work-help">
+    Answered as a report answers, from what is kept: a check that has not run
+    on a domain says Not checked, and one that could not measure a question
+    says so. Open draws a name's newest reports in full. Nothing is checked
+    from this page; run a check from New check to bring a domain up to date.
+  </p>
+
+</section>
