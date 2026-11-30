@@ -824,7 +824,9 @@ domain, no name, no finding, no verdict. They go only to channels the
 operator wrote into files beside the access file, readable by the service
 alone, and no page can set or read a channel. The page walks through setting
 one up with the guide's own lines to copy, which ask for the token or the
-password on the server. A Telegram bot is reached at
+password on the server; the two channels are drawn alike, each with its steps
+folded beneath it. On disk beside its choice it keeps how much its last run
+checked, so the page can say so after a restart, and never what it found. A Telegram bot is reached at
 api.telegram.org on 443, through safedial, with no redirect followed and no
 error passed on, since the bot's token is part of the address. A mail server
 is reached on 465 with TLS, or on 587 with STARTTLS, whose certificate is
@@ -853,7 +855,9 @@ made only where there is a gate and no demonstration),
 `TestWatchExistsOnlyBehindThePasswordAndNotOnTheDemonstration`,
 `TestTheWatchPageSaysWhatItSends`,
 `TestTheWatchScriptShowsNoSecretAndKeepsNothing`,
-`TestWatchWalksThroughSettingAChannelUpWithTheGuidesLines`
+`TestWatchWalksThroughSettingAChannelUpWithTheGuidesLines`,
+`TestARestartRemembersHowMuchARunCheckedAndNotWhatItFound`,
+`TestAfterARestartWatchSaysHowMuchItCheckedAndNotWhatItFound`
 
 ## Input
 
@@ -1882,14 +1886,16 @@ answers nothing and says so (R4). A cell is its answer: a dot where what reads
 the question measured it in full, a ring where a good answer rests on part
 of it, and a dashed ring where nothing is established, with a key under the
 table, so a partial answer is never drawn as a whole one; why is said on
-hover, to a screen reader and in the report Open draws. Every row says when
+hover, to a screen reader and in the reports a row's name opens. Every row says when
 its reports were kept, and the page the first and last of those dates, and
 says when some are more than a month old, so an old answer is not read as
 today's.
 Under the table is what changed between each check's newest report and the
 one kept before it, in History's words; a pair in which either measured
 nothing is not compared, and the page says so. A domain added and not proven
-is not shown, and the page says how many there are.
+is not shown, and the page says how many there are. Every answer sits on
+its name's line, in five columns of one width, so that no answer reads as
+belonging to the row above or below it.
 
 The page asks the installation for nothing new: the domain list and History,
 through the gate, one report at a time. It runs no check, writes nothing to
@@ -1903,7 +1909,8 @@ the browser's stores or the clipboard, and keeps nothing.
 *Guarded by:* `TestTheOverviewIsAPartOfTheWorkspace`,
 `TestTheOverviewAnswersAsAReportAnswers`, `TestTheOverviewAsksNothingNew`,
 `TestThePageAsksTheQuestionsTheRulesAnswer`,
-`TestAnInstallationIsAWorkspaceOfFiveParts`
+`TestAnInstallationIsAWorkspaceOfFiveParts`,
+`TestEveryLabelIsOnTheLineOfWhatItLabels`
 
 ## The page
 

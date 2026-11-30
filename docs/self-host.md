@@ -456,6 +456,10 @@ looking at.
   nothing else. No domain, no name, no finding and no verdict is in any
   message. The page shows all four, word for word.
 - **Run now** and **Send a test message** are on the page.
+- **What it keeps on disk**, in `porch-data/watch.json`: whether it is on, its
+  hour, the days it ran and last sent a message, and how many domains and
+  checks the last run took, so the page can still say so after a restart.
+  Never what it found: that is in History, under the password.
 
 ### Where it tells you
 

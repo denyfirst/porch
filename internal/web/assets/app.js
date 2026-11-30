@@ -4560,30 +4560,48 @@ function overviewKept(className, words, dates) {
   return line;
 }
 
+// overviewName sets a name with a place to break after each dot, so a long
+// one wraps between its labels rather than inside one: "porch.example.or" over
+// "g" read as two names.
+function overviewName(tag, name) {
+  const node = el(tag, "overview-name");
+  const labels = name.split(".");
+  labels.forEach((label, i) => {
+    const last = i === labels.length - 1;
+    node.appendChild(document.createTextNode(last ? label : label + "."));
+    if (!last) node.appendChild(document.createElement("wbr"));
+  });
+  return node;
+}
+
 // overviewRow is one name's row: the domain itself, or a name under it, set
 // in beneath it. Each cell is its answer and nothing more; why is said to a
-// screen reader and on hover, and in full in the report Open draws, so the
-// table reads as answers (reported on 2026-11-30: a sentence under every
-// answer, and two names in one row, read as a page of small print).
+// screen reader and on hover, and in full in the reports the name opens, so
+// the table reads as answers (reported on 2026-11-30: a sentence under every
+// answer, and two names in one row, read as a page of small print). The name
+// is what opens them: a button of its own under every name made each row
+// three lines tall, and no two the same height (reported the same day).
 function overviewRow(name, under, newest, unopened) {
   const row = el("tr", under ? "overview-row overview-row-sub" : "overview-row");
   const head = el("th", "overview-domain");
   head.scope = "row";
-  head.appendChild(el("span", "overview-name", name));
   if (newest.length) {
-    head.appendChild(overviewKept("overview-kept", "Kept ", newest.map(({ e }) => e.date).sort()));
-    const open = el("button", "overview-open", "Open");
+    const open = overviewName("button", name);
     open.type = "button";
-    open.setAttribute("aria-label", "Open the reports kept for " + name);
+    open.setAttribute("aria-describedby", "overview-caption");
     open.addEventListener("click", () => overviewOpen(name, newest));
     head.appendChild(open);
+    head.appendChild(overviewKept("overview-kept", "Kept ", newest.map(({ e }) => e.date).sort()));
   } else if (unopened.length) {
+    head.appendChild(overviewName("span", name));
     head.appendChild(el("span", "overview-kept", "What is kept did not open"));
   } else {
-    head.appendChild(el("span", "overview-kept", "Nothing kept yet"));
+    head.appendChild(overviewName("span", name));
+    const kept = el("span", "overview-kept", "Nothing kept yet. ");
     const go = el("a", "overview-check", "Check it");
     go.href = "/";
-    head.appendChild(go);
+    kept.appendChild(go);
+    head.appendChild(kept);
   }
   row.appendChild(head);
 
@@ -4713,16 +4731,16 @@ async function overviewLoad() {
   const head = document.getElementById("overview-head");
   clear(head);
   const headRow = el("tr");
-  const first = el("th", null, "Name");
+  const first = el("th", "overview-col-name", "Name");
   first.scope = "col";
   headRow.appendChild(first);
   for (const q of QUESTIONS) {
-    const th = el("th", null, q.short);
+    const th = el("th", "overview-col-q", q.short);
     th.scope = "col";
     th.title = q.ask;
     headRow.appendChild(th);
   }
-  const last = el("th", null, "To do");
+  const last = el("th", "overview-col-todo", "To do");
   last.scope = "col";
   headRow.appendChild(last);
   head.appendChild(headRow);
@@ -5762,6 +5780,7 @@ function readWatch(data) {
     things: n(d.last.things),
     withThings: n(d.last.domainsWithThings),
     sent: d.last.sent === true,
+    remembered: d.last.remembered === true,
   } : null;
   const next = typeof d.next === "string" && /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/.exec(d.next);
   const nextAt = next ? Date.parse(d.next) || 0 : 0;
@@ -5854,6 +5873,12 @@ function watchLastSays(state) {
       r.checks + (r.checks === 1 ? " check." : " checks."),
   ];
   if (r.notRun) parts.push(r.notRun + (r.notRun === 1 ? " check" : " checks") + " could not run.");
+  // Read back after a restart: how much it checked is kept, and what it
+  // found is not, outside History.
+  if (r.remembered) {
+    parts.push("What it found is in History, and on the Overview.");
+    return parts.join(" ");
+  }
   parts.push(r.things
     ? r.things + (r.things === 1 ? " thing" : " things") + " to look at on " + r.withThings +
       (r.withThings === 1 ? " domain" : " domains") + (r.sent ? ", and a message was sent." : ", and no message could be sent.")
@@ -5877,25 +5902,21 @@ function showWatch(state) {
   document.getElementById("watch-next").textContent = state.on ? (state.next || "Once somebody has signed in.") : "When it is on.";
   document.getElementById("watch-run").disabled = state.running;
 
-  const list = document.getElementById("watch-channels");
-  clear(list);
-  for (const c of state.channels) {
-    const item = el("li", "watch-channel");
-    item.appendChild(el("span", "watch-channel-name", c.name));
-    item.appendChild(el("span", "watch-channel-state " + (c.configured ? "watch-channel-on" : "watch-channel-off"),
-      c.configured ? "Configured." : c.problem ? "Not used: " + c.problem : "Not configured."));
-    list.appendChild(item);
+  // Each channel's row says whether it is set up, from what the installation
+  // says of its file; never from anything the file holds. Its steps fold
+  // beneath it, and neither is opened for the reader.
+  const says = {
+    Telegram: "Not set up. Four steps, about two minutes.",
+    Mail: "Not set up. Three steps, with an account of yours.",
+  };
+  for (const name of WATCH_CHANNELS) {
+    const c = state.channels.find((x) => x.name === name);
+    const row = document.getElementById(name === "Telegram" ? "watch-telegram-state" : "watch-mail-state");
+    row.textContent = c && c.configured ? "Configured." : c && c.problem ? "Not used: " + c.problem : says[name];
+    row.className = "watch-way-state " + (c && c.configured ? "watch-way-on" : c && c.problem ? "watch-way-problem" : "watch-way-off");
   }
   document.getElementById("watch-test").disabled = !state.channels.some((c) => c.configured);
 
-  // Where the Telegram steps have got to, from what the installation says
-  // of the file; never from anything it holds.
-  const tg = state.channels.find((c) => c.name === "Telegram");
-  const step = document.getElementById("watch-telegram-state");
-  step.textContent = tg && tg.configured ? "Done: Telegram is configured. Press Send a test message above to see it work."
-    : tg && tg.problem ? "Step 3 is not done yet: " + tg.problem
-    : "Not set up yet. Four steps, about two minutes.";
-  step.className = "watch-step-state " + (tg && tg.configured ? "watch-step-done" : "watch-step-todo");
   const problem = document.getElementById("watch-send-problem");
   problem.textContent = state.sendProblem ? "The last message did not reach every channel. " + state.sendProblem : "";
   problem.hidden = !state.sendProblem;

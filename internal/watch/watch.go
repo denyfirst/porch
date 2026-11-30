@@ -95,6 +95,10 @@ type Result struct {
 	Things     int    `json:"things"`
 	WithThings int    `json:"domainsWithThings"`
 	Sent       bool   `json:"sent"`
+
+	// Remembered is a run read back after a restart: how much it checked,
+	// and not what it found, which was never written down outside History.
+	Remembered bool `json:"remembered,omitempty"`
 }
 
 // State is what the pages are told.
@@ -188,6 +192,8 @@ func (s *Service) State() State {
 	if s.last != nil {
 		last := *s.last
 		out.Last = &last
+	} else if r := f.Ran; r != nil {
+		out.Last = &Result{Date: r.Date, Domains: r.Domains, Checks: r.Checks, NotRun: r.NotRun, Remembered: true}
 	}
 	if f.On {
 		out.Next = s.next
@@ -403,7 +409,7 @@ func (s *Service) run(ctx context.Context) Result {
 			res.WithThings++
 		}
 	}
-	_ = s.Settings.ran(today)
+	_ = s.Settings.ran(today, Ran{Domains: res.Domains, Checks: res.Checks, NotRun: res.NotRun})
 
 	switch {
 	case res.Things > 0:
