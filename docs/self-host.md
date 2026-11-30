@@ -102,7 +102,7 @@ the compose file is the only thing a server has to check.
    The image has no shell to do this from inside:
 
    ```sh
-   mkdir -p porch-data && sudo chown 65534:65534 porch-data
+   mkdir -m 700 -p porch-data && sudo chown 65534:65534 porch-data
    sudo docker compose up -d
    sudo docker compose logs porch 2>&1 | grep -A2 "setup code"
    ```
@@ -187,7 +187,9 @@ carries no cookie, no version and nothing about the installation; GitHub sees
 the server's address. The choice is kept in `porch-data/updates.json`, not
 sealed: it says only whether the daily check is on. Nothing is installed:
 when a newer release verifies, **New check** shows the commands for it, with
-a Copy button.
+a Copy button. Where the daily check is on and the release it found was
+found more than an hour before, New check asks again first, so the commands
+name the newest release rather than the one the morning's check found.
 
 A signature says who made the list, not that it is the newest. Whoever could
 change what GitHub serves could keep a newer release from being shown, but not
@@ -198,15 +200,19 @@ By hand, with `V` set to the release you are moving to:
 
 ```sh
 V=vX.Y.Z
-test -f docker-compose.yml && mkdir -p "update-${V}"
+cd ~/porch
+grep -qs 'ghcr.io/denyfirst/porch@sha256:' docker-compose.yml && mkdir -p "update-${V}"
 for f in docker-compose.yml SHA256SUMS SHA256SUMS.sig; do curl -fsSL -o "update-${V}/${f}" "https://github.com/denyfirst/porch/releases/download/${V}/${f}"; done
 echo 'releases@denyfirst.dev ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDD7Ie9zRf76RynH052/Abkv5k2nzosQd2DihyQMixVR' > "update-${V}/allowed_signers"
 if ssh-keygen -Y verify -f "update-${V}/allowed_signers" -I releases@denyfirst.dev -n file -s "update-${V}/SHA256SUMS.sig" < "update-${V}/SHA256SUMS" && grep -qF "_${V}_" "update-${V}/SHA256SUMS" && (cd "update-${V}" && sha256sum --ignore-missing -c SHA256SUMS); then cp "update-${V}/docker-compose.yml" docker-compose.yml && sudo docker compose up -d && rm -r "update-${V}" && sudo docker image prune -a -f --filter label=org.opencontainers.image.source=https://github.com/denyfirst/porch; else rm -rf "update-${V}"; echo "STOP: ${V} did not verify; its download was removed and nothing was changed"; fi
 ```
 
-Run in the installation's directory, they fetch into a folder of their own,
-check the signature, that the signed list is `V`'s and not an older release's,
-and the compose file's digest. Only then is the new compose file put in place
+The first line goes to `~/porch`, where the install puts it; if yours is
+elsewhere, change that line. The second goes on only where the compose file
+is Porch's, so run anywhere else, in another project's folder included,
+nothing is fetched and nothing is changed. They fetch into a folder of their
+own, check the signature, that the signed list is `V`'s and not an older
+release's, and the compose file's digest. Only then is the new compose file put in place
 of the one in use. Each line is safe on its own: a pasted line runs whether or
 not the one before it worked, and nothing beside the compose file in use is
 written until the last one has verified. If anything does not verify, the last
@@ -225,8 +231,17 @@ Earlier versions of these lines kept `docker-compose.yml.before-V` and the
 `SHA256SUMS.sig`. None of them is needed. In the installation's directory:
 
 ```sh
-test -f docker-compose.yml && rm -rf update-v* docker-compose.yml.before-v* allowed_signers SHA256SUMS SHA256SUMS.sig
+cd ~/porch
+grep -qs 'ghcr.io/denyfirst/porch@sha256:' docker-compose.yml && rm -rf update-v* docker-compose.yml.before-v* allowed_signers SHA256SUMS SHA256SUMS.sig
 sudo docker image prune -a -f --filter label=org.opencontainers.image.source=https://github.com/denyfirst/porch
+```
+
+An installation made before v0.40.1 may have made `porch-data` readable and
+writable by its group, where the shell's umask allowed it. Only the service's
+user needs it:
+
+```sh
+sudo chmod 700 ~/porch/porch-data
 ```
 
 Changes of your own belong in `docker-compose.override.yml`, which Docker
@@ -450,34 +465,38 @@ somebody took over cannot send the messages elsewhere or read what the files
 hold. They are kept in the clear, like the verification secret: whoever can
 read `porch-data` already holds everything the service does.
 
-**Telegram.** Make a bot for Porch alone: in Telegram, send `/newbot` to
-`@BotFather` and follow it; it gives a token like `123456789:AA…`. Send the
-new bot any message from the chat the alerts should go to. Then, on the
-server, in the installation's directory, read the chat's number and write the
-file. The token is typed, not passed on a command line, so it is in no shell
-history and no process list:
+**Telegram.** The Watch page walks through it, step by step, with these
+lines to copy. Make a bot for Porch alone: in Telegram, send `/newbot` to
+`@BotFather` and follow it; it gives a token like `123456789:AA…`. Then send
+it `/setjoingroups`, choose the bot and **Disable**, so nobody can add it to a
+group. Open the new bot and press **Start**: a bot cannot write to anybody who
+has not written to it first. Then, on the server:
 
 ```sh
+cd ~/porch
 read -rs -p 'Bot token: ' TOKEN; echo
-printf 'url = "https://api.telegram.org/bot%s/getUpdates"\n' "$TOKEN" | curl -s --config - | grep -o '"chat":{"id":-*[0-9]*' | sort -u
-read -r -p 'Chat number: ' CHAT
-printf '{"token":"%s","chat":"%s"}\n' "$TOKEN" "$CHAT" | sudo install -m 600 -o 65534 -g 65534 /dev/stdin porch-data/watch-telegram.json
-unset TOKEN CHAT
-sudo docker compose restart porch
+R=$(printf 'url = "https://api.telegram.org/bot%s/getUpdates"\n' "$TOKEN" | curl -s --max-time 20 --config -)
+CHAT=$(printf '%s' "$R" | grep -o '"chat":{"id":-*[0-9]*' | head -n 1 | grep -o -- '-*[0-9]*$')
+if [ -z "$R" ]; then echo "STOP: api.telegram.org could not be reached from this server; nothing was written"; elif [ -z "$CHAT" ]; then echo "STOP: Telegram refused the token, or nobody has pressed Start in the bot yet; nothing was written"; else printf '{"token":"%s","chat":"%s"}\n' "$TOKEN" "$CHAT" | sudo install -m 600 -o 65534 -g 65534 /dev/stdin porch-data/watch-telegram.json && sudo docker compose restart porch && echo "Done: sign in again, and press Send a test message"; fi
+unset TOKEN CHAT R
 ```
+
+The token is typed, not passed on a command line, so it is in no shell
+history and no process list, and nothing shows as it is typed. The lines find
+your chat from the message Start sent, and write nothing unless Telegram
+took the token and the chat is there.
 
 **Mail.** A mail server of yours, as a submission: port 465 with TLS from the
 first byte, or 587 with STARTTLS. A server that offers neither is never sent
 a password or a message. Use an account or an app password made for this:
 
 ```sh
+cd ~/porch
 read -r -p 'Server (name:465 or name:587): ' SERVER
 read -r -p 'From: ' FROM; read -r -p 'To: ' TO; read -r -p 'Username: ' USER_NAME
 read -rs -p 'Password: ' PASSWORD; echo
-printf '{"server":"%s","from":"%s","to":"%s","username":"%s","password":"%s"}\n' "$SERVER" "$FROM" "$TO" "$USER_NAME" "$PASSWORD" \
-  | sudo install -m 600 -o 65534 -g 65534 /dev/stdin porch-data/watch-mail.json
+printf '{"server":"%s","from":"%s","to":"%s","username":"%s","password":"%s"}\n' "$SERVER" "$FROM" "$TO" "$USER_NAME" "$PASSWORD" | sudo install -m 600 -o 65534 -g 65534 /dev/stdin porch-data/watch-mail.json && sudo docker compose restart porch && echo "Done: sign in again, and press Send a test message"
 unset SERVER FROM TO USER_NAME PASSWORD
-sudo docker compose restart porch
 ```
 
 A token, an address or a password with a `"` or a `\` in it needs a `\`

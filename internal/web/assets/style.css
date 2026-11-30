@@ -5937,10 +5937,11 @@ main > .band:last-child { border-bottom: 0; }
 .history-changes-title { color: var(--ink-soft); }
 
 /*
-  Overview: every proven domain against the five questions, a row each, in
-  the words a report's cards use. An answer carries its verdict's colour and
-  a dot of it, so the column reads at a glance; one that is not established,
-  or not checked, keeps the faint ink and a dashed ring, as an absence is
+  Overview: every proven domain against the five questions, a row each and a
+  row for each name under it, in the words a report's cards use. A cell is
+  its answer and nothing more: a dot in the verdict's colour where what reads
+  the question measured it in full, a ring of it where the answer rests on
+  part, and a dashed ring where nothing is established, as an absence is
   drawn everywhere here, so it never reads as a result (R4).
 */
 .overview-status:empty, .overview-status[hidden] { display: none; }
@@ -5962,16 +5963,18 @@ main > .band:last-child { border-bottom: 0; }
 .overview-table thead th:last-child { white-space: nowrap; }
 .overview-table tbody th { font-size: inherit; color: var(--ink); }
 .overview-table tbody th,
-.overview-table td { padding: 0.8rem 0.9rem 0.8rem 0; vertical-align: top; }
+.overview-table td { padding: 0.75rem 0.9rem 0.75rem 0; vertical-align: top; }
 .overview-table tbody th { border-bottom: 1px solid var(--rule); }
 .overview-table tbody tr:last-child > * { border-bottom: 0; }
 .overview-domain { min-width: 10rem; text-align: left; font-weight: 400; }
 .overview-name { display: block; font-weight: 650; overflow-wrap: anywhere; }
+.overview-row-sub .overview-domain { padding-left: 1.1rem; }
+.overview-row-sub .overview-name { font-weight: 500; }
 .overview-kept { display: block; margin-top: 0.15rem; font-size: 0.78rem; color: var(--ink-soft); }
 .overview-date { white-space: nowrap; }
 .overview-change-what { overflow-wrap: anywhere; }
-.overview-opens { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.5rem; }
 .overview-open {
+  margin-top: 0.45rem;
   min-height: 2rem;
   padding: 0.25rem 0.75rem;
   font: inherit;
@@ -5986,45 +5989,52 @@ main > .band:last-child { border-bottom: 0; }
 .overview-open:hover { color: var(--ink); border-color: var(--ink-faint); }
 .overview-check { display: inline-block; margin-top: 0.45rem; font-size: 0.8125rem; font-weight: 600; }
 
-.overview-cell { --sev: var(--ink-faint); min-width: 7.5rem; }
+.overview-cell { --sev: var(--ink-faint); min-width: 6.5rem; }
 .overview-cell-strong   { --sev: var(--strong); }
 .overview-cell-weak     { --sev: var(--weak); }
 .overview-cell-insecure { --sev: var(--insecure); }
-.overview-answer {
-  display: flex;
+.overview-answer,
+.overview-key {
+  display: inline-flex;
   align-items: center;
   gap: 0.45rem;
-  font-weight: 650;
-  color: var(--ink-faint);
 }
-.overview-answer::before {
+.overview-answer { font-weight: 650; color: var(--ink-faint); }
+.overview-answer::before,
+.overview-key::before {
   content: "";
   flex: none;
-  width: 0.6rem;
-  height: 0.6rem;
+  box-sizing: border-box;
+  width: 0.65rem;
+  height: 0.65rem;
   border-radius: 50%;
   background: var(--sev);
 }
-.overview-cell-ungraded .overview-answer::before {
-  box-sizing: border-box;
-  background: transparent;
-  border: 1.5px dashed var(--sev);
-}
+.overview-cell-partial .overview-answer::before { background: transparent; border: 2px solid var(--sev); }
+.overview-cell-ungraded .overview-answer::before { background: transparent; border: 1.5px dashed var(--sev); }
 .overview-cell-strong .overview-answer   { color: var(--strong); }
 .overview-cell-weak .overview-answer     { color: var(--weak); }
 .overview-cell-insecure .overview-answer { color: var(--insecure); }
-.overview-why {
-  display: block;
-  margin-top: 0.2rem;
-  padding-left: 1.05rem;
-  font-size: 0.78rem;
-  line-height: 1.35;
-  color: var(--ink-soft);
-}
 .overview-todo { font-weight: 650; font-variant-numeric: tabular-nums; text-align: right; }
 
-/* On a narrow screen a row becomes a card: the domain, then each question
-   with its answer beside it, named from the column it was in. */
+/* What the three marks mean, once, under the table. */
+.overview-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.25rem;
+  margin: 1rem 0 0;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--rule);
+  font-size: 0.8125rem;
+  color: var(--ink-soft);
+}
+.overview-key { --sev: var(--strong); min-width: 0; }
+.overview-key-part::before { background: transparent; border: 2px solid var(--sev); }
+.overview-key-none { --sev: var(--ink-faint); }
+.overview-key-none::before { background: transparent; border: 1.5px dashed var(--sev); }
+
+/* On a narrow screen a row becomes a card: the name, then each question with
+   its answer beside it, named from the column it was in. */
 @media (max-width: 46rem) {
   .overview-board { overflow-x: visible; }
   .overview-table,
@@ -6036,13 +6046,17 @@ main > .band:last-child { border-bottom: 0; }
   .overview-table tr { padding: 0.9rem 0; border-bottom: 1px solid var(--rule); }
   .overview-table tbody tr:first-child { padding-top: 0; }
   .overview-table tbody tr:last-child { padding-bottom: 0; border-bottom: 0; }
+  .overview-table tr.overview-row-sub { margin-left: 1rem; }
   .overview-table tbody th,
-  .overview-table td { padding: 0.3rem 0; border-bottom: 0; }
+  .overview-table td { padding: 0.25rem 0; border-bottom: 0; }
   .overview-table tbody th { padding-bottom: 0.5rem; }
-  .overview-table td.overview-cell {
+  .overview-row-sub .overview-domain { padding-left: 0; }
+  .overview-table td.overview-cell,
+  .overview-table td.overview-todo {
     display: grid;
-    grid-template-columns: minmax(7rem, 42%) minmax(0, 1fr);
+    grid-template-columns: minmax(7rem, 45%) minmax(0, 1fr);
     column-gap: 0.75rem;
+    text-align: left;
   }
   .overview-cell::before,
   .overview-todo::before {
@@ -6051,9 +6065,6 @@ main > .band:last-child { border-bottom: 0; }
     font-weight: 400;
     color: var(--ink-soft);
   }
-  .overview-cell::before { grid-row: span 2; }
-  .overview-why { padding-left: 1.05rem; }
-  .overview-table td.overview-todo { display: grid; grid-template-columns: minmax(7rem, 42%) minmax(0, 1fr); column-gap: 0.75rem; text-align: left; }
 }
 
 /* What changed since the report before, a check on a name each, in
@@ -6081,6 +6092,21 @@ main > .band:last-child { border-bottom: 0; }
 .watch-send-problem[hidden] { display: none; }
 .watch-messages { display: grid; gap: 0.75rem; margin: 0 0 1rem; padding-left: 1.2rem; }
 .watch-messages q { font-weight: 650; quotes: "\201C" "\201D"; }
+
+/* Telegram, step by step: numbered, each with what to do, and the lines for
+   the server with a Copy button, as the install's are. */
+.watch-step-state { margin: 0 0 1rem; font-weight: 600; }
+.watch-step-done { color: var(--strong); }
+.watch-step-todo { color: var(--ink-soft); }
+.watch-step-list { display: grid; gap: 1.25rem; margin: 0; padding-left: 1.4rem; }
+.watch-step-list > li { min-width: 0; }
+.watch-step-list > li::marker { font-weight: 700; }
+.watch-step-list p { margin: 0 0 0.5rem; }
+.watch-step-title { font-weight: 650; }
+.watch-step-list .command { margin: 0.5rem 0 0.6rem; }
+.watch-mail-guide { margin-top: 1rem; }
+.watch-mail-guide > summary { cursor: pointer; font-weight: 600; padding: 0.4rem 0; }
+.watch-mail-guide .panel { margin-top: 0.5rem; }
 
 /* The sign-in page's footer sits at the foot of the window, centred under the
    card like everything else on the page. It floated in the middle, flush

@@ -6,7 +6,7 @@
 # Before the first start, make the data directory and give it to the user the
 # container runs as — there is no shell in the image to do it from inside:
 #
-#   mkdir -p porch-data && sudo chown 65534:65534 porch-data
+#   mkdir -m 700 -p porch-data && sudo chown 65534:65534 porch-data
 #
 # docs/self-host.md walks through the rest, including a public address with a
 # certificate.

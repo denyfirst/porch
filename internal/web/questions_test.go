@@ -57,7 +57,7 @@ func TestThePageAsksTheQuestionsTheRulesAnswer(t *testing.T) {
 		// cannot say different things of the same reports.
 		`const said = questionAnswer(q, reading, found.map((i) => i.f));`,
 		`const said = questionAnswer(q, read, found);`,
-		`return { q, verdict: "ungraded", answer: "Not checked", why: "No kept report reads this." };`,
+		`return { q, verdict: "ungraded", partial: false, answer: "Not checked", why: "No kept report reads this." };`,
 		// A check answers what it measured: a graded one, or one that withheld
 		// its grade and said which questions it left unanswered. One that
 		// withheld and said nothing more answers none.

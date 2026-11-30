@@ -68,14 +68,84 @@
       <code>watch-telegram.json</code> for a Telegram bot of yours, and
       <code>watch-mail.json</code> for your mail server, over TLS. Never this page:
       a session somebody took over can turn Watch off, and cannot send its messages
-      anywhere else or read what the files hold.
-      <a href="https://github.com/denyfirst/porch/blob/main/docs/self-host.md#watch">How to write them</a>.
+      anywhere else or read what the files hold. The steps are below.
     </p>
     <span class="update-line">
       <button class="update-check" type="button" id="watch-test" disabled>Send a test message</button>
       <span class="update-status" id="watch-test-status" role="status"></span>
     </span>
   </div>
+
+  <h2 class="work-section" id="telegram">Telegram, step by step</h2>
+  <div class="panel watch-steps" id="watch-steps">
+    <p class="watch-step-state" id="watch-telegram-state" role="status"></p>
+    <ol class="watch-step-list">
+      <li>
+        <p class="watch-step-title">Make a bot for porch alone</p>
+        <p>In Telegram, open <strong>@BotFather</strong>, the one with the blue tick, and send
+        <code>/newbot</code>. Give it a name, and a username that ends in <code>bot</code>. Its
+        answer holds the bot's token, such as <code>123456789:AA…</code>: keep it for step 3,
+        which types it on the server. This page has no field for it.</p>
+        <p>Then send BotFather <code>/setjoingroups</code>, choose the bot and
+        <strong>Disable</strong>, so nobody can add it to a group.</p>
+      </li>
+      <li>
+        <p class="watch-step-title">Press Start in it</p>
+        <p>Open the bot from the link in BotFather's answer and press <strong>Start</strong>.
+        A bot cannot write to anybody who has not written to it first, and step 3 finds your
+        chat from that.</p>
+      </li>
+      <li>
+        <p class="watch-step-title">Give it to porch, on the server</p>
+        <div class="command terminal">
+          <div class="terminal-bar">
+            <span class="terminal-dots" aria-hidden="true"></span>
+            <span class="terminal-where">on the server</span>
+            <button class="command-copy" type="button" data-copy="watch-telegram-command" aria-label="Copy the lines that give the bot to porch">Copy</button>
+          </div>
+          <pre><code id="watch-telegram-command">cd ~/porch
+read -rs -p 'Bot token: ' TOKEN; echo
+R=$(printf 'url = "https://api.telegram.org/bot%s/getUpdates"\n' "$TOKEN" | curl -s --max-time 20 --config -)
+CHAT=$(printf '%s' "$R" | grep -o '"chat":{"id":-*[0-9]*' | head -n 1 | grep -o -- '-*[0-9]*$')
+if [ -z "$R" ]; then echo "STOP: api.telegram.org could not be reached from this server; nothing was written"; elif [ -z "$CHAT" ]; then echo "STOP: Telegram refused the token, or nobody has pressed Start in the bot yet; nothing was written"; else printf '{"token":"%s","chat":"%s"}\n' "$TOKEN" "$CHAT" | sudo install -m 600 -o 65534 -g 65534 /dev/stdin porch-data/watch-telegram.json &amp;&amp; sudo docker compose restart porch &amp;&amp; echo "Done: sign in again, and press Send a test message"; fi
+unset TOKEN CHAT R</code></pre>
+        </div>
+        <p>Paste the token when it asks. Nothing shows as you type it, on purpose, and it
+        goes into no history and no process list. The lines find your chat themselves, write
+        it with the token to <code>porch-data/watch-telegram.json</code>, readable by porch
+        alone, and restart porch, which says so on Telegram. Then sign in again.</p>
+      </li>
+      <li>
+        <p class="watch-step-title">Send a test message</p>
+        <p>Telegram then says <strong>Configured</strong> above. Press <strong>Send a test
+        message</strong>, and turn on <strong>Every day</strong>.</p>
+      </li>
+    </ol>
+  </div>
+
+  <details class="watch-mail-guide" id="watch-mail-steps">
+    <summary>Mail, instead or as well</summary>
+    <div class="panel">
+      <p>A mail server of yours, as a submission: port 465 with TLS from the first byte, or
+      587 with STARTTLS. A server that offers neither is never sent a password or a message.
+      Use an account or an app password made for this, and run on the server:</p>
+      <div class="command terminal">
+        <div class="terminal-bar">
+          <span class="terminal-dots" aria-hidden="true"></span>
+          <span class="terminal-where">on the server</span>
+          <button class="command-copy" type="button" data-copy="watch-mail-command" aria-label="Copy the lines that give the mail server to porch">Copy</button>
+        </div>
+        <pre><code id="watch-mail-command">cd ~/porch
+read -r -p 'Server (name:465 or name:587): ' SERVER
+read -r -p 'From: ' FROM; read -r -p 'To: ' TO; read -r -p 'Username: ' USER_NAME
+read -rs -p 'Password: ' PASSWORD; echo
+printf '{"server":"%s","from":"%s","to":"%s","username":"%s","password":"%s"}\n' "$SERVER" "$FROM" "$TO" "$USER_NAME" "$PASSWORD" | sudo install -m 600 -o 65534 -g 65534 /dev/stdin porch-data/watch-mail.json &amp;&amp; sudo docker compose restart porch &amp;&amp; echo "Done: sign in again, and press Send a test message"
+unset SERVER FROM TO USER_NAME PASSWORD</code></pre>
+      </div>
+      <p>Then sign in again. Mail says <strong>Configured</strong> above, and the test
+      message goes there too.</p>
+    </div>
+  </details>
 
   <h2 class="work-section">What a message says</h2>
   <div class="panel">
