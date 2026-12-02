@@ -52,7 +52,10 @@ own intrusion detection may notice twenty-one connections in two seconds.
 
 **Also asks:** the certificate authority for its revocation list, and its
 responder whether this certificate was revoked where the certificate names
-one; and Cert Spotter which certificates are logged for the name. Set
+one; and Cert Spotter which certificates are logged for the name. A list is
+believed only where the certificate that issued this one signed it and is
+certified to sign lists (RFC 10007); where it is not, the list is not fetched
+and revocation is not established. Set
 `CERTSPOTTER_TOKEN` to an SSLMate API key for more than the anonymous rate.
 
 **Grades:** protocol versions, cipher suites, the certificate and its chain,

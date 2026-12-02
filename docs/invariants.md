@@ -378,6 +378,8 @@ name, never derived from anything the site said, and nothing they hold kept.
 *Guarded by:* `TestAReportThatAskedTheResponderSaysSo`,
 `TestACertificateOnTheListIsRevoked`, `TestACertificateNotOnTheListIsGood`,
 `TestAListTheIssuerDidNotSignIsRefused`,
+`TestAListFromAKeyNotCertifiedToSignListsIsNotAnAnswer`,
+`TestOnlyAVersion3IssuerMustSayItSignsLists`,
 `TestAListThatDoesNotCoverTheCertificateIsNotAnAnswer`,
 `TestAListScopedToThisCertificateStillAnswers`,
 `TestARealIssuingDistributionPointIsRead`, `TestAStaleListIsNotAnAnswer`,

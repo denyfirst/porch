@@ -1,7 +1,7 @@
 # Rule set changes
 
 Every verdict names the rule set that graded it. The ones in force are
-`porch-tls-v9`, `porch-web-v6`, `porch-mail-v7` and `porch-dns-v6`. Reports
+`porch-tls-v10`, `porch-web-v6`, `porch-mail-v7` and `porch-dns-v6`. Reports
 from two rule sets are not comparable: a server graded `strong` under one and
 `weak` under the next may not have changed at all. This page says what moved,
 so a pipeline can tell a configuration that got worse from a rule that got
@@ -15,6 +15,23 @@ Porch. The numbers did not reset, and older sections keep the names they
 shipped under, because those are the names in the reports.
 
 Newest first.
+
+---
+
+## `porch-tls-v9` → `porch-tls-v10`
+
+Released in v0.42.0, 2026-12.
+
+- **A revocation list is believed only from a key certified to sign lists.**
+  RFC 10007 §4 amends RFC 5280 §6.3.3 step (f): where the certificate of the
+  list's issuer is version 3, its key usage extension has to be present and
+  assert cRLSign. The check was made only where the extension was present, so
+  a list signed by an issuer whose certificate carries no key usage at all was
+  believed. Revocation read from such a list is now not established, and
+  says why: `cert.revoked` is no longer raised from it, and a certificate it
+  does not name is no longer read as not revoked. The list is not fetched.
+  Version 1 and 2 issuer certificates, which have no extensions, are read as
+  before.
 
 ---
 

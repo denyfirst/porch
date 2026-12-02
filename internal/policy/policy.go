@@ -74,7 +74,13 @@ import (
 // handshake did not finish is not strong. exposure.service-open: a database,
 // remote desktop or file share answering the internet is weak. And Strong
 // needs a graded certificate.
-const TLSVersion = "porch-tls-v9"
+// v10, 2026-12-02. A revocation list is believed only where the certificate
+// that signed it is certified to sign lists: a version 3 issuer certificate
+// has to carry key usage with cRLSign (RFC 10007 §4, amending RFC 5280
+// §6.3.3). One without key usage at all was accepted, so cert.revoked could
+// be raised, or a certificate read as not revoked, from a list RFC 10007 says
+// not to trust. Either is now revocation not established.
+const TLSVersion = "porch-tls-v10"
 
 // Informational is what the name inventory carries where a check carries a
 // rule-set name, and it is a word rather than a version deliberately.
