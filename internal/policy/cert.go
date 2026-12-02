@@ -21,10 +21,6 @@ var (
 		"RFC 5280 — Internet X.509 Public Key Infrastructure Certificate Profile",
 		"https://www.rfc-editor.org/rfc/rfc5280",
 	}
-	rfc6125 = Reference{
-		"RFC 6125 — Representation and Verification of Application Service Identity",
-		"https://www.rfc-editor.org/rfc/rfc6125",
-	}
 	nist80057 = Reference{
 		"NIST SP 800-57 Part 1 Rev. 5 — Recommendation for Key Management",
 		"https://csrc.nist.gov/pubs/sp/800/57/pt1/r5/final",
@@ -290,14 +286,14 @@ func GradeLeaf(f LeafFacts, now time.Time) LeafFinding {
 		add("cert.hostname-mismatch", Insecure,
 			"Certificate does not cover this hostname",
 			"The requested name appears in neither the subject alternative names nor a matching wildcard, so clients cannot tell this certificate was issued for this server.",
-			rfc6125, cabBR)
+			rfc9525, cabBR)
 	}
 
 	if !f.HasSAN {
 		add("cert.no-san", Insecure,
 			"No subject alternative name",
 			"Identity is asserted only through the Common Name, which every major browser stopped honouring in 2017.",
-			rfc6125, cabBR)
+			rfc9525, cabBR)
 	}
 
 	// ── Cryptography ─────────────────────────────────────────────────

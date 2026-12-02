@@ -75,9 +75,9 @@ var (
 		"RFC 9276 — Guidance for NSEC3 Parameter Settings (BCP 236)",
 		"https://www.rfc-editor.org/rfc/rfc9276",
 	}
-	rfc8624 = Reference{
-		"RFC 8624 — Algorithm Implementation Requirements and Usage Guidance for DNSSEC",
-		"https://www.rfc-editor.org/rfc/rfc8624",
+	rfc9904 = Reference{
+		"RFC 9904 — DNSSEC Cryptographic Algorithm Recommendation Update Process",
+		"https://www.rfc-editor.org/rfc/rfc9904",
 	}
 	rfc9364 = Reference{
 		"RFC 9364 — DNS Security Extensions (DNSSEC) (BCP 237)",
@@ -696,7 +696,7 @@ func GradeDNS(f DNSFacts, now time.Time) DNSFinding {
 				"RFC 8624 says SHA-1 is not to be used for new delegation signers. The chain "+
 					"works today, but its weakest link is a hash nobody would choose now; replacing "+
 					"it is done at the registrar.",
-				rfc8624)
+				rfc9904)
 			break
 		}
 	}
@@ -715,7 +715,7 @@ func GradeDNS(f DNSFacts, now time.Time) DNSFinding {
 			"The keys published here use "+strings.Join(retired, ", ")+". Resolvers that "+
 				"follow RFC 8624 treat a zone signed only with these as unsigned or bogus. "+
 				"Replacing them needs a key rollover and a new digest at the registrar.",
-			rfc8624)
+			rfc9904)
 	}
 	if len(weak) > 0 {
 		add("dns.dnssec-weak-algorithm", Weak,
@@ -723,7 +723,7 @@ func GradeDNS(f DNSFacts, now time.Time) DNSFinding {
 			"The keys published here use "+strings.Join(weak, ", ")+", which RFC 8624 does "+
 				"not recommend for signing. Validators accept it today; moving to ECDSA or "+
 				"Ed25519 is a rollover that has to happen eventually.",
-			rfc8624)
+			rfc9904)
 	}
 
 	// How a signed zone proves a name does not exist. NSEC3 with anything but

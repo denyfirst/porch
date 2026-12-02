@@ -44,7 +44,12 @@ const WebVersion = "porch-web-v6"
 // number, and RFC 6797 predates every HTTPS-first default browsers now ship.
 // A rule set resting on a document that is about to change its own identity
 // needs a date, not an intention.
-const WebReviewBy = "2026-12-01"
+//
+// Reviewed 2026-12-02: RFC 6797 and RFC 9110 read against the RFC Editor
+// registry and the cookie draft against the IETF datatracker, where it is
+// still a draft in the RFC Editor queue; the other web references could not be
+// fetched from the review environment, and that commit names them.
+const WebReviewBy = "2027-03-01"
 
 var (
 	rfc6797 = Reference{"RFC 6797 — HTTP Strict Transport Security", "https://www.rfc-editor.org/rfc/rfc6797"}
