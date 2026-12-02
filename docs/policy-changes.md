@@ -1,7 +1,7 @@
 # Rule set changes
 
 Every verdict names the rule set that graded it. The ones in force are
-`porch-tls-v9`, `porch-web-v6`, `porch-mail-v7` and `porch-dns-v5`. Reports
+`porch-tls-v9`, `porch-web-v6`, `porch-mail-v7` and `porch-dns-v6`. Reports
 from two rule sets are not comparable: a server graded `strong` under one and
 `weak` under the next may not have changed at all. This page says what moved,
 so a pipeline can tell a configuration that got worse from a rule that got
@@ -15,6 +15,18 @@ Porch. The numbers did not reset, and older sections keep the names they
 shipped under, because those are the names in the reports.
 
 Newest first.
+
+---
+
+## `porch-dns-v5` → `porch-dns-v6`
+
+Released in v0.42.0, 2026-12.
+
+- **A zone signed with RSASHA512 (algorithm 10) is weak.** RFC 9904 §3 Table 2
+  lists it as NOT RECOMMENDED for DNSSEC signing, as RFC 8624 did before it,
+  beside RSASHA1 and RSASHA1-NSEC3-SHA1, which were already
+  `dns.dnssec-weak-algorithm`. It was missing from that list, so a zone signed
+  with it and otherwise sound was strong. The finding's title is unchanged.
 
 ---
 

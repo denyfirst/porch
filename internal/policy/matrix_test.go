@@ -161,6 +161,15 @@ func TestTheDNSVerdictMatrix(t *testing.T) {
 
 		{"is served by two networks and not signed", served, Weak, "dns.unsigned"},
 
+		// Since v6: RFC 9904 §3 Table 2 lists RSASHA512 NOT RECOMMENDED for
+		// signing, and this was strong.
+		{"is signed with RSASHA512",
+			func() DNSFacts {
+				f := signed()
+				f.Keys[0].Algorithm, f.Signers[0].Algorithm = 10, 10
+				return f
+			}, Weak, "dns.dnssec-weak-algorithm"},
+
 		{"could not have its delegation read",
 			func() DNSFacts { f := signed(); f.NameServers, f.Networks, f.NSReason = nil, 0, "x"; return f }, Ungraded, ""},
 

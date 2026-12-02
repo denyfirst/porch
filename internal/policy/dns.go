@@ -44,7 +44,11 @@ import (
 // Nor where the registration was asked about and not read, since a
 // registration that has run out is graded; a registry with no RDAP service
 // at all is said, and does not withhold strong, because no scan can read it.
-const DNSVersion = "porch-dns-v5"
+//
+// v6, 2026-12-02. RSASHA512 (algorithm 10) is dns.dnssec-weak-algorithm, as
+// RFC 9904 §3 Table 2 lists it NOT RECOMMENDED for signing. A zone signed with
+// it and otherwise sound read strong.
+const DNSVersion = "porch-dns-v6"
 
 var (
 	rfc1034 = Reference{
@@ -703,8 +707,9 @@ func GradeDNS(f DNSFacts, now time.Time) DNSFinding {
 
 	// ── Graded: the algorithms, and how absent names are proved ──────
 
-	// RFC 8624 sorts the signing algorithms into what must not be used and
-	// what is no longer recommended, and the difference is the difference
+	// RFC 9904 §3 Table 2 (which replaced RFC 8624) sorts the signing
+	// algorithms into what must not be used and what is not recommended, and
+	// the difference is the difference
 	// between a zone validators are dropping and one they still accept while
 	// the advice moves. Both are read off the keys the zone publishes: an
 	// algorithm is a fact in the record, not an opinion about it.
@@ -1011,8 +1016,14 @@ func DNSStandingLimits() []StandingLimit {
 	return []StandingLimit{LimitDNSAsksTheResolver}
 }
 
-// algorithmsOf sorts the algorithms a zone signs with into what RFC 8624 says
-// must not be used and what it no longer recommends.
+// algorithmsOf sorts the algorithms a zone signs with into what RFC 9904 §3
+// Table 2 says MUST NOT be used for signing and what it says is NOT
+// RECOMMENDED for signing.
+//
+// RSASHA512 (10) is in the second list, as it was in RFC 8624 §3.1, and was
+// missing from this one until porch-dns-v6: a zone signed with it got no
+// finding at all. ECC-GOST (12) is MUST NOT for signing and MAY for
+// validation, so it is with the first.
 //
 // Named rather than numbered in the finding, because an operator reading
 // "algorithm 5" has to go and look it up, and the name is the thing they will
@@ -1028,7 +1039,7 @@ func algorithmsOf(keys []KeyDigest) (retired, weak []string) {
 		switch k.Algorithm {
 		case 1, 3, 6, 12:
 			retired = append(retired, AlgorithmName(k.Algorithm))
-		case 5, 7:
+		case 5, 7, 10:
 			weak = append(weak, AlgorithmName(k.Algorithm))
 		}
 	}

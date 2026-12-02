@@ -356,7 +356,7 @@ const EXPLAIN = Object.freeze({
   },
   "Signed with (DNSKEY)": {
     "about": "The algorithm the zone is signed with",
-    "what": "The signing algorithm of the zone's DNSSEC keys.",
+    "what": "The signing algorithm of the zone's DNSSEC keys. RFC 9904 does not recommend RSASHA1 (5), RSASHA1-NSEC3-SHA1 (7) or RSASHA512 (10) for signing.",
     "good": "ECDSA P-256 (13) or Ed25519 (15).",
     "src": ["RFC 9904", "https://www.rfc-editor.org/rfc/rfc9904"]
   },
