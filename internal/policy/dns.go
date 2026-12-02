@@ -693,7 +693,7 @@ func GradeDNS(f DNSFacts, now time.Time) DNSFinding {
 		if ds.DigestType == 1 && ds.Matched {
 			add("dns.dnssec-sha1-digest", Weak,
 				"The digest the parent holds for this zone is SHA-1",
-				"RFC 8624 says SHA-1 is not to be used for new delegation signers. The chain "+
+				"RFC 9904 says SHA-1 is not to be used for new delegation signers. The chain "+
 					"works today, but its weakest link is a hash nobody would choose now; replacing "+
 					"it is done at the registrar.",
 				rfc9904)
@@ -713,14 +713,14 @@ func GradeDNS(f DNSFacts, now time.Time) DNSFinding {
 		add("dns.dnssec-retired-algorithm", Insecure,
 			"The zone signs with an algorithm RFC 8624 says must not be used",
 			"The keys published here use "+strings.Join(retired, ", ")+". Resolvers that "+
-				"follow RFC 8624 treat a zone signed only with these as unsigned or bogus. "+
+				"follow RFC 9904 treat a zone signed only with these as unsigned or bogus. "+
 				"Replacing them needs a key rollover and a new digest at the registrar.",
 			rfc9904)
 	}
 	if len(weak) > 0 {
 		add("dns.dnssec-weak-algorithm", Weak,
 			"The zone signs with an algorithm RFC 8624 no longer recommends",
-			"The keys published here use "+strings.Join(weak, ", ")+", which RFC 8624 does "+
+			"The keys published here use "+strings.Join(weak, ", ")+", which RFC 9904 does "+
 				"not recommend for signing. Validators accept it today; moving to ECDSA or "+
 				"Ed25519 is a rollover that has to happen eventually.",
 			rfc9904)

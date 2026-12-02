@@ -358,7 +358,7 @@ const EXPLAIN = Object.freeze({
     "about": "The algorithm the zone is signed with",
     "what": "The signing algorithm of the zone's DNSSEC keys.",
     "good": "ECDSA P-256 (13) or Ed25519 (15).",
-    "src": ["RFC 8624", "https://www.rfc-editor.org/rfc/rfc8624"]
+    "src": ["RFC 9904", "https://www.rfc-editor.org/rfc/rfc9904"]
   },
   "Keys (DNSKEY)": {
     "about": "The keys that sign the zone",
@@ -419,12 +419,12 @@ const EXPLAIN = Object.freeze({
     "what": "A DMARC record tells receivers what to do with mail that claims to be from this domain and fails SPF and DKIM, and where to send reports.",
     "good": "p=reject, or p=quarantine on the way there.",
     "how": "_dmarc.example.com.  TXT \"v=DMARC1; p=reject; rua=mailto:dmarc@example.com\"",
-    "src": ["RFC 7489", "https://www.rfc-editor.org/rfc/rfc7489"]
+    "src": ["RFC 9989", "https://www.rfc-editor.org/rfc/rfc9989"]
   },
   "Reports to": {
     "about": "Where DMARC reports go",
     "what": "The addresses the DMARC record asks receivers to send aggregate reports to. An address at another domain has to agree, in its own DNS, to receive them.",
-    "src": ["RFC 7489", "https://www.rfc-editor.org/rfc/rfc7489"]
+    "src": ["RFC 9990", "https://www.rfc-editor.org/rfc/rfc9990"]
   },
   "TLS-RPT": {
     "about": "Where failed encryption is reported",
