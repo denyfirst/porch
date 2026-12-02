@@ -469,3 +469,102 @@ func TestTheDefaultDiallerRefusesPrivateAddresses(t *testing.T) {
 		t.Fatalf("status is %s, want unknown", got.Status)
 	}
 }
+
+// A list signed by a key whose certificate is not certified for signing lists
+// decides nothing, in either direction (RFC 10007 §4).
+//
+// RFC 10007 §3's case: the authority certifies a second key under the same
+// name for some other purpose, with no key usage extension at all. RFC 5280
+// checked cRLSign only where the extension was present, and Go's
+// CheckSignatureFrom still does, so a list signed with that key verified and
+// its answer was believed. The certificate below is that one: the authority's
+// own name and key, no key usage.
+func TestAListFromAKeyNotCertifiedToSignListsIsNotAnAnswer(t *testing.T) {
+	ca := newAuthority(t, "Test CA")
+	serial := big.NewInt(4242)
+
+	tmpl := &x509.Certificate{
+		SerialNumber:          big.NewInt(2),
+		Subject:               pkix.Name{CommonName: "Test CA"},
+		NotBefore:             refNow.Add(-24 * time.Hour),
+		NotAfter:              refNow.Add(24 * time.Hour),
+		IsCA:                  true,
+		BasicConstraintsValid: true,
+	}
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &ca.key.PublicKey, ca.key)
+	if err != nil {
+		t.Fatalf("creating the certificate: %v", err)
+	}
+	uncertified, err := x509.ParseCertificate(der)
+	if err != nil {
+		t.Fatalf("parsing the certificate: %v", err)
+	}
+	if uncertified.Version != 3 || uncertified.KeyUsage != 0 {
+		t.Fatalf("the fixture is not a version 3 certificate without key usage: v%d, %v",
+			uncertified.Version, uncertified.KeyUsage)
+	}
+
+	for _, tc := range []struct {
+		name    string
+		revoked []*big.Int
+	}{
+		{"a list naming the certificate is not revoked", []*big.Int{serial}},
+		{"a list not naming it is not good", []*big.Int{big.NewInt(7)}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fetched := false
+			list := signedList(t, ca, listOpts{revoked: tc.revoked})
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				fetched = true
+				_, _ = w.Write(list)
+			}))
+			t.Cleanup(srv.Close)
+			f := &Fetcher{Timeout: 5 * time.Second, Dial: func(ctx context.Context, network, _ string) (net.Conn, error) {
+				return (&net.Dialer{Timeout: 5 * time.Second}).DialContext(ctx, network, srv.Listener.Addr().String())
+			}}
+			leaf := newLeaf(t, ca, serial, "http://lists.example/one.crl")
+
+			got := f.Check(context.Background(), leaf, uncertified, refNow)
+			if got.Status != Unknown {
+				t.Fatalf("status is %s, want unknown: a list from a key not certified to sign lists was believed",
+					got.Status)
+			}
+			if !strings.Contains(got.Reason, "not certified to sign revocation lists") {
+				t.Errorf("reason is %q, and it has to say the issuer's certificate was the problem", got.Reason)
+			}
+			if fetched {
+				t.Error("the list was fetched although nothing it said could be trusted")
+			}
+
+			// The same list against the certificate that is certified to sign
+			// lists is an answer, so it is the key usage that refused it.
+			if got := f.Check(context.Background(), leaf, ca.cert, refNow); got.Status == Unknown {
+				t.Errorf("the certified issuer's list was not an answer either: %s", got.Reason)
+			}
+		})
+	}
+}
+
+// RFC 10007 asks the key usage only of a version 3 certificate. Versions 1 and
+// 2 have no extensions to carry it, and are left as RFC 5280 left them.
+func TestOnlyAVersion3IssuerMustSayItSignsLists(t *testing.T) {
+	ca := newAuthority(t, "Test CA")
+	for _, tc := range []struct {
+		version  int
+		usage    x509.KeyUsage
+		trusted  bool
+		describe string
+	}{
+		{3, x509.KeyUsageCertSign | x509.KeyUsageCRLSign, true, "v3 with cRLSign"},
+		{3, x509.KeyUsageCertSign, false, "v3 without cRLSign"},
+		{3, 0, false, "v3 with no key usage"},
+		{1, 0, true, "v1, which has no extensions"},
+		{2, 0, true, "v2, which has no extensions"},
+	} {
+		c := *ca.cert
+		c.Version, c.KeyUsage = tc.version, tc.usage
+		if got := certifiedToSignLists(&c); got != tc.trusted {
+			t.Errorf("%s: certified = %v, want %v", tc.describe, got, tc.trusted)
+		}
+	}
+}
