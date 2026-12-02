@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/rand"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -258,5 +259,85 @@ func TestTheDomainListKeepsTheLastProofAnswer(t *testing.T) {
 	}
 	if list, _ := legacy.List(); len(list) != 1 || list[0].Proven != nil {
 		t.Errorf("a list from before the mark reads as %+v", list)
+	}
+}
+
+// Watch is chosen domain by domain, and name by name under one, inside the
+// sealed list. A domain added before the choice existed stays watched; one
+// added now starts unwatched; a name under a domain is kept with the longest
+// domain it is under; a name under none is refused; and nothing of it is on
+// disk in the clear.
+func TestWhatWatchChecksIsChosenInsideTheSealedList(t *testing.T) {
+	d, key := newDomains(t)
+	if _, err := d.Add("example.org"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Add("shop.example.org"); err != nil {
+		t.Fatal(err)
+	}
+	list, _ := d.List()
+	for _, x := range list {
+		if x.Watched() {
+			t.Errorf("%s was added watched; a new domain starts unwatched", x.Name)
+		}
+	}
+	if !(Domain{Name: "old.example"}).Watched() {
+		t.Error("a domain added before the choice existed is no longer watched")
+	}
+
+	if err := d.SetWatch("Example.Org", true); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"www.example.org", "a.b.shop.example.org", "api.example.org"} {
+		if err := d.SetWatch(name, true); err != nil {
+			t.Fatalf("watching %s: %v", name, err)
+		}
+	}
+	if err := d.SetWatch("api.example.org", false); err != nil {
+		t.Fatal(err)
+	}
+	list, _ = d.List()
+	got := map[string]Domain{}
+	for _, x := range list {
+		got[x.Name] = x
+	}
+	if !got["example.org"].Watched() || strings.Join(got["example.org"].WatchNames, ",") != "www.example.org" {
+		t.Errorf("example.org is %+v, want watched with www.example.org under it", got["example.org"])
+	}
+	if got["shop.example.org"].Watched() || strings.Join(got["shop.example.org"].WatchNames, ",") != "a.b.shop.example.org" {
+		t.Errorf("shop.example.org is %+v, want a.b.shop.example.org under it, the longest domain it is under", got["shop.example.org"])
+	}
+	for _, bad := range []string{"example.net", "notexample.org", "https://www.example.org", ""} {
+		if err := d.SetWatch(bad, true); !errors.Is(err, ErrNotFound) {
+			t.Errorf("watching %q: %v, want ErrNotFound", bad, err)
+		}
+	}
+
+	body, _ := os.ReadFile(d.Path)
+	if bytes.Contains(body, []byte("www.example")) || bytes.Contains(body, []byte("watch")) || bytes.Contains(body, key) {
+		t.Error("what Watch checks is on disk in the clear")
+	}
+	locked := &Domains{Path: d.Path, Key: func() []byte { return nil }}
+	if err := locked.SetWatch("example.org", false); !errors.Is(err, ErrLocked) {
+		t.Errorf("a choice was taken without the key: %v", err)
+	}
+}
+
+// Watch checks at most MaxWatchNames names under one domain.
+func TestTheNamesWatchChecksAreBounded(t *testing.T) {
+	d, _ := newDomains(t)
+	if _, err := d.Add("example.org"); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < MaxWatchNames; i++ {
+		if err := d.SetWatch(fmt.Sprintf("n%d.example.org", i), true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := d.SetWatch("one-more.example.org", true); !errors.Is(err, ErrTooManyNames) {
+		t.Errorf("one name past the bound: %v", err)
+	}
+	if err := d.SetWatch("n0.example.org", true); err != nil {
+		t.Errorf("choosing a name already chosen counted it twice: %v", err)
 	}
 }

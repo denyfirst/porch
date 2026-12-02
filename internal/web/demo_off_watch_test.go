@@ -29,22 +29,37 @@ func watchModule(t *testing.T) string {
 	return src[start : end+close]
 }
 
-// The Watch page says, word for word, every message Watch sends, and that
-// none of them carries a domain, a name or a finding. Its channels are files
-// on the server: the page has no field to type a token or a password into.
-func TestTheWatchPageSaysWhatItSends(t *testing.T) {
+// The guide says, word for word, every message Watch sends, and that none of
+// them carries a domain, a name or a finding; the page says that last in one
+// sentence and links to the guide, rather than reading as a manual (asked for
+// on 2026-12-02). Its channels are files on the server: the page has no
+// field to type a token or a password into.
+func TestTheGuideSaysWordForWordWhatWatchSends(t *testing.T) {
+	guide, err := os.ReadFile(filepath.Join("..", "..", "docs", "self-host.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, section, _ := strings.Cut(string(guide), "### What a message says")
+	section, _, _ = strings.Cut(section, "\n### ")
+	for _, want := range []string{
+		"“" + watch.MessageFound(2, 1) + "”",
+		"“" + watch.MessageQuiet(3) + "”",
+		"“" + watch.MessageRestarted + "”",
+		"“" + watch.MessageTest + "”",
+		"No domain, no name, no finding and no verdict is in any message",
+	} {
+		if !strings.Contains(strings.Join(strings.Fields(section), " "), want) {
+			t.Errorf("the guide's Watch section lacks %s", want)
+		}
+	}
+
 	page := guardedAs(t, "/watch")
 	for _, want := range []string{
 		"<h1>Watch</h1>",
 		`<a class="rail-item" href="/watch" aria-current="page">`,
 		`<script src="/app.js"></script>`,
-		"<q>" + watch.MessageFound(2, 1) + "</q>",
-		"<q>" + watch.MessageQuiet(3) + "</q>",
-		"<q>" + watch.MessageRestarted + "</q>",
-		"<q>" + watch.MessageTest + "</q>",
-		"<code>" + watch.TelegramFile + "</code>",
-		"<code>" + watch.MailFile + "</code>",
-		"No domain, no name, no finding and no verdict is in any of them.",
+		"No message carries a domain, a name, a finding or a verdict.",
+		`<a href="https://github.com/denyfirst/porch/blob/main/docs/self-host.md#watch">the guide</a>`,
 	} {
 		if !strings.Contains(page, want) {
 			t.Errorf("the Watch page lacks %s", want)
@@ -54,6 +69,35 @@ func TestTheWatchPageSaysWhatItSends(t *testing.T) {
 	for _, never := range []string{`type="password"`, `type="text"`, "<textarea", `name="token"`} {
 		if strings.Contains(main, never) {
 			t.Errorf("the Watch page has a field to type a secret into: %s", never)
+		}
+	}
+}
+
+// What Watch checks is chosen on the page, name by name, from what the
+// installation offers, and the choice goes to the installation and nowhere
+// else: one name and on or off, through the gate.
+func TestWhatWatchChecksIsChosenOnThePage(t *testing.T) {
+	page := guardedAs(t, "/watch")
+	for _, want := range []string{
+		`<h2 class="work-section">What it checks</h2>`,
+		`<ul class="watch-name-list" id="watch-names" hidden></ul>`,
+		"A domain proven from now on, and every name under one, starts off.",
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("the Watch page lacks %s", want)
+		}
+	}
+	module := watchModule(t)
+	for _, want := range []string{
+		`const WATCH_NAME = /^[a-z0-9.-]{1,253}$/;`,
+		`.filter((n) => n && typeof n.name === "string" && WATCH_NAME.test(n.name))`,
+		`names: readWatchNames(d.names),`,
+		`showWatch(readWatch(await watchRequest("POST", "/api/v1/watch/names", { name: name, on: want })));`,
+		// Not kept is shown as not kept.
+		`box.checked = !want;`,
+	} {
+		if !strings.Contains(module, want) {
+			t.Errorf("the Watch script no longer contains %s", want)
 		}
 	}
 }

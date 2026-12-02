@@ -4581,7 +4581,7 @@ function overviewName(tag, name) {
 // answer, and two names in one row, read as a page of small print). The name
 // is what opens them: a button of its own under every name made each row
 // three lines tall, and no two the same height (reported the same day).
-function overviewRow(name, under, newest, unopened) {
+function overviewRow(name, under, newest, unopened, watched) {
   const row = el("tr", under ? "overview-row overview-row-sub" : "overview-row");
   const head = el("th", "overview-domain");
   head.scope = "row";
@@ -4602,6 +4602,11 @@ function overviewRow(name, under, newest, unopened) {
     go.href = "/";
     kept.appendChild(go);
     head.appendChild(kept);
+  }
+  // Whether Watch checks it every day, said once, on the line under the name.
+  if (watched) {
+    const line = head.querySelector(".overview-kept") || head.appendChild(el("span", "overview-kept"));
+    line.appendChild(el("span", "overview-watched", "Watched daily"));
   }
   row.appendChild(head);
 
@@ -4644,6 +4649,17 @@ async function overviewLoad() {
     overviewStatus(err.message);
     overviewNothingCompared();
     return;
+  }
+  // Which names Watch checks every day, where it is on. A page that cannot
+  // ask says nothing about it rather than that nothing is watched.
+  const watched = new Set();
+  try {
+    const watch = await historyRequest("GET", "/api/v1/watch");
+    if (watch && watch.on === true) {
+      for (const n of readWatchNames(watch.names)) if (n.on) watched.add(n.name);
+    }
+  } catch {
+    // Said by its absence: no row is marked.
   }
 
   const proven = listed.filter((d) => d && typeof d.name === "string" && d.proven !== false)
@@ -4721,8 +4737,14 @@ async function overviewLoad() {
       const newest = runs.filter((run) => records.has(run[0].id)).map((run) => ({ e: run[0], r: records.get(run[0].id) }));
       for (const { e } of newest) dates.push(e.date);
       const unopened = runs.filter((run) => !records.has(run[0].id)).map((run) => run[0]);
-      return overviewRow(name, name !== domain, newest, unopened);
+      return overviewRow(name, name !== domain, newest, unopened, watched.has(name));
     });
+    // A domain and the names under it read as one group, the names hanging
+    // from it.
+    if (rows.length > 1) {
+      rows[0].row.classList.add("overview-row-parent");
+      rows[rows.length - 1].row.classList.add("overview-row-last");
+    }
     const worst = rows.reduce((n, r) => Math.max(n, ...r.answers.map((a) => VERDICT_ORDER[a.verdict] || 0)), 0);
     const todo = rows.reduce((n, r) => n + r.todo, 0);
     return { domain, worst, todo, rows };
@@ -5766,6 +5788,20 @@ if (updatesCheck && !DEMO_SITE) {
 const watchBox = document.getElementById("watch");
 const WATCH_DAY = /^\d{4}-\d{2}-\d{2}$/;
 const WATCH_CHANNELS = ["Telegram", "Mail"];
+const WATCH_NAME = /^[a-z0-9.-]{1,253}$/;
+
+// readWatchNames takes the names the page offers, each a name as a domain is
+// written and nothing else; the Overview reads them too.
+function readWatchNames(list) {
+  return (Array.isArray(list) ? list : [])
+    .filter((n) => n && typeof n.name === "string" && WATCH_NAME.test(n.name))
+    .slice(0, 2000)
+    .map((n) => ({
+      name: n.name,
+      on: n.on === true,
+      under: typeof n.under === "string" && WATCH_NAME.test(n.under) ? n.under : "",
+    }));
+}
 
 // readWatch takes what this page needs from the answer, and nothing more.
 function readWatch(data) {
@@ -5799,6 +5835,7 @@ function readWatch(data) {
         problem: typeof c.problem === "string" ? c.problem.slice(0, 300) : "",
       })),
     sendProblem: typeof d.sendProblem === "string" ? d.sendProblem.slice(0, 300) : "",
+    names: readWatchNames(d.names),
   };
 }
 
@@ -5888,6 +5925,56 @@ function watchLastSays(state) {
 
 let watchPoll = null;
 
+// showWatchNames draws what Watch checks: each proven domain with a switch,
+// and under it, hanging from it, each name a report is kept about. A switch
+// that had the keyboard keeps it when the list is drawn again.
+function showWatchNames(names) {
+  const list = document.getElementById("watch-names");
+  const empty = document.getElementById("watch-names-empty");
+  const had = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.name : "";
+  clear(list);
+  names.forEach((n, i) => {
+    const next = names[i + 1];
+    const item = el("li", n.under ? "watch-name watch-name-sub" : "watch-name");
+    if (n.under && !(next && next.under === n.under)) item.classList.add("watch-name-last");
+    if (!n.under && next && next.under === n.name) item.classList.add("watch-name-parent");
+    const label = el("label", "update-toggle watch-name-toggle");
+    const box = el("input");
+    box.type = "checkbox";
+    box.setAttribute("role", "switch");
+    box.checked = n.on;
+    box.dataset.name = n.name;
+    label.appendChild(box);
+    const knob = el("span", "update-switch");
+    knob.setAttribute("aria-hidden", "true");
+    label.appendChild(knob);
+    label.appendChild(el("span", "watch-name-text", n.name));
+    label.appendChild(el("span", "watch-name-state", n.on ? "Every day" : "Off"));
+    item.appendChild(label);
+    list.appendChild(item);
+    box.addEventListener("change", () => watchChooseName(box, n.name));
+    if (had && had === n.name) box.focus();
+  });
+  list.hidden = names.length === 0;
+  empty.hidden = names.length !== 0;
+  empty.textContent = names.length ? "" : "No domain is proven yet. Domains has the record each needs.";
+}
+
+// watchChooseName turns one name on or off. Not kept is shown as not kept.
+async function watchChooseName(box, name) {
+  const status = document.getElementById("watch-status");
+  const want = box.checked;
+  box.disabled = true;
+  try {
+    showWatch(readWatch(await watchRequest("POST", "/api/v1/watch/names", { name: name, on: want })));
+    status.textContent = "";
+  } catch (err) {
+    box.checked = !want;
+    box.disabled = false;
+    status.textContent = err.message;
+  }
+}
+
 function showWatch(state) {
   const on = document.getElementById("watch-switch");
   const hour = document.getElementById("watch-hour");
@@ -5916,6 +6003,7 @@ function showWatch(state) {
     row.className = "watch-way-state " + (c && c.configured ? "watch-way-on" : c && c.problem ? "watch-way-problem" : "watch-way-off");
   }
   document.getElementById("watch-test").disabled = !state.channels.some((c) => c.configured);
+  showWatchNames(state.names);
 
   const problem = document.getElementById("watch-send-problem");
   problem.textContent = state.sendProblem ? "The last message did not reach every channel. " + state.sendProblem : "";

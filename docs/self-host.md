@@ -436,8 +436,16 @@ beside it; turning the switch off and on again lists it under `denyfirst`.
 
 Under **Watch**, turn on **Every day** and choose the hour, in UTC. Once a
 day, a few minutes past it, the installation runs Transport, Reach, Mail and
-DNS on every proven domain, and sends a message when something new needs
-looking at.
+DNS on what is turned on under **What it checks**, and sends a message when
+something new needs looking at.
+
+- **What it checks** is chosen name by name: each proven domain, and under
+  it each name a check of which is kept in History. A domain proven before
+  v0.41.0 stays on until it is turned off. A domain proven since, and every
+  name under one, starts off: a check of somebody's server every day is one
+  somebody chose. The choice is kept in the sealed domain list, never in the
+  clear, and at most 20 names under one domain are watched. The Overview
+  marks each name Watch checks with **Watched daily**.
 
 - **It checks as New check does.** Each check goes through the same service,
   with the same proof of control, limits and budgets, about half a minute
@@ -452,14 +460,29 @@ looking at.
   got worse under the same rule set, a domain that stopped answering, and a
   domain whose proof has gone. A finding that went away is in History, and
   sends nothing.
-- **What a message says**: how many things and on how many domains, and
-  nothing else. No domain, no name, no finding and no verdict is in any
-  message. The page shows all four, word for word.
 - **Run now** and **Send a test message** are on the page.
 - **What it keeps on disk**, in `porch-data/watch.json`: whether it is on, its
   hour, the days it ran and last sent a message, and how many domains and
   checks the last run took, so the page can still say so after a restart.
   Never what it found: that is in History, under the password.
+
+### What a message says
+
+How many things there are to look at, and on how many domains, and nothing
+else. No domain, no name, no finding and no verdict is in any message:
+Telegram, or whoever carries the mail, learns that something changed, and
+what changed is on the Overview, behind your password. A name under a domain
+counts as a domain. These are all four, word for word:
+
+- “porch: 2 things to look at on 1 domain. Sign in to read them.” When a run
+  finds something new.
+- “porch: a week of watching 3 domains, and nothing new to look at.” Once a
+  week when nothing was sent, so that a quiet week is never mistaken for a
+  broken one.
+- “porch restarted, and checks nothing until somebody signs in.” When porchd
+  starts with Watch on.
+- “porch: a test message. Watch can reach you here.” When you press **Send a
+  test message**.
 
 ### Where it tells you
 

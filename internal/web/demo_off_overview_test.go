@@ -73,7 +73,12 @@ func TestTheOverviewAnswersAsAReportAnswers(t *testing.T) {
 		// a row for each name: the domain, and each name under it beneath.
 		`const newest = runs.filter((run) => records.has(run[0].id)).map((run) => ({ e: run[0], r: records.get(run[0].id) }));`,
 		`return out.sort((a, b) => CHECK_ORDER.indexOf(a[0].check) - CHECK_ORDER.indexOf(b[0].check));`,
-		`return overviewRow(name, name !== domain, newest, unopened);`,
+		`return overviewRow(name, name !== domain, newest, unopened, watched.has(name));`,
+		// A name Watch checks every day says so, only where Watch is on.
+		`if (watch && watch.on === true) {`,
+		`line.appendChild(el("span", "overview-watched", "Watched daily"));`,
+		// The names under a domain hang from it.
+		`rows[0].row.classList.add("overview-row-parent");`,
 		// Answered by the cards' own function, with the cards' own verdict.
 		`verdict: verdictOf(r.report),`,
 		`const said = questionAnswer(q, read, found);`,
@@ -114,7 +119,8 @@ func TestTheOverviewAnswersAsAReportAnswers(t *testing.T) {
 }
 
 // The Overview asks the installation for nothing new and keeps nothing: the
-// domain list and History, through the gate, read one report at a time. It
+// domain list, History, read one report at a time, and what Watch checks,
+// through the gate. It
 // runs no check, writes to no store of the browser's, and sends nothing to the
 // clipboard.
 func TestTheOverviewAsksNothingNew(t *testing.T) {
@@ -123,14 +129,15 @@ func TestTheOverviewAsksNothingNew(t *testing.T) {
 		`await historyRequest("GET", "/api/v1/domains");`,
 		`await historyRequest("GET", "/api/v1/history");`,
 		`await historyRequest("GET", "/api/v1/history/" + encodeURIComponent(e.id));`,
+		`await historyRequest("GET", "/api/v1/watch");`,
 		"for (const e of wanted) {",
 	} {
 		if !strings.Contains(module, want) {
 			t.Errorf("the Overview no longer reads %s", want)
 		}
 	}
-	if n := strings.Count(module, "historyRequest("); n != 3 {
-		t.Errorf("the Overview makes %d kinds of request, want the three reads", n)
+	if n := strings.Count(module, "historyRequest("); n != 4 {
+		t.Errorf("the Overview makes %d kinds of request, want the four reads", n)
 	}
 	for _, never := range []string{
 		"fetch(", `"POST"`, `"PUT"`, `"DELETE"`, "check(", "reportRun(", "sessionLast(",
