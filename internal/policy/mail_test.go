@@ -1,6 +1,7 @@
 package policy
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -847,6 +848,61 @@ func TestARecordNamingNoPolicyIsGradedAsRFC9989ReadsIt(t *testing.T) {
 	for _, f := range got.Findings {
 		if f.RuleID == "mail.dmarc-no-policy" && f.Title != "The DMARC record names no policy" {
 			t.Errorf("the title changed to %q", f.Title)
+		}
+	}
+}
+
+// Duplicates at a name are discarded and the policy above applies (RFC 9989
+// §4.10 steps 2 and 6). The finding stays, says where the records are and
+// what applies instead, and keeps its title, which Watch and History match it
+// by. Where nothing above applies, it is the one finding, as it was.
+func TestDuplicatesAreGradedUnderThePolicyThatApplies(t *testing.T) {
+	covered := GradeMail(MailFacts{SPFRecords: 1, SPFAll: "-", DMARCRecords: 1, DMARCPolicy: "reject",
+		DMARCFrom: "example.com", DMARCDuplicates: []string{"mail.example.com"}})
+	ids := mailRuleIDs(covered)
+	if !slices.Contains(ids, "mail.dmarc-duplicate") || slices.Contains(ids, "mail.dmarc-absent") || slices.Contains(ids, "mail.dmarc-not-enforcing") {
+		t.Errorf("a subdomain with two records under p=reject raised %v", ids)
+	}
+	for _, f := range covered.Findings {
+		if f.RuleID != "mail.dmarc-duplicate" {
+			continue
+		}
+		if f.Title != "The domain publishes more than one DMARC record" {
+			t.Errorf("the title changed to %q", f.Title)
+		}
+		if !strings.Contains(f.Rationale, "mail.example.com") || !strings.Contains(f.Rationale, "apply the one at example.com") {
+			t.Errorf("the rationale does not say where the duplicates are and what applies: %q", f.Rationale)
+		}
+		if strings.Contains(f.Rationale, "no DMARC at all") {
+			t.Errorf("the rationale says nothing applies under a parent at p=reject: %q", f.Rationale)
+		}
+		if len(f.References) == 0 || f.References[0] != rfc9989 {
+			t.Errorf("cited %v, want RFC 9989", f.References)
+		}
+	}
+	notes := strings.Join(Texts(describeMail(MailFacts{DMARCRecords: 1, DMARCPolicy: "reject",
+		DMARCFrom: "example.com", DMARCDuplicates: []string{"mail.example.com"}})), " ")
+	if !strings.Contains(notes, "discard the DMARC records at mail.example.com") {
+		t.Errorf("the notes do not say the records here are discarded: %s", notes)
+	}
+
+	weakAbove := GradeMail(MailFacts{SPFRecords: 1, SPFAll: "-", DMARCRecords: 1, DMARCPolicy: "none",
+		DMARCFrom: "example.com", DMARCDuplicates: []string{"mail.example.com"}})
+	if ids := mailRuleIDs(weakAbove); !slices.Contains(ids, "mail.dmarc-not-enforcing") {
+		t.Errorf("the policy above was not graded: %v", ids)
+	}
+
+	alone := GradeMail(MailFacts{SPFRecords: 1, SPFAll: "-", DMARCDuplicates: []string{"example.com"}})
+	ids = mailRuleIDs(alone)
+	if !slices.Contains(ids, "mail.dmarc-duplicate") || slices.Contains(ids, "mail.dmarc-absent") {
+		t.Errorf("duplicates with nothing above raised %v", ids)
+	}
+	if alone.Verdict != Weak {
+		t.Errorf("duplicates with nothing above graded %s", alone.Verdict)
+	}
+	for _, f := range alone.Findings {
+		if f.RuleID == "mail.dmarc-duplicate" && !strings.Contains(f.Rationale, "no DMARC at all") {
+			t.Errorf("the rationale does not say nothing applies: %q", f.Rationale)
 		}
 	}
 }

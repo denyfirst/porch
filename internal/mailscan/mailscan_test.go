@@ -1113,12 +1113,14 @@ func TestTheReportAddressesArePrintedOnlyWhenAskedFor(t *testing.T) {
 }
 
 // A name with no DMARC record of its own is read under the nearest one above
-// it, as a receiver reads it (RFC 7489 §6.6.3).
+// it, as a receiver reads it (RFC 9989 §4.10.1).
 //
 // Since porch-mail-v5 a domain no record covers is weak, so a subdomain of a
 // domain at p=reject read as uncovered would be graded for a protection it has.
-// The record above asks with sp= where it sets one, and the walk stops before
-// the top-level domain and at a name it could not read.
+// The record above asks with sp= where it sets one, and the walk stops at a
+// name it could not read. It goes as far as the top-level domain where nothing
+// nearer answers, as RFC 9989 §4.10 does; until porch-mail-v7 it stopped
+// below it.
 func TestARecordAboveCoversANameWithoutOne(t *testing.T) {
 	skipUnderDemo(t)
 	for _, tc := range []struct {
@@ -1165,8 +1167,10 @@ func TestARecordAboveCoversANameWithoutOne(t *testing.T) {
 			if tc.wantReason && slices.Contains(findingIDs(got), "mail.dmarc-absent") {
 				t.Error("a record that could not be read was graded as absent")
 			}
-			if z.askedFor("_dmarc.com") {
-				t.Errorf("the walk asked the top-level domain for a DMARC record: %v", z.asked)
+			nothingNearer := tc.wantFrom == "" && !tc.wantReason
+			if z.askedFor("_dmarc.com") != nothingNearer {
+				t.Errorf("asked the top-level domain: %v, and should have only where nothing nearer "+
+					"answered: %v", z.asked, nothingNearer)
 			}
 		})
 	}
@@ -1229,5 +1233,126 @@ func TestARecordWithoutAPolicyIsReadAsRFC9989ReadsIt(t *testing.T) {
 				t.Errorf("findings %v, and %s is not what RFC 9989 makes of this record", ids, tc.notRule)
 			}
 		})
+	}
+}
+
+// Several DMARC records at one name are discarded and the walk goes on upward,
+// as a receiver's does (RFC 9989 §4.10 steps 2 and 6).
+//
+// Until porch-mail-v7 the scan stopped at them, so a subdomain with two
+// records under a parent at p=reject was graded as having no policy although
+// RFC 9989 applies the parent's to it. It is graded by the parent's policy now,
+// and the report still says the subdomain's records are duplicates, because
+// the records its owner wrote have no effect.
+func TestDuplicateRecordsAreDiscardedAndTheWalkGoesOn(t *testing.T) {
+	skipUnderDemo(t)
+	two := []string{"v=DMARC1; p=quarantine", "v=DMARC1; p=reject"}
+	for _, tc := range []struct {
+		name       string
+		domain     string
+		records    map[string][]string
+		wantFrom   string
+		wantPolicy string
+		wantDups   []string
+		want       []string
+		notWant    []string
+	}{
+		{"two at a subdomain, p=reject above",
+			"mail.example.com",
+			map[string][]string{"_dmarc.mail.example.com": two, "_dmarc.example.com": {"v=DMARC1; p=reject"}},
+			"example.com", "reject", []string{"mail.example.com"},
+			[]string{"mail.dmarc-duplicate"}, []string{"mail.dmarc-absent", "mail.dmarc-not-enforcing", "mail.dmarc-no-policy"}},
+		{"two at a subdomain, p=none above",
+			"mail.example.com",
+			map[string][]string{"_dmarc.mail.example.com": two, "_dmarc.example.com": {"v=DMARC1; p=none"}},
+			"example.com", "none", []string{"mail.example.com"},
+			[]string{"mail.dmarc-duplicate", "mail.dmarc-not-enforcing"}, []string{"mail.dmarc-absent"}},
+		{"two at the parent, one above that",
+			"mail.dept.example.com",
+			map[string][]string{"_dmarc.dept.example.com": two, "_dmarc.example.com": {"v=DMARC1; p=reject"}},
+			"example.com", "reject", []string{"dept.example.com"},
+			[]string{"mail.dmarc-duplicate"}, []string{"mail.dmarc-absent"}},
+		{"two at the name and nothing above",
+			"example.com",
+			map[string][]string{"_dmarc.example.com": two},
+			"", "", []string{"example.com"},
+			[]string{"mail.dmarc-duplicate"}, []string{"mail.dmarc-absent", "mail.dmarc-not-enforcing"}},
+		{"two here and two above, one at the top",
+			"mail.example.com",
+			map[string][]string{"_dmarc.mail.example.com": two, "_dmarc.example.com": two, "_dmarc.com": {"v=DMARC1; p=reject"}},
+			"com", "reject", []string{"mail.example.com", "example.com"},
+			[]string{"mail.dmarc-duplicate"}, []string{"mail.dmarc-absent"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			z := &zone{records: tc.records}
+			got, err := (&Scanner{Resolver: z}).Scan(context.Background(), tc.domain)
+			if err != nil {
+				t.Fatalf("Scan: %v", err)
+			}
+			f := got.Observed
+			if f.DMARCFrom != tc.wantFrom || f.DMARCPolicy != tc.wantPolicy {
+				t.Errorf("DMARC from %q at p=%q, want from %q at p=%q", f.DMARCFrom, f.DMARCPolicy, tc.wantFrom, tc.wantPolicy)
+			}
+			if !slices.Equal(f.DMARCDuplicates, tc.wantDups) {
+				t.Errorf("duplicates at %v, want %v", f.DMARCDuplicates, tc.wantDups)
+			}
+			ids := findingIDs(got)
+			for _, id := range tc.want {
+				if !slices.Contains(ids, id) {
+					t.Errorf("findings %v, want %s", ids, id)
+				}
+			}
+			for _, id := range tc.notWant {
+				if slices.Contains(ids, id) {
+					t.Errorf("findings %v, and %s is not what RFC 9989 makes of these records", ids, id)
+				}
+			}
+			for _, finding := range got.Findings {
+				if finding.RuleID == "mail.dmarc-duplicate" && !strings.Contains(finding.Rationale, tc.wantDups[0]) {
+					t.Errorf("the duplicate finding does not say where they are: %q", finding.Rationale)
+				}
+			}
+		})
+	}
+}
+
+// The walk is RFC 9989's: from the name, each parent in turn to the top-level
+// domain, and a name of more than eight labels starts again at its last seven,
+// so no name costs more than eight questions (§4.10 steps 3, 4 and 7, and its
+// own example of a.b.c.d.e.f.g.h.i.j.mail.example.com).
+func TestTheWalkAsksWhatRFC9989Asks(t *testing.T) {
+	skipUnderDemo(t)
+	for _, tc := range []struct {
+		domain string
+		want   []string
+	}{
+		{"a.b.c.d.e.f.g.h.i.j.mail.example.com", []string{
+			"_dmarc.a.b.c.d.e.f.g.h.i.j.mail.example.com",
+			"_dmarc.g.h.i.j.mail.example.com",
+			"_dmarc.h.i.j.mail.example.com",
+			"_dmarc.i.j.mail.example.com",
+			"_dmarc.j.mail.example.com",
+			"_dmarc.mail.example.com",
+			"_dmarc.example.com",
+			"_dmarc.com",
+		}},
+		{"mail.example.co.uk", []string{
+			"_dmarc.mail.example.co.uk", "_dmarc.example.co.uk", "_dmarc.co.uk", "_dmarc.uk",
+		}},
+		{"example.com", []string{"_dmarc.example.com", "_dmarc.com"}},
+	} {
+		z := &zone{records: map[string][]string{}}
+		if _, err := (&Scanner{Resolver: z}).Scan(context.Background(), tc.domain); err != nil {
+			t.Fatalf("Scan: %v", err)
+		}
+		var asked []string
+		for _, name := range z.asked {
+			if strings.HasPrefix(name, "_dmarc.") {
+				asked = append(asked, name)
+			}
+		}
+		if !slices.Equal(asked, tc.want) {
+			t.Errorf("%s: asked\n%v\nwant\n%v", tc.domain, asked, tc.want)
+		}
 	}
 }

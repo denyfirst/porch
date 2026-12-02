@@ -36,6 +36,22 @@ and the two disagree about a record that names no policy.
   otherwise. The first is now `mail.dmarc-not-enforcing`; only the second is
   still `mail.dmarc-no-policy`, whose title is unchanged and which now cites
   RFC 9989.
+- **Several DMARC records at one name are discarded, and the policy above
+  applies.** RFC 9989 §4.10 steps 2 and 6: a receiver discards every record at
+  a name that has more than one and goes on up the tree. The scan stopped
+  there and graded the domain as having no policy, which is what RFC 7489
+  said. A subdomain with two records under a parent at `p=reject` is now
+  graded under `p=reject`, and under a parent at `p=none` it is also
+  `mail.dmarc-not-enforcing`. `mail.dmarc-duplicate` is still raised, weak,
+  with its title unchanged: its explanation names where the records are and
+  what applies instead, and cites RFC 9989. Where nothing above applies it is
+  still the only finding, and `mail.dmarc-absent` is not raised beside it.
+- **The walk up the tree is RFC 9989's.** It goes as far as the top-level
+  domain, which a public suffix operator may publish a policy for, where it
+  stopped one name below; and a name of more than eight labels starts from its
+  last seven, where the walk stopped after five names. A name covered only by
+  a record at its top-level domain, or more than five names below its record,
+  was `mail.dmarc-absent` and is graded under that record now.
 
 ---
 

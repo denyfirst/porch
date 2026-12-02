@@ -59,17 +59,17 @@ import (
 // v7, 2026-12-02. DMARC read as RFC 9989 reads it, which obsoleted RFC 7489.
 // A record with no p= is p=none (§4.7), and one whose p= is not a policy is
 // p=none where its rua= names an address a receiver can use (§4.10.1); both
-// were mail.dmarc-no-policy and are mail.dmarc-not-enforcing.
+// were mail.dmarc-no-policy and are mail.dmarc-not-enforcing. Several
+// records at one name are discarded and the walk goes on upward (§4.10 steps
+// 2 and 6), to the top-level domain and from no more than seven labels, so a
+// name with duplicates under a parent at p=reject is graded under p=reject;
+// mail.dmarc-duplicate still says the duplicates are there.
 const MailVersion = "porch-mail-v7"
 
 var (
 	rfc7208 = Reference{
 		"RFC 7208 — Sender Policy Framework (SPF)",
 		"https://www.rfc-editor.org/rfc/rfc7208",
-	}
-	rfc7489 = Reference{
-		"RFC 7489 — Domain-based Message Authentication, Reporting and Conformance (DMARC)",
-		"https://www.rfc-editor.org/rfc/rfc7489",
 	}
 	rfc9989 = Reference{
 		"RFC 9989 — Domain-Based Message Authentication, Reporting, and Conformance (DMARC)",
@@ -184,10 +184,18 @@ type MailFacts struct {
 
 	// DMARC
 
-	// DMARCRecords is how many TXT records at _dmarc announce themselves as
-	// DMARC. More than one and the domain has no policy: RFC 7489 says a
-	// receiver applies none.
+	// DMARCRecords is how many DMARC records apply to this name: one where a
+	// record at the name, or the nearest usable one above it, was found, and
+	// none otherwise. Until porch-mail-v7 the walk stopped at a name with
+	// several and this counted them; RFC 9989 §4.10 discards them and goes on
+	// upward, and DMARCDuplicates says where that happened. More than one is
+	// still read as duplicates at this name, for facts written before then.
 	DMARCRecords int `json:"dmarcRecords"`
+
+	// DMARCDuplicates are the names, this one and those above it, where more
+	// than one DMARC record was published and all of them were discarded, as
+	// RFC 9989 §4.10 steps 2 and 6 have a receiver do. Nearest first.
+	DMARCDuplicates []string `json:"dmarcDuplicates,omitempty"`
 
 	// DMARCPolicy is what p= says: "none", "quarantine", "reject", or
 	// whatever else the record wrote there, empty included. It is the tag as
@@ -230,7 +238,7 @@ type MailFacts struct {
 	DMARCReason string `json:"dmarcReason,omitempty"`
 
 	// DMARCFrom is the name above this one whose record applies, where this
-	// one publishes none. A receiver looks there (RFC 7489 §6.6.3), so a
+	// one publishes none. A receiver looks there (RFC 9989 §4.10.1), so a
 	// subdomain under a domain at p=reject is covered, and the fields above
 	// then describe that record: DMARCPolicy is what it asks for this name,
 	// its sp= where it sets one and its p= where it does not.
@@ -588,12 +596,25 @@ func GradeMail(f MailFacts) MailFinding {
 			rfc9989)
 	}
 
-	if f.DMARCRecords > 1 {
+	// More than one DMARC record at a name.
+	//
+	// RFC 9989 §4.10 steps 2 and 6: a receiver discards every record at a
+	// name with more than one and goes on up the tree. Until porch-mail-v7
+	// this said a receiver applies no policy at all, which is RFC 7489's
+	// reading, and the scan stopped there. Now the policy that applies is
+	// whatever the walk finds above, and the rules around this one grade it;
+	// this finding is still raised, because the records the domain wrote
+	// have no effect and the domain believes they do.
+	//
+	// Where nothing above applies either, this finding says so, and
+	// mail.dmarc-absent is not raised beside it: one fault, one finding, and
+	// absent's explanation ("neither the domain nor any name above it
+	// publishes a record") would not be true.
+	if dups := duplicateNames(f); len(dups) > 0 {
 		add("mail.dmarc-duplicate", Weak,
 			"The domain publishes more than one DMARC record",
-			"RFC 7489 says a receiver finding more than one applies no policy at all. The domain "+
-				"appears to have DMARC and does not.",
-			rfc7489)
+			duplicateRationale(f, dups),
+			rfc9989)
 	}
 
 	// No DMARC record covers the domain.
@@ -606,7 +627,7 @@ func GradeMail(f MailFacts) MailFinding {
 	// what makes a domain usable for phishing, and NIST SP 800-177 Rev. 1
 	// recommends DMARC for that reason. A domain that sends no mail says so in
 	// three records and is then graded on them.
-	if f.DMARCReason == "" && f.DMARCRecords == 0 {
+	if f.DMARCReason == "" && f.DMARCRecords == 0 && len(duplicateNames(f)) == 0 {
 		add("mail.dmarc-absent", Weak,
 			"No DMARC policy covers the domain",
 			"Neither the domain nor any name above it publishes a DMARC record, so receivers have no "+
@@ -1088,7 +1109,12 @@ func describeMail(f MailFacts) []Note {
 			"is slow, and several large receivers ignore it."))
 	}
 
-	if f.DMARCReason == "" && f.DMARCFrom != "" && f.DMARCRecords >= 1 {
+	switch {
+	case f.DMARCReason == "" && f.DMARCFrom != "" && f.DMARCRecords == 1 && len(f.DMARCDuplicates) > 0:
+		out = append(out, Observed("Receivers discard the DMARC records at "+joinNames(f.DMARCDuplicates)+
+			", since there is more than one at each, and apply the one at "+f.DMARCFrom+
+			"; what it asks for names beneath it is what this report reads."))
+	case f.DMARCReason == "" && f.DMARCFrom != "" && f.DMARCRecords == 1:
 		out = append(out, Observed("This name publishes no DMARC record of its own, so receivers apply the one at "+
 			f.DMARCFrom+", and what it asks for names beneath it is what this report reads."))
 	}
@@ -1187,6 +1213,51 @@ func (f MailFacts) AppliedDMARCPolicy() string {
 		return "none"
 	}
 	return ""
+}
+
+// duplicateNames are the names where more than one DMARC record was found.
+// Facts written before porch-mail-v7 counted them in DMARCRecords instead,
+// and named no name, so those read as this name.
+func duplicateNames(f MailFacts) []string {
+	if len(f.DMARCDuplicates) > 0 {
+		return f.DMARCDuplicates
+	}
+	if f.DMARCRecords > 1 {
+		return []string{""}
+	}
+	return nil
+}
+
+// duplicateRationale says where the duplicates are and what a receiver
+// applies instead, which is what an operator needs to know to tell a record
+// to delete from a domain left with no DMARC.
+func duplicateRationale(f MailFacts, dups []string) string {
+	where := "this name"
+	if dups[0] != "" {
+		where = joinNames(dups)
+	}
+	out := "More than one DMARC record is published at " + where + ". RFC 9989 has a receiver discard " +
+		"every record at a name that has more than one and look further up, so "
+	switch {
+	case f.DMARCRecords == 1 && f.DMARCFrom != "":
+		return out + "the records there have no effect and receivers apply the one at " + f.DMARCFrom +
+			". Delete all but one if they were meant to say something else."
+	case f.DMARCReason != "":
+		return out + "what receivers apply instead rests on a record above that could not be read."
+	}
+	return out + "and no name above publishes one they can use, so receivers apply no DMARC at all. " +
+		"The domain appears to have DMARC and does not."
+}
+
+// joinNames lists names in a sentence.
+func joinNames(names []string) string {
+	switch len(names) {
+	case 0:
+		return ""
+	case 1:
+		return names[0]
+	}
+	return strings.Join(names[:len(names)-1], ", ") + " and " + names[len(names)-1]
 }
 
 // readAsNone says why a record that does not say p=none is read as p=none,
