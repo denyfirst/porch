@@ -160,6 +160,13 @@ func printMail(w io.Writer, r mailResult) {
 			fmt.Fprintf(w, "    DMARC      none published, here or above\n")
 		case f.DMARCRecords > 1:
 			fmt.Fprintf(w, "    DMARC      %d records%s, so a receiver applies none\n", f.DMARCRecords, dmarcFrom(f))
+		case f.DMARCPolicyUnset:
+			// RFC 9989 §4.7: no p= reads as p=none.
+			fmt.Fprintf(w, "    DMARC      no p=, so p=none at %d%%%s\n", f.DMARCPercent, dmarcFrom(f))
+		case f.DMARCPolicy != "none" && f.DMARCPolicy != "quarantine" && f.DMARCPolicy != "reject" &&
+			f.AppliedDMARCPolicy() == "none":
+			// RFC 9989 §4.10.1: an invalid p= beside a usable rua= is p=none.
+			fmt.Fprintf(w, "    DMARC      published%s, names no policy, and asks for reports, so p=none\n", dmarcFrom(f))
 		case f.DMARCPolicy != "none" && f.DMARCPolicy != "quarantine" && f.DMARCPolicy != "reject":
 			fmt.Fprintf(w, "    DMARC      published%s, and names no policy\n", dmarcFrom(f))
 		default:

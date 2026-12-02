@@ -1171,3 +1171,63 @@ func TestARecordAboveCoversANameWithoutOne(t *testing.T) {
 		})
 	}
 }
+
+// A record without p= is p=none, and one whose p= is not a policy is p=none
+// only where it names somewhere to send reports (RFC 9989 §4.7, §4.10.1).
+//
+// Until porch-mail-v7 both were "names no policy", which is what RFC 7489 §6.3
+// said of a record without p=. RFC 9989 made the tag RECOMMENDED and gave the
+// missing tag a meaning, so a record of "v=DMARC1; rua=..." is a domain at the
+// monitoring step and not one with no DMARC at all, and the two lead an
+// operator to different edits.
+func TestARecordWithoutAPolicyIsReadAsRFC9989ReadsIt(t *testing.T) {
+	skipUnderDemo(t)
+	for _, tc := range []struct {
+		name     string
+		domain   string
+		records  map[string][]string
+		unset    bool
+		wantRule string
+		notRule  string
+	}{
+		{"no p= is p=none",
+			"example.com", map[string][]string{"_dmarc.example.com": {"v=DMARC1; rua=mailto:r@example.com"}},
+			true, "mail.dmarc-not-enforcing", "mail.dmarc-no-policy"},
+		{"no p= and no rua= is still p=none",
+			"example.com", map[string][]string{"_dmarc.example.com": {"v=DMARC1"}},
+			true, "mail.dmarc-not-enforcing", "mail.dmarc-no-policy"},
+		{"a p= that is not a policy, beside a usable rua=, is p=none",
+			"example.com", map[string][]string{"_dmarc.example.com": {"v=DMARC1; p=rejet; rua=mailto:r@example.com"}},
+			false, "mail.dmarc-not-enforcing", "mail.dmarc-no-policy"},
+		{"a p= that is not a policy, and no rua=, is no policy",
+			"example.com", map[string][]string{"_dmarc.example.com": {"v=DMARC1; p=rejet"}},
+			false, "mail.dmarc-no-policy", "mail.dmarc-not-enforcing"},
+		{"an empty p= is a p= that is not a policy",
+			"example.com", map[string][]string{"_dmarc.example.com": {"v=DMARC1; p=; rua=nowhere"}},
+			false, "mail.dmarc-no-policy", "mail.dmarc-not-enforcing"},
+		{"a record above with neither sp= nor p= is p=none below",
+			"mail.example.com", map[string][]string{"_dmarc.example.com": {"v=DMARC1"}},
+			true, "mail.dmarc-not-enforcing", "mail.dmarc-no-policy"},
+		{"a record above with sp= and no p= asks with its sp=",
+			"mail.example.com", map[string][]string{"_dmarc.example.com": {"v=DMARC1; sp=reject"}},
+			false, "", "mail.dmarc-not-enforcing"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			z := &zone{records: tc.records}
+			got, err := (&Scanner{Resolver: z}).Scan(context.Background(), tc.domain)
+			if err != nil {
+				t.Fatalf("Scan: %v", err)
+			}
+			if got.Observed.DMARCPolicyUnset != tc.unset {
+				t.Errorf("DMARCPolicyUnset = %v, want %v", got.Observed.DMARCPolicyUnset, tc.unset)
+			}
+			ids := findingIDs(got)
+			if tc.wantRule != "" && !slices.Contains(ids, tc.wantRule) {
+				t.Errorf("findings %v, want %s", ids, tc.wantRule)
+			}
+			if slices.Contains(ids, tc.notRule) {
+				t.Errorf("findings %v, and %s is not what RFC 9989 makes of this record", ids, tc.notRule)
+			}
+		})
+	}
+}

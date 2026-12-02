@@ -50,8 +50,19 @@ func TestTheMailVerdictMatrix(t *testing.T) {
 		{"is at p=none",
 			func() MailFacts { f := sound(); f.DMARCPolicy = "none"; return f }, Weak, "mail.dmarc-not-enforcing"},
 
-		{"names a policy DMARC does not define",
+		{"names a policy DMARC does not define, and nowhere usable to report",
 			func() MailFacts { f := sound(); f.DMARCPolicy = "rejet"; return f }, Weak, "mail.dmarc-no-policy"},
+
+		{"names a policy DMARC does not define, and a usable address for reports",
+			func() MailFacts {
+				f := sound()
+				f.DMARCPolicy = "rejet"
+				f.DMARCReportTo = dmarcreports.Read("mx1.example.net", "mailto:r@mx1.example.net")
+				return f
+			}, Weak, "mail.dmarc-not-enforcing"},
+
+		{"publishes a DMARC record with no p=",
+			func() MailFacts { f := sound(); f.DMARCPolicy, f.DMARCPolicyUnset = "", true; return f }, Weak, "mail.dmarc-not-enforcing"},
 
 		{"could not have its DMARC record read",
 			func() MailFacts { f := sound(); f.DMARCRecords, f.DMARCPolicy = 0, ""; f.DMARCReason = "x"; return f }, Ungraded, ""},

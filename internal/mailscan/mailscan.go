@@ -464,6 +464,7 @@ func (s *Scanner) readDMARC(ctx context.Context, r Resolver, domain string, fact
 	}
 
 	var rua, policyTag, subdomainTag string
+	policySet := false
 	for _, tag := range strings.Split(records[0], ";") {
 		name, value, ok := strings.Cut(strings.TrimSpace(tag), "=")
 		if !ok {
@@ -475,6 +476,7 @@ func (s *Scanner) readDMARC(ctx context.Context, r Resolver, domain string, fact
 		switch name {
 		case "p":
 			policyTag = strings.ToLower(value)
+			policySet = true
 		case "pct":
 			if n, err := strconv.Atoi(value); err == nil && n >= 0 && n <= 100 {
 				facts.DMARCPercent = n
@@ -489,10 +491,18 @@ func (s *Scanner) readDMARC(ctx context.Context, r Resolver, domain string, fact
 
 	// What the record asks of this name. Its own p= where the record is its
 	// own; a record above it asks with sp= where it sets one and with p=
-	// where it does not (RFC 7489 §6.3).
+	// where it does not (RFC 9989 §4.10.1).
+	//
+	// Whether the tag that answers is there at all is kept beside it, because
+	// RFC 9989 reads a missing p= and a p= it does not define differently:
+	// the first as p=none (§4.7), the second as p=none only where rua= names
+	// somewhere usable (§4.10.1). Both leave DMARCPolicy empty or unknown, so
+	// the grade could not tell them apart from the policy alone.
 	facts.DMARCPolicy = policyTag
+	facts.DMARCPolicyUnset = !policySet
 	if facts.DMARCFrom != "" && subdomainTag != "" {
 		facts.DMARCPolicy = subdomainTag
+		facts.DMARCPolicyUnset = false
 	}
 
 	// Where the reports go, and whether the places named have agreed to

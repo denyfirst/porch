@@ -1,7 +1,7 @@
 # Rule set changes
 
 Every verdict names the rule set that graded it. The ones in force are
-`porch-tls-v9`, `porch-web-v6`, `porch-mail-v6` and `porch-dns-v5`. Reports
+`porch-tls-v9`, `porch-web-v6`, `porch-mail-v7` and `porch-dns-v5`. Reports
 from two rule sets are not comparable: a server graded `strong` under one and
 `weak` under the next may not have changed at all. This page says what moved,
 so a pipeline can tell a configuration that got worse from a rule that got
@@ -15,6 +15,27 @@ Porch. The numbers did not reset, and older sections keep the names they
 shipped under, because those are the names in the reports.
 
 Newest first.
+
+---
+
+## `porch-mail-v6` → `porch-mail-v7`
+
+Released in v0.42.0, 2026-12.
+
+DMARC is read as RFC 9989 reads it. RFC 9989 obsoleted RFC 7489 in May 2026,
+and the two disagree about a record that names no policy.
+
+- **A DMARC record with no `p=` is `p=none`.** RFC 9989 §4.7 makes the tag
+  RECOMMENDED and says a record without it "is treated as if it included
+  p=none". It was `mail.dmarc-no-policy`, which is what RFC 7489 required; it
+  is `mail.dmarc-not-enforcing`. Both are weak, and the explanation says the
+  record carries no `p=`.
+- **A `p=` that is not a policy is `p=none` where `rua=` can be used.** RFC
+  9989 §4.10.1: a receiver acts as though the record said `p=none` where its
+  `rua=` names at least one valid reporting address, and applies no DMARC
+  otherwise. The first is now `mail.dmarc-not-enforcing`; only the second is
+  still `mail.dmarc-no-policy`, whose title is unchanged and which now cites
+  RFC 9989.
 
 ---
 
