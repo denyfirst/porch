@@ -1,7 +1,7 @@
 # Rule set changes
 
 Every verdict names the rule set that graded it. The ones in force are
-`porch-tls-v9`, `porch-web-v6`, `porch-mail-v6` and `porch-dns-v5`. Reports
+`porch-tls-v10`, `porch-web-v6`, `porch-mail-v7` and `porch-dns-v6`. Reports
 from two rule sets are not comparable: a server graded `strong` under one and
 `weak` under the next may not have changed at all. This page says what moved,
 so a pipeline can tell a configuration that got worse from a rule that got
@@ -15,6 +15,72 @@ Porch. The numbers did not reset, and older sections keep the names they
 shipped under, because those are the names in the reports.
 
 Newest first.
+
+---
+
+## `porch-tls-v9` → `porch-tls-v10`
+
+Released in v0.42.0, 2026-12.
+
+- **A revocation list is believed only from a key certified to sign lists.**
+  RFC 10007 §4 amends RFC 5280 §6.3.3 step (f): where the certificate of the
+  list's issuer is version 3, its key usage extension has to be present and
+  assert cRLSign. The check was made only where the extension was present, so
+  a list signed by an issuer whose certificate carries no key usage at all was
+  believed. Revocation read from such a list is now not established, and
+  says why: `cert.revoked` is no longer raised from it, and a certificate it
+  does not name is no longer read as not revoked. The list is not fetched.
+  Version 1 and 2 issuer certificates, which have no extensions, are read as
+  before.
+
+---
+
+## `porch-dns-v5` → `porch-dns-v6`
+
+Released in v0.42.0, 2026-12.
+
+- **A zone signed with RSASHA512 (algorithm 10) is weak.** RFC 9904 §3 Table 2
+  lists it as NOT RECOMMENDED for DNSSEC signing, as RFC 8624 did before it,
+  beside RSASHA1 and RSASHA1-NSEC3-SHA1, which were already
+  `dns.dnssec-weak-algorithm`. It was missing from that list, so a zone signed
+  with it and otherwise sound was strong. The finding's title is unchanged.
+
+---
+
+## `porch-mail-v6` → `porch-mail-v7`
+
+Released in v0.42.0, 2026-12.
+
+DMARC is read as RFC 9989 reads it. RFC 9989 obsoleted RFC 7489 in May 2026,
+and the two disagree about a record that names no policy.
+
+- **A DMARC record with no `p=` is `p=none`.** RFC 9989 §4.7 makes the tag
+  RECOMMENDED and says a record without it "is treated as if it included
+  p=none". It was `mail.dmarc-no-policy`, which is what RFC 7489 required; it
+  is `mail.dmarc-not-enforcing`. Both are weak, and the explanation says the
+  record carries no `p=`.
+- **A `p=` that is not a policy is `p=none` where `rua=` can be used.** RFC
+  9989 §4.10.1: a receiver acts as though the record said `p=none` where its
+  `rua=` names at least one valid reporting address, and applies no DMARC
+  otherwise. The first is now `mail.dmarc-not-enforcing`; only the second is
+  still `mail.dmarc-no-policy`, whose title is unchanged and which now cites
+  RFC 9989.
+- **Several DMARC records at one name are discarded, and the policy above
+  applies.** RFC 9989 §4.10 steps 2 and 6: a receiver discards every record at
+  a name that has more than one and goes on up the tree. The scan stopped
+  there and graded the domain as having no policy, which is what RFC 7489
+  said. A subdomain with two records under a parent at `p=reject` is now
+  graded under `p=reject`, and under a parent at `p=none` it is also
+  `mail.dmarc-not-enforcing`. `mail.dmarc-duplicate` is still raised, weak,
+  with its title unchanged: its explanation names where the records are and
+  what applies instead, and cites RFC 9989. Where nothing above applies it is
+  still the only finding, and `mail.dmarc-absent` is not raised beside it.
+- **The walk up the tree is RFC 9989's.** It goes as far as the top-level
+  domain, which a public suffix operator may publish a policy for, where it
+  stopped one name below; and a name of more than eight labels starts from its
+  last seven, where the walk stopped after five names. A name covered only by
+  a record at its top-level domain, or more than five names below its record,
+  was `mail.dmarc-absent` and is graded under that record now.
 
 ---
 

@@ -166,6 +166,11 @@ func (f *Fetcher) Check(ctx context.Context, leaf, issuer *x509.Certificate, now
 		return Result{Reason: "the issuing certificate was not sent, so a list could not be verified"}
 	case len(leaf.CRLDistributionPoints) == 0:
 		return Result{Reason: "the certificate names no revocation list"}
+	case !certifiedToSignLists(issuer):
+		// Before anything is fetched: no list this issuer signs can be
+		// trusted, so asking the authority for one would be a request made
+		// for an answer this would then refuse.
+		return Result{Reason: "the issuing certificate is not certified to sign revocation lists, so no list it signs is trusted"}
 	}
 
 	var last Result
@@ -253,6 +258,29 @@ func (f *Fetcher) checkOne(ctx context.Context, address string, leaf, issuer *x5
 
 	out.Status = Good
 	return out
+}
+
+// certifiedToSignLists reports whether the certificate that signs a list is
+// one whose key is certified for signing lists.
+//
+// RFC 10007 §4 amends step (f) of RFC 5280 §6.3.3: where the list issuer's
+// certificate is version 3, the key usage extension has to be present and
+// assert cRLSign. RFC 5280 checked the bit only where the extension was
+// present, and so does Go's RevocationList.CheckSignatureFrom, so a version 3
+// certificate with no key usage at all was accepted. RFC 10007 §3 is why that
+// matters: an authority can certify a second key for the same name for some
+// other purpose, with no key usage, and whoever holds that key could then sign
+// a list the authority's own certificates point at. This package only ever
+// checks a list against the certificate that issued the leaf, but that
+// certificate is the scanned server's to send.
+//
+// Version 1 and 2 certificates have no extensions to carry a key usage, and
+// RFC 10007 leaves them out of the check.
+func certifiedToSignLists(issuer *x509.Certificate) bool {
+	if issuer.Version < 3 {
+		return true
+	}
+	return issuer.KeyUsage&x509.KeyUsageCRLSign != 0
 }
 
 // download fetches one address, or says why it did not.

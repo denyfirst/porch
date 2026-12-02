@@ -1778,7 +1778,13 @@ function parentSays(facts) {
 // dmarcFrom names the domain above whose record applies, where the name
 // checked publishes none of its own (porch-mail-v5).
 function dmarcFrom(facts) {
-  return facts.dmarcFrom ? ", from " + facts.dmarcFrom : "";
+  if (!facts.dmarcFrom) return "";
+  // The records nearer the name were discarded for being more than one (RFC
+  // 9989 §4.10), which is why the policy comes from further up. The terminal
+  // prints the same words (R16).
+  const dups = facts.dmarcDuplicates || [];
+  if (dups.length) return ", from " + facts.dmarcFrom + " (more than one at " + dups.join(", ") + ", discarded)";
+  return ", from " + facts.dmarcFrom;
 }
 
 // saysReportTo is where a DMARC record asks for its aggregate reports, and
@@ -1874,10 +1880,22 @@ function zone(facts) {
 
   if (facts.dmarcReason) {
     row("DMARC", "not read: " + facts.dmarcReason);
+  } else if (!facts.dmarcRecords && (facts.dmarcDuplicates || []).length) {
+    row("DMARC", "more than one record at " + facts.dmarcDuplicates.join(", ") +
+      ", and none above, so a receiver applies none", "weak");
   } else if (!facts.dmarcRecords) {
     row("DMARC", "none published, here or above", "weak");
   } else if (facts.dmarcRecords > 1) {
     row("DMARC", facts.dmarcRecords + " records" + dmarcFrom(facts) + ", so a receiver applies none", "weak");
+  } else if (facts.dmarcPolicyUnset) {
+    // RFC 9989 §4.7: a record with no p= reads as p=none. The terminal prints
+    // the same sentence (R16).
+    row("DMARC", "no p=, so p=none at " + (facts.dmarcPercent || 0) + "%" + dmarcFrom(facts), "weak");
+  } else if (!["none", "quarantine", "reject"].includes(facts.dmarcPolicy) &&
+      ((facts.dmarcReportTo || {}).destinations || []).length > 0) {
+    // RFC 9989 §4.10.1: a p= that is not a policy, beside a rua= naming an
+    // address that can be read, is acted on as p=none.
+    row("DMARC", "published" + dmarcFrom(facts) + ", names no policy, and asks for reports, so p=none", "weak");
   } else if (!["none", "quarantine", "reject"].includes(facts.dmarcPolicy)) {
     row("DMARC", "published" + dmarcFrom(facts) + ", and names no policy", "weak");
   } else {
