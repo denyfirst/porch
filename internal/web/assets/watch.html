@@ -1,19 +1,20 @@
 <section class="workspace-page">
 
   <!--
-    Watch: the four checks on every proven domain once a day, and a message
-    when something new needs looking at.
+    Watch: the four checks once a day on the domains and names chosen here,
+    and a message when something new needs looking at.
 
-    What the schedule is set to, and what it last found, as numbers, are asked
-    for once the page has loaded, through the gate. The channels are files the
-    operator writes beside the access file; this page says whether each is
-    there and whether it works, and never what it holds. The messages below
-    are the ones Watch sends, word for word: a test holds the two equal.
+    What the schedule is set to, what it checks, and what it last found, as
+    numbers, are asked for once the page has loaded, through the gate. The
+    channels are files the operator writes beside the access file; this page
+    says whether each is there and whether it works, and never what it holds.
+    The messages Watch sends are in the guide, word for word: a test holds
+    the two equal.
   -->
   <div class="work-heading">
     <div>
       <h1>Watch</h1>
-      <p>Checks every proven domain once a day, and tells you when something new needs looking at.</p>
+      <p>Checks the domains you choose once a day, and tells you when something new needs looking at.</p>
     </div>
   </div>
 
@@ -27,8 +28,9 @@
             <input type="checkbox" role="switch" id="watch-switch" disabled>
             <span class="update-switch" aria-hidden="true"></span>
             <span><strong id="watch-switch-state">Off.</strong> When on, this installation
-            runs Transport, Reach, Mail and DNS on every proven domain once a day, keeps each
-            report in History, and sends a message when something new needs looking at.</span>
+            runs Transport, Reach, Mail and DNS once a day on what is turned on under
+            What it checks, keeps each report in History, and sends a message when
+            something new needs looking at.</span>
           </label>
         </dd>
       </div>
@@ -61,13 +63,29 @@
       <div class="state-row">
         <dt>While locked</dt>
         <dd>
-          Nothing is checked. The key that seals what is kept is in memory only,
-          once somebody has signed in, so after a restart Watch waits for a sign-in,
-          and says so in a message straight away.
+          Nothing is checked. After a restart Watch waits for a sign-in, and says
+          so in a message.
         </dd>
       </div>
     </dl>
   </div>
+
+  <!--
+    What it checks: each proven domain, and under it each name a report is
+    kept about, with a switch each. The choice is kept inside the sealed
+    domain list, never in the clear. A domain proven from this version on,
+    and every name under one, starts off: a daily check of somebody's server
+    is one somebody chose (asked for on 2026-12-02).
+  -->
+  <h2 class="work-section">What it checks</h2>
+  <div class="panel watch-names">
+    <p class="watch-names-empty" id="watch-names-empty">Reading the domains…</p>
+    <ul class="watch-name-list" id="watch-names" hidden></ul>
+  </div>
+  <p class="work-help">
+    A name under a domain is offered here once a check of it is kept in History.
+    A domain proven from now on, and every name under one, starts off.
+  </p>
 
   <!--
     The channels, one row each, drawn alike: its name, whether it is set up,
@@ -180,27 +198,16 @@ unset SERVER FROM TO USER_NAME PASSWORD</code></pre>
       <p class="watch-send-problem" id="watch-send-problem" hidden></p>
     </div>
   </div>
+  <!--
+    How the channel files work and each message word for word are in the
+    guide, which a test holds equal to the messages Watch sends; the page
+    keeps the one sentence that matters (asked for on 2026-12-02: the page
+    read as a manual).
+  -->
   <p class="work-help">
-    Each channel is a file porchd reads when it starts, beside the access file:
-    <code>watch-telegram.json</code> for a Telegram bot of yours, and
-    <code>watch-mail.json</code> for your mail server, over TLS. Never this page:
-    a session somebody took over can turn Watch off, and cannot send its messages
-    anywhere else or read what the files hold.
+    No message carries a domain, a name, a finding or a verdict. Where the channel
+    files live, and each message word for word, are in
+    <a href="https://github.com/denyfirst/porch/blob/main/docs/self-host.md#watch">the guide</a>.
   </p>
-
-  <h2 class="work-section">What a message says</h2>
-  <div class="panel watch-said">
-    <ul class="watch-messages">
-      <li><q>porch: 2 things to look at on 1 domain. Sign in to read them.</q> When a run finds something new: a finding no report before it had, a verdict that got worse, a domain that stopped answering, or one whose proof has gone.</li>
-      <li><q>porch: a week of watching 3 domains, and nothing new to look at.</q> Once a week when nothing was sent, so that a quiet week is never mistaken for a broken one.</li>
-      <li><q>porch restarted, and checks nothing until somebody signs in.</q> When porchd starts with Watch on.</li>
-      <li><q>porch: a test message. Watch can reach you here.</q> When you press the button above.</li>
-    </ul>
-    <p>
-      No domain, no name, no finding and no verdict is in any of them. Telegram, or
-      whoever carries the mail, learns that something changed. What changed is on the
-      <a href="/overview">Overview</a>, behind your password.
-    </p>
-  </div>
 
 </section>

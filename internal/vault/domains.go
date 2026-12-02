@@ -49,7 +49,28 @@ type Domain struct {
 	// false. Absent on a domain added before this was kept, and on one no
 	// check has asked about since; a page offers those as it always did.
 	Proven *bool `json:"proven,omitempty"`
+
+	// Watch is whether Watch checks this domain every day. A domain added
+	// from this version on starts with false: a schedule that connects to a
+	// server every day is one somebody chose, for that server. Absent on a
+	// domain added before Watch could be chosen domain by domain, which
+	// Watch checked with every other and still does until it is turned off.
+	Watch *bool `json:"watch,omitempty"`
+
+	// WatchNames are the names under this domain Watch checks as well, each
+	// chosen on the Watch page. None until one is.
+	WatchNames []string `json:"watchNames,omitempty"`
 }
+
+// Watched reports whether Watch checks the domain itself.
+func (d Domain) Watched() bool { return d.Watch == nil || *d.Watch }
+
+// MaxWatchNames bounds the names under one domain that Watch checks: each is
+// four checks a day against somebody's server.
+const MaxWatchNames = 20
+
+// ErrTooManyNames is a domain with MaxWatchNames names watched already.
+var ErrTooManyNames = fmt.Errorf("at most %d names under one domain are watched", MaxWatchNames)
 
 // MaxDomains bounds the list. Nobody proves this many; the bound is on what a
 // request may grow.
@@ -107,9 +128,62 @@ func (d *Domains) Add(name string) (bool, error) {
 	if d.Today != nil {
 		today = d.Today()
 	}
-	unproven := false
-	list = append(list, Domain{Name: name, Added: today, Proven: &unproven})
+	unproven, unwatched := false, false
+	list = append(list, Domain{Name: name, Added: today, Proven: &unproven, Watch: &unwatched})
 	return true, d.write(gcm, list)
+}
+
+// SetWatch turns Watch's daily check of a name on or off. The name is a
+// domain on the list, or a name under one, which is kept with the domain it
+// is under: the longest on the list that it ends with, as a report on it is
+// kept. A name under no domain on the list is ErrNotFound, and nothing is
+// written before anybody has signed in.
+func (d *Domains) SetWatch(name string, on bool) error {
+	name, ok := Normalise(name)
+	if !ok {
+		return ErrNotFound
+	}
+	gcm, err := sealer(d.Key)
+	if err != nil {
+		return err
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	list, err := d.read(gcm)
+	if err != nil {
+		return err
+	}
+	owner := -1
+	for i, x := range list {
+		if x.Name == name {
+			list[i].Watch = &on
+			return d.write(gcm, list)
+		}
+		if strings.HasSuffix(name, "."+x.Name) && (owner < 0 || len(x.Name) > len(list[owner].Name)) {
+			owner = i
+		}
+	}
+	if owner < 0 {
+		return ErrNotFound
+	}
+	names := list[owner].WatchNames[:0:0]
+	for _, n := range list[owner].WatchNames {
+		if n != name {
+			names = append(names, n)
+		}
+	}
+	if on {
+		if len(names) >= MaxWatchNames {
+			return ErrTooManyNames
+		}
+		names = append(names, name)
+		sort.Strings(names)
+	}
+	if len(names) == 0 {
+		names = nil
+	}
+	list[owner].WatchNames = names
+	return d.write(gcm, list)
 }
 
 // Mark records what a proof check just said about a name on the list. A name

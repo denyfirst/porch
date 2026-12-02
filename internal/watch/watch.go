@@ -40,6 +40,7 @@ import (
 	"errors"
 	"math/big"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -57,11 +58,21 @@ type DomainLister interface {
 	List() ([]vault.Domain, error)
 }
 
+// DomainChooser changes which names Watch checks (internal/vault.Domains),
+// inside the sealed list: which domains and names are watched is as private
+// as the domains themselves.
+type DomainChooser interface {
+	SetWatch(name string, on bool) error
+}
+
 // HistoryReader is the history (internal/vault.Vault).
 type HistoryReader interface {
 	List() ([]vault.Entry, vault.Status, error)
 	Get(id string) (vault.Record, error)
 }
+
+// ErrNotOffered is a name the Watch page does not offer.
+var ErrNotOffered = errors.New("that name is not one Watch offers: a proven domain, or a name under one that a report is kept about")
 
 // What starting a run can be refused with.
 var (
@@ -113,6 +124,20 @@ type State struct {
 	Next        time.Time      `json:"next,omitzero"`
 	Channels    []ChannelState `json:"channels"`
 	SendProblem string         `json:"sendProblem,omitempty"`
+
+	// Names are what the page offers to check every day: each proven
+	// domain, and under it each name a report is kept about or that is
+	// chosen already. Behind the password, like the domain list itself.
+	Names []Name `json:"names"`
+}
+
+// Name is one name the Watch page offers, and whether Watch checks it.
+type Name struct {
+	Name string `json:"name"`
+	On   bool   `json:"on"`
+
+	// Under is the domain on the list it is under; empty for a domain.
+	Under string `json:"under,omitempty"`
 }
 
 // Service runs the schedule.
@@ -120,6 +145,7 @@ type Service struct {
 	// API answers the scan endpoints; porchd's httpapi.Server.
 	API      http.Handler
 	Domains  DomainLister
+	Chooser  DomainChooser
 	History  HistoryReader
 	Unlocked func() bool
 	Settings *Settings
@@ -199,6 +225,13 @@ func (s *Service) State() State {
 		out.Next = s.next
 	}
 	return out
+}
+
+// page is what the Watch page is told: the state, and the names it offers.
+func (s *Service) page() State {
+	st := s.State()
+	st.Names = s.names()
+	return st
 }
 
 // Choose turns the schedule on or off and sets its hour. Turned on with the
@@ -423,9 +456,10 @@ func (s *Service) run(ctx context.Context) Result {
 	return res
 }
 
-// watched are the domains on the list that are not known to be unproven, by
-// name. A check of one whose proof has gone is refused by the API, and that
-// refusal is something to look at.
+// watched are the names Watch checks: each domain on the list that is not
+// known to be unproven and is chosen, and each name chosen under one. A check
+// of one whose proof has gone is refused by the API, and that refusal is
+// something to look at.
 func (s *Service) watched() []string {
 	list, err := s.Domains.List()
 	if err != nil {
@@ -433,11 +467,100 @@ func (s *Service) watched() []string {
 	}
 	var out []string
 	for _, d := range list {
-		if d.Proven == nil || *d.Proven {
+		if d.Proven != nil && !*d.Proven {
+			continue
+		}
+		if d.Watched() {
 			out = append(out, strings.ToLower(d.Name))
+		}
+		for _, n := range d.WatchNames {
+			out = append(out, strings.ToLower(n))
 		}
 	}
 	return out
+}
+
+// names are what the page offers to check every day, a domain followed by
+// the names under it: those a report of one of Watch's checks is kept about,
+// and those chosen already, so that one can always be turned off. A domain
+// known to be unproven is not offered; nothing could check it.
+func (s *Service) names() []Name {
+	list, err := s.Domains.List()
+	if err != nil {
+		return []Name{}
+	}
+	var proven []vault.Domain
+	for _, d := range list {
+		if d.Proven == nil || *d.Proven {
+			proven = append(proven, d)
+		}
+	}
+	// A kept report goes to the longest domain on the list its name ends
+	// with, as the Overview puts it.
+	under := map[string]map[string]bool{}
+	owner := func(name string) string {
+		best := ""
+		for _, d := range list {
+			if strings.HasSuffix(name, "."+d.Name) && len(d.Name) > len(best) {
+				best = d.Name
+			}
+		}
+		return best
+	}
+	if entries, _, err := s.History.List(); err == nil {
+		for _, e := range entries {
+			if !slices.Contains(Checks, e.Check) {
+				continue
+			}
+			name := strings.ToLower(e.Target)
+			if o := owner(name); o != "" {
+				if under[o] == nil {
+					under[o] = map[string]bool{}
+				}
+				under[o][name] = true
+			}
+		}
+	}
+	out := []Name{}
+	for _, d := range proven {
+		out = append(out, Name{Name: d.Name, On: d.Watched()})
+		chosen := map[string]bool{}
+		for _, n := range d.WatchNames {
+			chosen[n] = true
+		}
+		names := map[string]bool{}
+		for n := range under[d.Name] {
+			names[n] = true
+		}
+		for n := range chosen {
+			names[n] = true
+		}
+		sorted := make([]string, 0, len(names))
+		for n := range names {
+			sorted = append(sorted, n)
+		}
+		slices.Sort(sorted)
+		for _, n := range sorted {
+			out = append(out, Name{Name: n, On: chosen[n], Under: d.Name})
+		}
+	}
+	return out
+}
+
+// Watch turns the daily check of one offered name on or off. A name the page
+// does not offer is ErrNotOffered: a session somebody took over cannot point
+// Watch at a name nothing here has ever checked.
+func (s *Service) Watch(name string, on bool) error {
+	if s.Chooser == nil {
+		return ErrNotOffered
+	}
+	name = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(name)), ".")
+	for _, n := range s.names() {
+		if n.Name == name {
+			return s.Chooser.SetWatch(name, on)
+		}
+	}
+	return ErrNotOffered
 }
 
 // check runs one check through the API, as the page would ask it.

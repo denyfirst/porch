@@ -66,6 +66,14 @@ var (
 		"RFC 7489 — Domain-based Message Authentication, Reporting and Conformance (DMARC)",
 		"https://www.rfc-editor.org/rfc/rfc7489",
 	}
+	rfc9989 = Reference{
+		"RFC 9989 — Domain-Based Message Authentication, Reporting, and Conformance (DMARC)",
+		"https://www.rfc-editor.org/rfc/rfc9989",
+	}
+	rfc9990 = Reference{
+		"RFC 9990 — Domain-Based Message Authentication, Reporting, and Conformance (DMARC) Aggregate Reporting",
+		"https://www.rfc-editor.org/rfc/rfc9990",
+	}
 	rfc8301 = Reference{
 		"RFC 8301 — Cryptographic Algorithm and Key Usage Update to DKIM",
 		"https://www.rfc-editor.org/rfc/rfc8301",
@@ -585,7 +593,7 @@ func GradeMail(f MailFacts) MailFinding {
 				"instruction to refuse mail that only claims to come from it, and anyone can send in its "+
 				"name. A domain that sends no mail is impersonated as easily as one that does: it says so "+
 				"with a DMARC record at p=reject, an SPF record of \"v=spf1 -all\" and a null MX (RFC 7505).",
-			rfc7489, nist800177, rfc7505)
+			rfc9989, nist800177, rfc7505)
 	}
 
 	// p=none, which asks receivers for nothing.
@@ -600,7 +608,7 @@ func GradeMail(f MailFacts) MailFinding {
 			"p=none is the monitoring step: receivers deliver mail that fails as though no policy "+
 				"existed, so the domain can still be impersonated. Move to p=quarantine, then p=reject, "+
 				"once the aggregate reports show every server that sends for the domain passing.",
-			rfc7489, nist800177)
+			rfc9989, nist800177)
 	}
 
 	// Reports addressed to somewhere that has not agreed to receive them.
@@ -625,10 +633,10 @@ func GradeMail(f MailFacts) MailFinding {
 	if refused := f.DMARCReportTo.Unauthorised(); len(refused) > 0 {
 		add("mail.dmarc-reports-unauthorised", Weak,
 			"The aggregate reports are addressed to a domain that has not agreed to receive them",
-			"RFC 7489 §7.1 requires "+namedHosts(refused)+" to publish a record accepting "+
+			"RFC 9990 requires "+namedHosts(refused)+" to publish a record accepting "+
 				"reports about this domain, and "+wasWere(len(refused))+" not. Receivers send "+
 				"nothing there, so the reports never arrive.",
-			rfc7489)
+			rfc9990)
 	}
 
 	// An MTA-STS policy a sending server cannot apply.

@@ -6009,7 +6009,7 @@ main > .band:last-child { border-bottom: 0; }
   vertical-align: bottom;
 }
 .overview-table th.overview-col-name { width: auto; }
-.overview-table th.overview-col-q { width: clamp(5.25rem, 11cqi, 7.5rem); }
+.overview-table th.overview-col-q { width: clamp(5.25rem, 12.5cqi, 7.75rem); }
 .overview-table th.overview-col-todo { width: 3rem; padding-right: 0; text-align: right; white-space: nowrap; }
 .overview-table tbody th,
 .overview-table td {
@@ -6052,9 +6052,49 @@ button.overview-name {
 }
 button.overview-name:hover { color: var(--tool); text-decoration-color: currentColor; }
 button.overview-name:focus-visible { outline: 2px solid var(--tool); outline-offset: 2px; border-radius: 2px; }
-.overview-row-sub .overview-domain { padding-left: 1rem; }
+.overview-row-sub .overview-domain { padding-left: 1.5rem; }
 .overview-row-sub .overview-name { font-weight: 500; }
 .overview-kept { display: block; margin-top: 0.125rem; font-size: 0.75rem; color: var(--ink-faint); }
+.overview-watched { white-space: nowrap; color: var(--ink-soft); }
+.overview-watched:not(:first-child)::before { content: "\00a0\00b7\00a0"; color: var(--ink-faint); }
+
+/* A name under a domain hangs from it: a line from under the domain's name
+   down to each name under it, turning in at the name, and no rule between
+   them, so a domain and the names under it read as one group (asked for on
+   2026-12-02). The turn is at the middle of the name's first line. */
+.overview-table { --tree: color-mix(in srgb, var(--ink-faint) 70%, transparent); }
+.overview-table tr.overview-row-parent > *,
+.overview-table tr.overview-row-sub:not(.overview-row-last) > * { border-bottom: 0; }
+.overview-row-parent .overview-domain,
+.overview-row-sub .overview-domain { position: relative; }
+.overview-row-parent .overview-domain::after {
+  content: "";
+  position: absolute;
+  left: 0.4375rem;
+  bottom: 0;
+  height: 0.5rem;
+  border-left: 1px solid var(--tree);
+}
+.overview-row-sub .overview-domain::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0.4375rem;
+  width: 0.625rem;
+  height: 1.45rem;
+  height: calc(0.75rem + 0.5lh);
+  border-left: 1px solid var(--tree);
+  border-bottom: 1px solid var(--tree);
+  border-bottom-left-radius: 0.375rem;
+}
+.overview-row-sub:not(.overview-row-last) .overview-domain::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0.4375rem;
+  border-left: 1px solid var(--tree);
+}
 .overview-date { white-space: nowrap; }
 .overview-change-what { overflow-wrap: anywhere; }
 .overview-check { font-weight: 600; white-space: nowrap; }
@@ -6119,11 +6159,14 @@ button.overview-name:focus-visible { outline: 2px solid var(--tool); outline-off
   .overview-table tr { padding: 1rem 0; border-bottom: 1px solid var(--rule); }
   .overview-table tbody tr:first-child { padding-top: 0; }
   .overview-table tbody tr:last-child { padding-bottom: 0; border-bottom: 0; }
-  .overview-table tr.overview-row-sub { padding-left: 1rem; }
   .overview-table tbody th,
   .overview-table td { padding: 0; border-bottom: 0; }
   .overview-table tbody th { padding-bottom: 0.5rem; }
-  .overview-row-sub .overview-domain { padding-left: 0; }
+  /* The turn reaches up to the card's top edge, and the line from the
+     domain's own card is left out: its answers are between the two. */
+  .overview-row-sub .overview-domain::before { top: -1rem; height: calc(1rem + 0.5lh); }
+  .overview-row-parent .overview-domain::after,
+  .overview-row-sub:not(.overview-row-last) .overview-domain::after { display: none; }
   .overview-table td.overview-cell,
   .overview-table td.overview-todo {
     display: grid;
@@ -6133,10 +6176,6 @@ button.overview-name:focus-visible { outline: 2px solid var(--tool); outline-off
     padding: 0.25rem 0;
     text-align: left;
   }
-  /* A name under a domain is set in, and its answers are not: every answer
-     on the page is in one column. */
-  .overview-table .overview-row-sub td.overview-cell,
-  .overview-table .overview-row-sub td.overview-todo { grid-template-columns: 9.5rem minmax(0, 1fr); }
   .overview-cell::before,
   .overview-todo::before {
     padding-right: 0.75rem;
@@ -6163,12 +6202,50 @@ button.overview-name:focus-visible { outline: 2px solid var(--tool); outline-off
    0.875rem, and the channels line up with the schedule's rows above them:
    the same label column, the same hairline, the same height. */
 .watch,
-.watch-ways,
-.watch-said { font-size: 0.875rem; }
+.watch-names,
+.watch-ways { font-size: 0.875rem; }
 .workspace select.watch-hour { flex: none; width: auto; min-width: 9.5rem; min-height: 2.25rem; padding-top: 0.25rem; padding-bottom: 0.25rem; }
 .watch-local { color: var(--ink-soft); }
 .watch-local:empty { display: none; }
 .watch .update-line > span { flex-basis: 14rem; }
+
+/* What it checks: a switch and a name a row, the names under a domain
+   hanging from it as on the Overview, on the hairlines of the rows above. */
+.watch-names { padding-top: 0.75rem; padding-bottom: 0.75rem; }
+.watch-names-empty { margin: 0.75rem 0; color: var(--ink-soft); }
+.watch-names-empty[hidden], .watch-name-list[hidden] { display: none; }
+.watch-name-list { --tree: color-mix(in srgb, var(--ink-faint) 70%, transparent); margin: 0; padding: 0; list-style: none; }
+.watch-name { position: relative; padding: 0.625rem 0; }
+.watch-name + .watch-name:not(.watch-name-sub) { border-top: 1px solid var(--rule); }
+.watch-name-toggle { align-items: center; min-height: 1.75rem; }
+.watch-name-text { flex: 1 1 auto; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.watch-name-sub .watch-name-text { font-weight: 500; }
+/* Its state keeps its width; a long name wraps beside it instead. */
+.watch-name-toggle > .watch-name-state { flex: none; min-width: max-content; margin-left: auto; padding-left: 1rem; font-size: 0.8125rem; color: var(--ink-faint); white-space: nowrap; }
+.watch-name-toggle input:checked ~ .watch-name-state { color: var(--strong); font-weight: 600; }
+.watch-name-sub { padding-left: 1.5rem; }
+.watch-name-sub::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0.4375rem;
+  width: 0.625rem;
+  height: calc(0.625rem + 0.875rem);
+  border-left: 1px solid var(--tree);
+  border-bottom: 1px solid var(--tree);
+  border-bottom-left-radius: 0.375rem;
+}
+.watch-name-sub:not(.watch-name-last)::after,
+.watch-name-parent::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 0.4375rem;
+  border-left: 1px solid var(--tree);
+}
+.watch-name-sub:not(.watch-name-last)::after { top: 0; }
+.watch-name-parent::after { height: 0.625rem; }
+.watch-name-parent .update-switch { position: relative; z-index: 1; }
 
 /* A channel: its name in the label column, whether it is set up, and its
    steps folded beneath, opened and shut by the row itself. */
@@ -6262,9 +6339,6 @@ button.overview-name:focus-visible { outline: 2px solid var(--tool); outline-off
 .watch-step-title { font-weight: 600; color: var(--ink); }
 .watch-step-list .command { margin: 0.5rem 0 0.75rem; }
 
-/* What a message says: each sentence, then when it is sent. */
-.watch-messages { display: grid; gap: 0.75rem; margin: 0 0 1rem; padding-left: 1.1rem; }
-.watch-messages q { font-weight: 600; quotes: "\201C" "\201D"; }
 
 @container workspace (max-width: 36rem) {
   .watch-way-head { grid-template-columns: minmax(0, 1fr) auto; row-gap: 0.25rem; }
