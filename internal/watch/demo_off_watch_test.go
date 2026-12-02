@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -65,6 +66,82 @@ func TestARunAsksTheAPIAsThePageWould(t *testing.T) {
 	}
 	if strings.Join(paths, ",") != strings.Join(want, ",") {
 		t.Errorf("asked\n%s\nwant\n%s", strings.Join(paths, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+// Watch checks what was chosen, domain by domain and name by name: a domain
+// from before the choice existed until it is turned off, a domain added since
+// only once it is turned on, and a name under a domain only where it was
+// chosen. The page is offered each proven domain, and under it each name a
+// report is kept about; a name nothing here has checked cannot be chosen.
+func TestWatchChecksOnlyWhatWasChosen(t *testing.T) {
+	key := make([]byte, 32)
+	list := &vault.Domains{Path: filepath.Join(t.TempDir(), "domains.sealed"), Key: func() []byte { return key }}
+	for _, name := range []string{"new.example", "unproven.example"} {
+		if _, err := list.Add(name); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, name := range []string{"new.example"} {
+		if err := list.Mark(name, true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	h := &history{entries: []vault.Entry{
+		{ID: "1", Check: "tls", Target: "www.new.example", Date: "2026-12-01", Seq: 1},
+		{ID: "2", Check: "web", Target: "WWW.new.example", Date: "2026-12-01", Seq: 2},
+		{ID: "3", Check: "names", Target: "inventory.new.example", Date: "2026-12-01", Seq: 3},
+		{ID: "4", Check: "tls", Target: "elsewhere.example", Date: "2026-12-01", Seq: 4},
+	}}
+	a := &api{reply: func(string, string) (int, string) { return 200, clean }}
+	s := newService(t, a, nil, h, nil)
+	s.Domains, s.Chooser = list, list
+
+	want := []Name{
+		{Name: "new.example", On: false},
+		{Name: "www.new.example", On: false, Under: "new.example"},
+	}
+	if got := s.names(); !slices.Equal(got, want) {
+		t.Fatalf("the page is offered %+v, want %+v", got, want)
+	}
+	if res := s.run(context.Background()); res.Checks != 0 || len(a.asked) != 0 {
+		t.Fatalf("nothing chosen, and a run asked %+v", a.asked)
+	}
+
+	for _, refused := range []string{"elsewhere.example", "never-checked.new.example", "inventory.new.example", "unproven.example"} {
+		if err := s.Watch(refused, true); !errors.Is(err, ErrNotOffered) {
+			t.Errorf("choosing %s: %v, want ErrNotOffered", refused, err)
+		}
+	}
+	if err := s.Watch("WWW.New.Example.", true); err != nil {
+		t.Fatal(err)
+	}
+	s.run(context.Background())
+	var targets []string
+	for _, q := range a.asked {
+		targets = append(targets, q.target)
+	}
+	if strings.Join(targets, ",") != "www.new.example,www.new.example,www.new.example,www.new.example" {
+		t.Errorf("with one name chosen a run asked about %v", targets)
+	}
+
+	if err := s.Watch("new.example", true); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Watch("www.new.example", false); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.watched(); strings.Join(got, ",") != "new.example" {
+		t.Errorf("Watch checks %v, want new.example alone", got)
+	}
+	if got := s.page().Names; len(got) != 2 || !got[0].On || got[1].On {
+		t.Errorf("the page is told %+v", got)
+	}
+
+	// A domain from before the choice existed is checked until turned off.
+	old := newService(t, a, domains{{Name: "old.example"}}, &history{}, nil)
+	if got := old.watched(); strings.Join(got, ",") != "old.example" {
+		t.Errorf("a domain from before the choice is not checked: %v", got)
 	}
 }
 
@@ -381,7 +458,7 @@ func TestTheHandlerAnswersOnlyItsOwnPagesAndSaysNoSecret(t *testing.T) {
 			t.Errorf("the page is told %q", never)
 		}
 	}
-	for _, path := range []string{"/api/v1/watch/settings", "/api/v1/watch/test", "/api/v1/watch/run"} {
+	for _, path := range []string{"/api/v1/watch/settings", "/api/v1/watch/test", "/api/v1/watch/run", "/api/v1/watch/names"} {
 		if w := ask(http.MethodPost, path, "cross-site", `{"on":true,"hour":6}`); w.Code != http.StatusForbidden {
 			t.Errorf("another site's POST %s answered %d", path, w.Code)
 		}
@@ -390,6 +467,14 @@ func TestTheHandlerAnswersOnlyItsOwnPagesAndSaysNoSecret(t *testing.T) {
 		if w := ask(http.MethodPost, "/api/v1/watch/settings", "same-origin", bad); w.Code != http.StatusBadRequest {
 			t.Errorf("%s answered %d", bad, w.Code)
 		}
+	}
+	for _, bad := range []string{`{"on":true}`, `{"name":"example.org"}`, `{"name":"example.org","on":true,"under":"x"}`} {
+		if w := ask(http.MethodPost, "/api/v1/watch/names", "same-origin", bad); w.Code != http.StatusBadRequest {
+			t.Errorf("names %s answered %d", bad, w.Code)
+		}
+	}
+	if w := ask(http.MethodPost, "/api/v1/watch/names", "same-origin", `{"name":"nothing.example","on":true}`); w.Code != http.StatusNotFound {
+		t.Errorf("a name the page does not offer answered %d", w.Code)
 	}
 	if w := ask(http.MethodPost, "/api/v1/watch/settings", "same-origin", `{"on":true,"hour":5}`); w.Code != http.StatusOK || !s.Settings.On() || s.Settings.Hour() != 5 {
 		t.Errorf("the page's own choice answered %d", w.Code)

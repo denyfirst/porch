@@ -812,7 +812,7 @@ name, never derived from anything the site said, and nothing they hold kept.
 ### N16 — Watch checks only through the API, only while unlocked, and says nothing about what it found
 
 Once a day, at the hour its operator chose, Watch runs the four checks on
-every proven domain through the API the pages use, in the same process, as a
+the names its operator chose through the API the pages use, in the same process, as a
 request from the installation's own page: proof of control, the exclusion
 list, the budgets, the scan slots and the keeper all apply, and its requests
 spend from a budget key of their own. It runs only while somebody has signed
@@ -826,7 +826,12 @@ alone, and no page can set or read a channel. The page walks through setting
 one up with the guide's own lines to copy, which ask for the token or the
 password on the server; the two channels are drawn alike, each with its steps
 folded beneath it. On disk beside its choice it keeps how much its last run
-checked, so the page can say so after a restart, and never what it found. A Telegram bot is reached at
+checked, so the page can say so after a restart, and never what it found.
+What it checks is chosen name by name, from what the page is offered: each
+proven domain, and the names under it that a check is kept about. The choice
+is kept in the sealed domain list, a domain proven from v0.41.0 on and every
+name under one start off, and a name nothing here has checked cannot be
+chosen. The page links to the guide, which says each message word for word. A Telegram bot is reached at
 api.telegram.org on 443, through safedial, with no redirect followed and no
 error passed on, since the bot's token is part of the address. A mail server
 is reached on 465 with TLS, or on 587 with STARTTLS, whose certificate is
@@ -853,7 +858,10 @@ made only where there is a gate and no demonstration),
 `TestAMailFileIsReadStrictly`, `TestMailGoesOnlyOverTLS`,
 `TestTheDemonstrationDoesNotWatch`,
 `TestWatchExistsOnlyBehindThePasswordAndNotOnTheDemonstration`,
-`TestTheWatchPageSaysWhatItSends`,
+`TestTheGuideSaysWordForWordWhatWatchSends`,
+`TestWhatWatchChecksIsChosenOnThePage`, `TestWatchChecksOnlyWhatWasChosen`,
+`TestWhatWatchChecksIsChosenInsideTheSealedList`,
+`TestTheNamesWatchChecksAreBounded`,
 `TestTheWatchScriptShowsNoSecretAndKeepsNothing`,
 `TestWatchWalksThroughSettingAChannelUpWithTheGuidesLines`,
 `TestARestartRemembersHowMuchARunCheckedAndNotWhatItFound`,
@@ -1893,12 +1901,14 @@ today's.
 Under the table is what changed between each check's newest report and the
 one kept before it, in History's words; a pair in which either measured
 nothing is not compared, and the page says so. A domain added and not proven
-is not shown, and the page says how many there are. Every answer sits on
+is not shown, and the page says how many there are. A name under a domain
+hangs from it, and a name Watch checks every day says so, only while Watch
+is on. Every answer sits on
 its name's line, in five columns of one width, so that no answer reads as
 belonging to the row above or below it.
 
-The page asks the installation for nothing new: the domain list and History,
-through the gate, one report at a time. It runs no check, writes nothing to
+The page asks the installation for nothing new: the domain list, History,
+one report at a time, and what Watch checks, through the gate. It runs no check, writes nothing to
 the browser's stores or the clipboard, and keeps nothing.
 
 *Enforced in:* `internal/web/assets/app.js` (`questionAnswer`,

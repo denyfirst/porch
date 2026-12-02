@@ -760,7 +760,7 @@ func renderWorkspace(in Installation) {
 		{"/history", "history", "assets/history.html",
 			"What this installation has kept of the checks it ran."},
 		{"/watch", "watch", "assets/watch.html",
-			"Checks every proven domain once a day, and says when something new needs looking at."},
+			"Checks the domains you choose once a day, and says when something new needs looking at."},
 		{"/security", "security", "assets/security.html",
 			"How this installation is signed into: two-step sign-in and the password."},
 		{"/installation", "installation", "assets/installation.html",

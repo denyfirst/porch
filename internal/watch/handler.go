@@ -3,8 +3,11 @@ package watch
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
+
+	"github.com/denyfirst/porch/internal/vault"
 )
 
 // Handler answers the Watch page. porchd puts it behind the password, like
@@ -14,6 +17,7 @@ import (
 //	POST /api/v1/watch/settings  {"on": true|false, "hour": 0-23}
 //	POST /api/v1/watch/test      send the test message on every channel
 //	POST /api/v1/watch/run       run now, in the background
+//	POST /api/v1/watch/names     {"name": "example.org", "on": true|false}
 //
 // A write is refused unless this installation's own page sent it: the
 // browser says so in Sec-Fetch-Site, which a script cannot set. No answer
@@ -28,7 +32,7 @@ func (s *Service) Handler() http.Handler {
 		}
 		switch {
 		case r.URL.Path == "/api/v1/watch" && r.Method == http.MethodGet:
-			writeJSON(w, http.StatusOK, s.State())
+			writeJSON(w, http.StatusOK, s.page())
 
 		case r.URL.Path == "/api/v1/watch/settings" && post:
 			if !strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
@@ -49,7 +53,36 @@ func (s *Service) Handler() http.Handler {
 				refuse(w, http.StatusInternalServerError, "unavailable", "The choice could not be kept.")
 				return
 			}
-			writeJSON(w, http.StatusOK, s.State())
+			writeJSON(w, http.StatusOK, s.page())
+
+		case r.URL.Path == "/api/v1/watch/names" && post:
+			if !strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
+				refuse(w, http.StatusUnsupportedMediaType, "unsupported_media", "Send application/json.")
+				return
+			}
+			var body struct {
+				Name *string `json:"name"`
+				On   *bool   `json:"on"`
+			}
+			dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 512))
+			dec.DisallowUnknownFields()
+			if err := dec.Decode(&body); err != nil || body.Name == nil || body.On == nil {
+				refuse(w, http.StatusBadRequest, "invalid_body", `Send {"name": a name the page offers, "on": true or false}.`)
+				return
+			}
+			err := s.Watch(*body.Name, *body.On)
+			switch {
+			case errors.Is(err, ErrNotOffered), errors.Is(err, vault.ErrNotFound):
+				refuse(w, http.StatusNotFound, "not_offered", "That name is not one Watch offers: a proven domain, or a name under one that a report is kept about.")
+				return
+			case errors.Is(err, vault.ErrTooManyNames):
+				refuse(w, http.StatusBadRequest, "too_many", fmt.Sprintf("Watch checks at most %d names under one domain.", vault.MaxWatchNames))
+				return
+			case err != nil:
+				refuse(w, http.StatusInternalServerError, "unavailable", "The choice could not be kept.")
+				return
+			}
+			writeJSON(w, http.StatusOK, s.page())
 
 		case r.URL.Path == "/api/v1/watch/test" && post:
 			results, err := s.Test(r.Context())
@@ -76,7 +109,7 @@ func (s *Service) Handler() http.Handler {
 			case err != nil:
 				refuse(w, http.StatusConflict, "unavailable", err.Error())
 			default:
-				writeJSON(w, http.StatusAccepted, s.State())
+				writeJSON(w, http.StatusAccepted, s.page())
 			}
 
 		default:

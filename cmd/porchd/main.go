@@ -655,6 +655,7 @@ func run() int {
 			watcher = &watch.Service{
 				API:           api,
 				Domains:       domains,
+				Chooser:       domains,
 				History:       history,
 				Unlocked:      gate.Unlocked,
 				Settings:      &watch.Settings{Path: filepath.Join(dir, "watch.json")},
