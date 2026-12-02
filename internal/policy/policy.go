@@ -107,7 +107,11 @@ const Informational = "informational"
 // being read against the registry. Both halves, every time: open
 // rfc-editor.org/info/rfcNNNN for each reference and look for an "obsoleted
 // by" or "updated by" line before reading a word of the text.
-const ReviewBy = "2026-12-01"
+//
+// Reviewed 2026-12-02: every cited RFC read against the RFC Editor registry,
+// and every other reference against its publisher's current version where its
+// page could be fetched, the ones that could not being named in that commit.
+const ReviewBy = "2027-03-01"
 
 // Verdict is the severity assigned to a finding.
 type Verdict string
