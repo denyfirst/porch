@@ -47,9 +47,29 @@ func TestChromesPolicyIsAppliedAsItIsWritten(t *testing.T) {
 			receipt("a", "Google", "usable"), {LogID: "b", Operator: "Sectigo", State: "usable"}}, short, false, true, 2},
 		{"a log that is only pending does not count", []CTReceipt{
 			receipt("a", "Google", "usable"), receipt("b", "Sectigo", "pending")}, short, false, true, 2},
-		{"only static-ct logs do not count", []CTReceipt{
+		// The page no longer asks for one receipt from an RFC 6962 log
+		// rather than a static-ct one (read 2026-12-02).
+		{"static-ct logs count like any other", []CTReceipt{
 			{Verified: true, LogID: "a", Operator: "Google", State: "usable", Tiled: true},
-			{Verified: true, LogID: "b", Operator: "Sectigo", State: "usable", Tiled: true}}, short, false, true, 2},
+			{Verified: true, LogID: "b", Operator: "Sectigo", State: "usable", Tiled: true}}, short, true, true, 2},
+		// And it asks for at least one embedded receipt from a log that is
+		// qualified, usable or read-only at the time of check.
+		{"every embedded receipt from a retired log", []CTReceipt{
+			{Verified: true, LogID: "r1", Operator: "Google", State: "retired", Since: retired, Issued: retired.Add(-day)},
+			{Verified: true, LogID: "r2", Operator: "Sectigo", State: "retired", Since: retired, Issued: retired.Add(-day)}},
+			short, false, true, 2},
+		{"one retired and one in use", []CTReceipt{
+			{Verified: true, LogID: "r1", Operator: "Google", State: "retired", Since: retired, Issued: retired.Add(-day)},
+			{Verified: true, LogID: "b", Operator: "Sectigo", State: "readonly", Issued: retired.Add(-day)}},
+			short, true, true, 2},
+		{"two receipts in the handshake from two operators", []CTReceipt{
+			{Verified: true, LogID: "a", Operator: "Google", State: "usable", InHandshake: true},
+			{Verified: true, LogID: "b", Operator: "Sectigo", State: "qualified", InHandshake: true}},
+			short, true, true, 2},
+		{"two receipts in the handshake from one operator", []CTReceipt{
+			{Verified: true, LogID: "a", Operator: "Google", State: "usable", InHandshake: true},
+			{Verified: true, LogID: "b", Operator: "Google", State: "usable", InHandshake: true}},
+			short, false, true, 2},
 		{"one log the list does not name may be a newer one", []CTReceipt{
 			receipt("a", "Google", "usable"), {LogID: "b", UnknownLog: true}}, short, false, false, 2},
 	} {
@@ -61,7 +81,10 @@ func TestChromesPolicyIsAppliedAsItIsWritten(t *testing.T) {
 }
 
 // A receipt from a retired log counts if it was issued before the log retired,
-// and only embedded.
+// and only embedded. "Issued before" is the earliest receipt presented, which
+// is what Chrome compares with the retirement, so a receipt the retired log
+// signed after it retired still counts where the certificate carries an
+// earlier one (the policy page, "Important Notes").
 func TestARetiredLogCountsOnlyForWhatItSignedBeforeRetiring(t *testing.T) {
 	before := CTReceipt{Verified: true, LogID: "r", Operator: "Sectigo", State: "retired",
 		Since: retired, Issued: retired.Add(-day)}
@@ -74,6 +97,17 @@ func TestARetiredLogCountsOnlyForWhatItSignedBeforeRetiring(t *testing.T) {
 	if got := JudgeChromeCT([]CTReceipt{receipt("a", "Google", "usable"), after}, 90*day, ""); got.Met {
 		t.Errorf("a receipt signed after the log retired was counted: %+v", got)
 	}
+	earlier := receipt("a", "Google", "usable")
+	earlier.Issued = retired.Add(-2 * day)
+	if got := JudgeChromeCT([]CTReceipt{earlier, after}, 90*day, ""); !got.Met {
+		t.Errorf("the earliest receipt predates the retirement, and the retired log's was not counted: %+v", got)
+	}
+	unverified := earlier
+	unverified.Verified, unverified.LogID = false, "u"
+	if got := JudgeChromeCT([]CTReceipt{receipt("a", "Google", "usable"), unverified, after}, 90*day, ""); got.Met {
+		t.Errorf("a receipt whose signature failed set the earliest time: %+v", got)
+	}
+
 	inHandshake := before
 	inHandshake.InHandshake = true
 	first := receipt("a", "Google", "usable")
@@ -113,5 +147,25 @@ func TestTheLineSaysWhetherChromeWouldAccept(t *testing.T) {
 	notes := strings.Join(Texts(DescribeTransparency(f)), " ")
 	if !strings.Contains(notes, "Chrome refuses") || !strings.Contains(notes, "2026-10-01") {
 		t.Errorf("the notes do not say what Chrome does with it: %s", notes)
+	}
+}
+
+// A certificate with enough receipts, all from retired logs, falls short of
+// Chrome's policy for want of one from a log in use, and the line and the note
+// say that rather than asking for more logs.
+func TestReceiptsOnlyFromRetiredLogsSayWhy(t *testing.T) {
+	got := JudgeChromeCT([]CTReceipt{
+		{Verified: true, LogID: "r1", Operator: "Google", State: "retired", Since: retired, Issued: retired.Add(-day)},
+		{Verified: true, LogID: "r2", Operator: "Sectigo", State: "retired", Since: retired, Issued: retired.Add(-day)},
+	}, 90*day, "2026-12-01")
+	if got.Met || got.InUse || got.Logs != 2 || got.Operators != 2 {
+		t.Fatalf("%+v", got)
+	}
+	if line := ChromeCTLine(got); !strings.Contains(line, "none of them still in use") {
+		t.Errorf("the line reads %q", line)
+	}
+	if notes := strings.Join(Texts(DescribeChromeCT(got)), " "); !strings.Contains(notes, "still in use") ||
+		strings.Contains(notes, "more logs") {
+		t.Errorf("the note reads %q", notes)
 	}
 }

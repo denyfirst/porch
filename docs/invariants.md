@@ -1257,6 +1257,7 @@ in `internal/scan.checkReceipts`
 `TestChromesPolicyIsAppliedAsItIsWritten`,
 `TestARetiredLogCountsOnlyForWhatItSignedBeforeRetiring`,
 `TestNothingToCompareIsNotAVerdict`, `TestTheLineSaysWhetherChromeWouldAccept`,
+`TestReceiptsOnlyFromRetiredLogsSayWhy`,
 `TestAScanChecksTheReceiptsItCounts`,
 `TestAChainWithoutItsIssuerVerifiesNothing`,
 `TestNoCertificateMeansNothingChecked`, `TestAHandshakeReceiptIsCheckedToo`,
