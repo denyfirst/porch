@@ -633,7 +633,7 @@ func GradeMail(f MailFacts) MailFinding {
 	if refused := f.DMARCReportTo.Unauthorised(); len(refused) > 0 {
 		add("mail.dmarc-reports-unauthorised", Weak,
 			"The aggregate reports are addressed to a domain that has not agreed to receive them",
-			"RFC 7489 §7.1 requires "+namedHosts(refused)+" to publish a record accepting "+
+			"RFC 9990 requires "+namedHosts(refused)+" to publish a record accepting "+
 				"reports about this domain, and "+wasWere(len(refused))+" not. Receivers send "+
 				"nothing there, so the reports never arrive.",
 			rfc9990)
