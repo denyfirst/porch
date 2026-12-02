@@ -857,7 +857,16 @@ func nextURL(status int, raw, from string) (next, stopped string) {
 		return "", "the Location header named no host"
 	}
 
-	return u.String(), ""
+	// What is returned is what is requested next, so it has to read back as
+	// the address it was built from. Go reads "//::" as a host and writes it
+	// out as "http://::", which it then refuses to read, so a redirect there
+	// reached the request as an address that does not parse and was reported
+	// as a failure to connect (scheduled fuzzing, 2026-11-30).
+	next = u.String()
+	if back, err := url.Parse(next); err != nil || back.Hostname() == "" {
+		return "", "the Location header was not a valid address"
+	}
+	return next, ""
 }
 
 // recorded keeps the headers this check grades and drops everything else.
