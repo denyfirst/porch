@@ -2,6 +2,9 @@ package policy
 
 import (
 	"crypto/tls"
+	"os"
+	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -256,5 +259,39 @@ func TestRulesAreDueForReview(t *testing.T) {
 	}
 	if time.Now().After(due) {
 		t.Errorf("the rules were due for review on %s. Read internal/policy against its references, confirm each is still current, then move ReviewBy forward.", ReviewBy)
+	}
+}
+
+// A reference that says "BCP 195" is one of the documents BCP 195 is.
+//
+// rfc-editor.org/info/bcp195 listed RFC 9852, RFC 9325 and RFC 8996 on
+// 2026-12-02. RFC 10015 updates RFC 9325 and is not among them, and the comment
+// above it said otherwise until then. A label is what a report shows, so a
+// wrong one is a wrong citation in front of a reader rather than in a comment.
+func TestOnlyBCP195sDocumentsAreLabelledBCP195(t *testing.T) {
+	inBCP := map[string]bool{"9852": true, "9325": true, "8996": true}
+	label := regexp.MustCompile(`Reference\{\s*"RFC ([0-9]+)[^"]*BCP 195[^"]*"`)
+	files, err := filepath.Glob("*.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := 0
+	for _, file := range files {
+		if strings.HasSuffix(file, "_test.go") {
+			continue
+		}
+		src, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range label.FindAllStringSubmatch(string(src), -1) {
+			seen++
+			if !inBCP[m[1]] {
+				t.Errorf("%s labels RFC %s as BCP 195, which BCP 195 does not list", file, m[1])
+			}
+		}
+	}
+	if seen == 0 {
+		t.Error("no reference is labelled BCP 195, so this test has stopped reading the labels")
 	}
 }
