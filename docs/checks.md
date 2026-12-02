@@ -191,9 +191,11 @@ only that a zone stay reachable over IPv4.
 one network, a name server that resolves to nothing, a parent that hands out
 different servers or stale glue, a broken DNSSEC chain, a signature at the
 top of the zone that does not verify with the zone's own keys or has expired,
-an alias at the top of a zone, and an unsigned zone (weak: nothing lets a
-resolver tell its answers from forged ones). Serial, timers, the signing
-algorithm and an open zone transfer are reported, not graded. A zone whose
+an alias at the top of a zone, an unsigned zone (weak: nothing lets a
+resolver tell its answers from forged ones), and a signing algorithm RFC 9904
+says must not be used (insecure) or does not recommend: RSASHA1,
+RSASHA1-NSEC3-SHA1 and RSASHA512 (weak). Serial, timers and an open zone
+transfer are reported, not graded. A zone whose
 delegation or signing could not be read is not graded strong.
 
 If the name is an alias whose target no longer exists, whoever claims the

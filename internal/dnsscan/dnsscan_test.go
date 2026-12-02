@@ -712,7 +712,18 @@ func TestTheSigningAlgorithmsAreGradedAsRFC8624SortsThem(t *testing.T) {
 		t.Errorf("an algorithm that is merely not recommended was graded as retired: %v", ruleIDs(got))
 	}
 
-	// The ones RFC 8624 asks for are not graded at all.
+	// RSASHA512 is NOT RECOMMENDED for signing in RFC 9904 §3 Table 2, as it
+	// was in RFC 8624, and went ungraded until porch-dns-v6.
+	rsa512 := served(t)
+	rsa512.keys = []dnsclient.DNSKEY{{Flags: 257, Protocol: 3, Algorithm: 10, Key: []byte("an rsa key")}}
+	rsa512.ds = []dnsclient.DS{signerFor(t, "example.com", rsa512.keys[0])}
+	rsa512.keySignatures = nil
+	got = read(t, rsa512)
+	if !has(got, "dns.dnssec-weak-algorithm") || has(got, "dns.dnssec-retired-algorithm") || got.Verdict != policy.Weak {
+		t.Errorf("RSASHA512: %q %v", got.Verdict, ruleIDs(got))
+	}
+
+	// The ones RFC 9904 recommends are not graded at all.
 	for _, algorithm := range []uint8{8, 13, 15} {
 		fine := served(t)
 		fine.keys = []dnsclient.DNSKEY{{Flags: 257, Protocol: 3, Algorithm: algorithm, Key: []byte("a key")}}
