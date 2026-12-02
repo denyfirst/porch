@@ -1778,7 +1778,13 @@ function parentSays(facts) {
 // dmarcFrom names the domain above whose record applies, where the name
 // checked publishes none of its own (porch-mail-v5).
 function dmarcFrom(facts) {
-  return facts.dmarcFrom ? ", from " + facts.dmarcFrom : "";
+  if (!facts.dmarcFrom) return "";
+  // The records nearer the name were discarded for being more than one (RFC
+  // 9989 §4.10), which is why the policy comes from further up. The terminal
+  // prints the same words (R16).
+  const dups = facts.dmarcDuplicates || [];
+  if (dups.length) return ", from " + facts.dmarcFrom + " (more than one at " + dups.join(", ") + ", discarded)";
+  return ", from " + facts.dmarcFrom;
 }
 
 // saysReportTo is where a DMARC record asks for its aggregate reports, and
@@ -1874,6 +1880,9 @@ function zone(facts) {
 
   if (facts.dmarcReason) {
     row("DMARC", "not read: " + facts.dmarcReason);
+  } else if (!facts.dmarcRecords && (facts.dmarcDuplicates || []).length) {
+    row("DMARC", "more than one record at " + facts.dmarcDuplicates.join(", ") +
+      ", and none above, so a receiver applies none", "weak");
   } else if (!facts.dmarcRecords) {
     row("DMARC", "none published, here or above", "weak");
   } else if (facts.dmarcRecords > 1) {

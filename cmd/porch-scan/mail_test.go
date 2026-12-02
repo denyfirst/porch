@@ -645,3 +645,36 @@ func TestARecordReadAsNoneIsPrintedAsNone(t *testing.T) {
 		}
 	}
 }
+
+// Records discarded for being more than one are said on the DMARC row, on both
+// faces of the report (R16), whether a record above applies or none does
+// (RFC 9989 §4.10).
+func TestDiscardedDuplicatesAreSaidOnTheRow(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		facts policy.MailFacts
+		want  string
+	}{
+		{"a record above applies", policy.MailFacts{DMARCRecords: 1, DMARCPolicy: "reject", DMARCPercent: 100,
+			DMARCFrom: "example.com", DMARCDuplicates: []string{"mail.example.com"}},
+			"DMARC      p=reject at 100%, from example.com (more than one at mail.example.com, discarded)"},
+		{"none applies", policy.MailFacts{DMARCDuplicates: []string{"example.com"}},
+			"DMARC      more than one record at example.com, and none above, so a receiver applies none"},
+	} {
+		var buf bytes.Buffer
+		printMail(&buf, mailResult{Domain: "mail.example.com", Result: &mailscan.Result{Observed: &tc.facts}})
+		if !strings.Contains(buf.String(), tc.want) {
+			t.Errorf("%s: the row does not read %q:\n%s", tc.name, tc.want, buf.String())
+		}
+	}
+
+	page, err := os.ReadFile("../../internal/web/assets/app.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, phrase := range []string{`" (more than one at "`, `", discarded)"`, `", and none above, so a receiver applies none"`} {
+		if !strings.Contains(string(page), phrase) {
+			t.Errorf("the page does not draw %s", phrase)
+		}
+	}
+}

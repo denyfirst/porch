@@ -167,7 +167,9 @@ unusable MTA-STS policy, a mail server that offers no STARTTLS (weak), and a
 mail server still speaking TLS 1.0 or 1.1, which RFC 8996 retired (weak where it
 also speaks TLS 1.2 or 1.3, because a sender refused there falls back to plain
 text; insecure where it speaks nothing newer). A name with no DMARC record of
-its own is read under the nearest one above it, as receivers read it. A domain
+its own is read under the nearest one above it, up to the top-level domain, as
+receivers read it; so is a name with more than one, whose records receivers
+discard (RFC 9989), and the duplicates are still graded. A domain
 whose mail servers were not all reached is not graded strong. `~all` and the
 choice of MTA-STS or DANE are observed, not graded.
 
