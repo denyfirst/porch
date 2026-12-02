@@ -160,7 +160,9 @@ version came with it are kept; the greeting itself is not.
 
 **Grades** what a standard calls an error or a published guide says to do:
 two SPF records, more than ten SPF lookups, `+all`, two DMARC records, no DMARC
-record covering the domain, `p=none` (weak: it asks receivers for nothing), an
+record covering the domain, `p=none` (weak: it asks receivers for nothing; a
+record with no `p=` is read as `p=none`, as RFC 9989 reads it, and so is one
+whose `p=` names no policy but whose `rua=` names an address reports can go to), an
 unusable MTA-STS policy, a mail server that offers no STARTTLS (weak), and a
 mail server still speaking TLS 1.0 or 1.1, which RFC 8996 retired (weak where it
 also speaks TLS 1.2 or 1.3, because a sender refused there falls back to plain

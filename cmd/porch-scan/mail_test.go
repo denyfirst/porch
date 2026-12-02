@@ -610,3 +610,38 @@ func TestAnUnreadTLSRPTRecordIsNotDrawnAsAbsent(t *testing.T) {
 		t.Errorf("a TLS-RPT record nobody read was drawn as absent:\n%s", buf.String())
 	}
 }
+
+// A record RFC 9989 reads as p=none is printed as p=none, with why, on both
+// faces of the report (R16), and the row no longer says "names no policy"
+// above a finding that says p=none (RFC 9989 §4.7, §4.10.1).
+func TestARecordReadAsNoneIsPrintedAsNone(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		facts policy.MailFacts
+		want  string
+	}{
+		{"no p=", policy.MailFacts{DMARCRecords: 1, DMARCPolicyUnset: true, DMARCPercent: 100},
+			"DMARC      no p=, so p=none at 100%"},
+		{"p= not a policy, reports asked for", policy.MailFacts{DMARCRecords: 1, DMARCPolicy: "rejet", DMARCPercent: 100,
+			DMARCReporting: true, DMARCReportTo: dmarcreports.Read("example.com", "mailto:r@example.com")},
+			"DMARC      published, names no policy, and asks for reports, so p=none"},
+		{"p= not a policy, nowhere to report", policy.MailFacts{DMARCRecords: 1, DMARCPolicy: "rejet", DMARCPercent: 100},
+			"DMARC      published, and names no policy"},
+	} {
+		var buf bytes.Buffer
+		printMail(&buf, mailResult{Domain: "example.com", Result: &mailscan.Result{Observed: &tc.facts}})
+		if !strings.Contains(buf.String(), tc.want) {
+			t.Errorf("%s: the row does not read %q:\n%s", tc.name, tc.want, buf.String())
+		}
+	}
+
+	page, err := os.ReadFile("../../internal/web/assets/app.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, phrase := range []string{`"no p=, so p=none at "`, `", names no policy, and asks for reports, so p=none"`} {
+		if !strings.Contains(string(page), phrase) {
+			t.Errorf("the page does not draw %s", phrase)
+		}
+	}
+}

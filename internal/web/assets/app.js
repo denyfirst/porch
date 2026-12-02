@@ -1878,6 +1878,15 @@ function zone(facts) {
     row("DMARC", "none published, here or above", "weak");
   } else if (facts.dmarcRecords > 1) {
     row("DMARC", facts.dmarcRecords + " records" + dmarcFrom(facts) + ", so a receiver applies none", "weak");
+  } else if (facts.dmarcPolicyUnset) {
+    // RFC 9989 §4.7: a record with no p= reads as p=none. The terminal prints
+    // the same sentence (R16).
+    row("DMARC", "no p=, so p=none at " + (facts.dmarcPercent || 0) + "%" + dmarcFrom(facts), "weak");
+  } else if (!["none", "quarantine", "reject"].includes(facts.dmarcPolicy) &&
+      ((facts.dmarcReportTo || {}).destinations || []).length > 0) {
+    // RFC 9989 §4.10.1: a p= that is not a policy, beside a rua= naming an
+    // address that can be read, is acted on as p=none.
+    row("DMARC", "published" + dmarcFrom(facts) + ", names no policy, and asks for reports, so p=none", "weak");
   } else if (!["none", "quarantine", "reject"].includes(facts.dmarcPolicy)) {
     row("DMARC", "published" + dmarcFrom(facts) + ", and names no policy", "weak");
   } else {

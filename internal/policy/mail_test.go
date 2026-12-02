@@ -99,9 +99,15 @@ func TestMailGradesWhatASpecificationCallsAnError(t *testing.T) {
 			verdict: Insecure,
 		},
 		{
-			name:    "a DMARC record with no p=",
+			name:    "a DMARC record whose p= is empty and that names nowhere to report",
 			facts:   MailFacts{SPFRecords: 1, SPFAll: "-", DMARCRecords: 1},
 			want:    map[string]Verdict{"mail.dmarc-no-policy": Weak},
+			verdict: Weak,
+		},
+		{
+			name:    "a DMARC record with no p= at all",
+			facts:   MailFacts{SPFRecords: 1, SPFAll: "-", DMARCRecords: 1, DMARCPolicyUnset: true},
+			want:    map[string]Verdict{"mail.dmarc-not-enforcing": Weak},
 			verdict: Weak,
 		},
 		{
@@ -772,6 +778,75 @@ func TestNoMXSaysNothingAboutAnAddressItDidNotRead(t *testing.T) {
 	for _, n := range got.Notes {
 		if strings.Contains(n.Text, "publishes no MX record") && strings.Contains(n.Text, "fall back to its address record") {
 			t.Errorf("the note assumes an address record: %q", n.Text)
+		}
+	}
+}
+
+// RFC 9989 reads a record that names no policy in two ways, and the grade
+// follows it (§4.7, §4.10.1).
+//
+// A missing p= is p=none. A p= that names something else is p=none where rua=
+// names an address a receiver can use, and no DMARC processing where it does
+// not. Until porch-mail-v7 all three were mail.dmarc-no-policy, which RFC 7489
+// supported and RFC 9989 does not.
+func TestARecordNamingNoPolicyIsGradedAsRFC9989ReadsIt(t *testing.T) {
+	usable := dmarcreports.Read("example.com", "mailto:r@example.com")
+	unusable := dmarcreports.Read("example.com", "r@example.com")
+	if len(usable.Destinations) == 0 || len(unusable.Destinations) != 0 {
+		t.Fatalf("the fixtures do not say what this test needs: %+v, %+v", usable, unusable)
+	}
+
+	for _, tc := range []struct {
+		name   string
+		facts  MailFacts
+		rule   string
+		phrase string
+	}{
+		{"no p=", MailFacts{DMARCRecords: 1, DMARCPolicyUnset: true},
+			"mail.dmarc-not-enforcing", "carries no p= tag"},
+		{"no p=, reports asked for", MailFacts{DMARCRecords: 1, DMARCPolicyUnset: true, DMARCReporting: true, DMARCReportTo: usable},
+			"mail.dmarc-not-enforcing", "carries no p= tag"},
+		{"p=rejet, a usable rua=", MailFacts{DMARCRecords: 1, DMARCPolicy: "rejet", DMARCReporting: true, DMARCReportTo: usable},
+			"mail.dmarc-not-enforcing", "act as though it said p=none"},
+		{"p=rejet, a rua= nothing can use", MailFacts{DMARCRecords: 1, DMARCPolicy: "rejet", DMARCReporting: true, DMARCReportTo: unusable},
+			"mail.dmarc-no-policy", "no DMARC"},
+		{"p=rejet, no rua=", MailFacts{DMARCRecords: 1, DMARCPolicy: "rejet"},
+			"mail.dmarc-no-policy", "no DMARC"},
+		{"p=none as written", MailFacts{DMARCRecords: 1, DMARCPolicy: "none"},
+			"mail.dmarc-not-enforcing", "p=none is the monitoring step"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tc.facts.SPFRecords, tc.facts.SPFAll = 1, "-"
+			got := GradeMail(tc.facts)
+			var hit *Finding
+			for i, f := range got.Findings {
+				if f.RuleID == "mail.dmarc-no-policy" || f.RuleID == "mail.dmarc-not-enforcing" {
+					if f.RuleID != tc.rule {
+						t.Errorf("raised %s, want %s", f.RuleID, tc.rule)
+					}
+					hit = &got.Findings[i]
+				}
+			}
+			if hit == nil {
+				t.Fatalf("raised neither DMARC policy finding: %+v", got.Findings)
+			}
+			if !strings.Contains(hit.Rationale, tc.phrase) {
+				t.Errorf("the rationale does not say why: %q", hit.Rationale)
+			}
+			if tc.phrase != "p=none is the monitoring step" && strings.HasPrefix(hit.Rationale, "p=none is") {
+				t.Errorf("the rationale sends a reader looking for a p=none the record does not carry: %q", hit.Rationale)
+			}
+			if len(hit.References) == 0 || hit.References[0] != rfc9989 {
+				t.Errorf("cited %v, want RFC 9989 first", hit.References)
+			}
+		})
+	}
+
+	// The title is how Watch and History know the finding (rule ID and title).
+	got := GradeMail(MailFacts{SPFRecords: 1, SPFAll: "-", DMARCRecords: 1, DMARCPolicy: "rejet"})
+	for _, f := range got.Findings {
+		if f.RuleID == "mail.dmarc-no-policy" && f.Title != "The DMARC record names no policy" {
+			t.Errorf("the title changed to %q", f.Title)
 		}
 	}
 }
