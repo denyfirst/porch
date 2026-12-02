@@ -10,9 +10,9 @@ it guards.
 ## What this is
 
 A scanner that measures how a host is reached and grades what it finds, with
-four checks: TLS and certificates (`porch-tls-v9`), how a website is reached
-(`porch-web-v6`), what a domain's DNS says about its mail (`porch-mail-v6`),
-and how the domain itself is served (`porch-dns-v5`). Each rule set has its
+four checks: TLS and certificates (`porch-tls-v10`), how a website is reached
+(`porch-web-v6`), what a domain's DNS says about its mail (`porch-mail-v7`),
+and how the domain itself is served (`porch-dns-v6`). Each rule set has its
 own version, and a report names the one that graded it.
 
 **The tool is what you run. The site is a demonstration of it.** The public

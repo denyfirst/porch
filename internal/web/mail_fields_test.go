@@ -32,7 +32,7 @@ func TestTheConsoleReadsTheFieldNamesTheAPISends(t *testing.T) {
 		SPFLookupLimit: true, SPFVoidLimit: true, SPFVoidLookups: 3,
 		SPFUsesPTR: true, SPFIncludes: []string{"spf.example"}, SPFReason: "unreadable",
 		DMARCRecords: 1, DMARCPolicy: "reject", DMARCPercent: 100,
-		DMARCReporting: true, DMARCReason: "unreadable",
+		DMARCReporting: true, DMARCReason: "unreadable", DMARCPolicyUnset: true, DMARCDuplicates: []string{"mail.example"},
 		TLSReporting: true,
 		MXRead:       true, MXHosts: []string{"mx.example"}, MXReason: "unreadable",
 		MTASTSRecords: 1, MTASTSPolicyRead: true, MTASTSPolicyReason: "unreadable",
@@ -56,7 +56,8 @@ func TestTheConsoleReadsTheFieldNamesTheAPISends(t *testing.T) {
 	// wrong sentence rather than an error.
 	for _, field := range []string{
 		"spfRecords", "spfAll", "spfLookups", "spfLookupLimit", "spfReason",
-		"dmarcRecords", "dmarcPolicy", "dmarcPercent", "dmarcReason",
+		"dmarcRecords", "dmarcPolicy", "dmarcPercent", "dmarcReason", "dmarcPolicyUnset",
+		"dmarcDuplicates",
 		"tlsReporting",
 
 		// The MTA-STS group, added when the policy file became readable. Four

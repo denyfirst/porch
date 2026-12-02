@@ -52,7 +52,10 @@ own intrusion detection may notice twenty-one connections in two seconds.
 
 **Also asks:** the certificate authority for its revocation list, and its
 responder whether this certificate was revoked where the certificate names
-one; and Cert Spotter which certificates are logged for the name. Set
+one; and Cert Spotter which certificates are logged for the name. A list is
+believed only where the certificate that issued this one signed it and is
+certified to sign lists (RFC 10007); where it is not, the list is not fetched
+and revocation is not established. Set
 `CERTSPOTTER_TOKEN` to an SSLMate API key for more than the anonymous rate.
 
 **Grades:** protocol versions, cipher suites, the certificate and its chain,
@@ -160,12 +163,16 @@ version came with it are kept; the greeting itself is not.
 
 **Grades** what a standard calls an error or a published guide says to do:
 two SPF records, more than ten SPF lookups, `+all`, two DMARC records, no DMARC
-record covering the domain, `p=none` (weak: it asks receivers for nothing), an
+record covering the domain, `p=none` (weak: it asks receivers for nothing; a
+record with no `p=` is read as `p=none`, as RFC 9989 reads it, and so is one
+whose `p=` names no policy but whose `rua=` names an address reports can go to), an
 unusable MTA-STS policy, a mail server that offers no STARTTLS (weak), and a
 mail server still speaking TLS 1.0 or 1.1, which RFC 8996 retired (weak where it
 also speaks TLS 1.2 or 1.3, because a sender refused there falls back to plain
 text; insecure where it speaks nothing newer). A name with no DMARC record of
-its own is read under the nearest one above it, as receivers read it. A domain
+its own is read under the nearest one above it, up to the top-level domain, as
+receivers read it; so is a name with more than one, whose records receivers
+discard (RFC 9989), and the duplicates are still graded. A domain
 whose mail servers were not all reached is not graded strong. `~all` and the
 choice of MTA-STS or DANE are observed, not graded.
 
@@ -187,9 +194,11 @@ only that a zone stay reachable over IPv4.
 one network, a name server that resolves to nothing, a parent that hands out
 different servers or stale glue, a broken DNSSEC chain, a signature at the
 top of the zone that does not verify with the zone's own keys or has expired,
-an alias at the top of a zone, and an unsigned zone (weak: nothing lets a
-resolver tell its answers from forged ones). Serial, timers, the signing
-algorithm and an open zone transfer are reported, not graded. A zone whose
+an alias at the top of a zone, an unsigned zone (weak: nothing lets a
+resolver tell its answers from forged ones), and a signing algorithm RFC 9904
+says must not be used (insecure) or does not recommend: RSASHA1,
+RSASHA1-NSEC3-SHA1 and RSASHA512 (weak). Serial, timers and an open zone
+transfer are reported, not graded. A zone whose
 delegation or signing could not be read is not graded strong.
 
 If the name is an alias whose target no longer exists, whoever claims the

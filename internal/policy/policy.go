@@ -74,7 +74,13 @@ import (
 // handshake did not finish is not strong. exposure.service-open: a database,
 // remote desktop or file share answering the internet is weak. And Strong
 // needs a graded certificate.
-const TLSVersion = "porch-tls-v9"
+// v10, 2026-12-02. A revocation list is believed only where the certificate
+// that signed it is certified to sign lists: a version 3 issuer certificate
+// has to carry key usage with cRLSign (RFC 10007 §4, amending RFC 5280
+// §6.3.3). One without key usage at all was accepted, so cert.revoked could
+// be raised, or a certificate read as not revoked, from a list RFC 10007 says
+// not to trust. Either is now revocation not established.
+const TLSVersion = "porch-tls-v10"
 
 // Informational is what the name inventory carries where a check carries a
 // rule-set name, and it is a word rather than a version deliberately.
@@ -205,10 +211,13 @@ var (
 	rfc9155 = Reference{"RFC 9155 — Deprecating MD5 and SHA-1 signature hashes in TLS", "https://www.rfc-editor.org/rfc/rfc9155"}
 	rfc9325 = Reference{"RFC 9325 (BCP 195) — Recommendations for Secure Use of TLS", "https://www.rfc-editor.org/rfc/rfc9325"}
 
-	// BCP 195 is not one document. RFC 10015 raised three key-exchange
-	// recommendations from SHOULD NOT to MUST NOT in July 2026, which is what
-	// moves finite-field DHE from a suite this rule set tolerated to one it
-	// grades insecure.
+	// BCP 195 is not one document: rfc-editor.org/info/bcp195 lists RFC
+	// 9852, RFC 9325 and RFC 8996 (read 2026-12-02). RFC 10015 is not one of
+	// them. It is a Standards Track RFC that updates RFC 9325, among others,
+	// and in July 2026 it raised three key-exchange recommendations from
+	// SHOULD NOT to MUST NOT, which is what moves finite-field DHE from a
+	// suite this rule set tolerated to one it grades insecure. So it is cited
+	// on its own, and without "BCP 195" beside it.
 	rfc10015 = Reference{"RFC 10015 — Deprecating Obsolete Key Exchange Methods in TLS 1.2", "https://www.rfc-editor.org/rfc/rfc10015"}
 
 	rfc9150 = Reference{"RFC 9150 — TLS 1.3 Authentication and Integrity-Only Cipher Suites", "https://www.rfc-editor.org/rfc/rfc9150"}
@@ -414,7 +423,8 @@ var cipherRules = []cipherRule{
 		// anyway, which is why it needs a rule of its own: every property this
 		// package reads off the name says the suite is fine.
 		//
-		// RFC 10015 (July 2026), updating BCP 195: "Clients MUST NOT offer and
+		// RFC 10015 §3 (July 2026), which updates RFC 9325, one of the three
+		// documents in BCP 195, and is not in BCP 195 itself: "Clients MUST NOT offer and
 		// servers MUST NOT select FFDHE cipher suites in (D)TLS 1.2
 		// connections." That is the same language RFC 8996 uses about TLS 1.0,
 		// and this rule set already grades that insecure rather than weak. The

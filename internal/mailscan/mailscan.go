@@ -424,22 +424,40 @@ func (s *Scanner) readDMARC(ctx context.Context, r Resolver, domain string, fact
 		return
 	}
 
-	// A name with no record of its own is covered by the nearest one above
-	// it, which is where a receiver looks (RFC 7489 §6.6.3). Without this a
-	// subdomain under a domain at p=reject read as having no DMARC at all, and
-	// since porch-mail-v5 that is a finding. Walked label by label, as DMARC's
-	// revision does, up to the name below the top-level domain and no more
-	// than maxDMARCWalk names. A name that could not be read stops the walk
-	// and is said: an unread record is not an absent one (R4).
+	// Several records at one name are discarded, all of them, and the walk
+	// goes on upward as though the name had none (RFC 9989 §4.10 steps 2 and
+	// 6). Until porch-mail-v7 the scan stopped at them and the domain read as
+	// having no policy, which is what RFC 7489 §6.6.3 said; a subdomain with
+	// two records under a parent at p=reject was graded as unprotected when
+	// RFC 9989 applies the parent's policy to it. The names are kept, because
+	// the records the domain wrote having no effect is itself the finding.
 	at := domain
+	if len(records) > 1 {
+		facts.DMARCDuplicates = append(facts.DMARCDuplicates, domain)
+		records = nil
+	}
+
+	// A name with no record of its own is covered by the nearest one above
+	// it, which is where a receiver looks (RFC 9989 §4.10.1). Without this a
+	// subdomain under a domain at p=reject read as having no DMARC at all, and
+	// since porch-mail-v5 that is a finding. Walked label by label, as RFC
+	// 9989 §4.10 walks it: up to and including the top-level domain, which a
+	// public suffix operator may publish a policy for (§4.10.1 lists the PSD
+	// last), and from no more than seven labels, so that a name of any length
+	// costs at most eight questions. A name that could not be read stops the
+	// walk and is said: an unread record is not an absent one (R4).
 	if len(records) == 0 {
-		for name, i := parentLabel(domain), 0; i < maxDMARCWalk && strings.Contains(name, "."); name, i = parentLabel(name), i+1 {
+		for _, name := range dmarcWalk(domain) {
 			found, err := dmarcAt(ctx, r, name)
 			if err != nil {
 				facts.DMARCReason = "the DMARC record of " + name + ", which would apply to this name, could not be read"
 				return
 			}
-			if len(found) > 0 {
+			if len(found) > 1 {
+				facts.DMARCDuplicates = append(facts.DMARCDuplicates, name)
+				continue
+			}
+			if len(found) == 1 {
 				at, records = name, found
 				facts.DMARCFrom = name
 				break
@@ -449,8 +467,8 @@ func (s *Scanner) readDMARC(ctx context.Context, r Resolver, domain string, fact
 	facts.DMARCRecords = len(records)
 
 	if len(records) != 1 {
-		// Two records is graded; zero is reported. Neither leaves a policy to
-		// read, so nothing below applies.
+		// None applies: graded as absent, or as duplicates where that is why.
+		// Either way there is no policy to read, so nothing below applies.
 		return
 	}
 
@@ -464,6 +482,7 @@ func (s *Scanner) readDMARC(ctx context.Context, r Resolver, domain string, fact
 	}
 
 	var rua, policyTag, subdomainTag string
+	policySet := false
 	for _, tag := range strings.Split(records[0], ";") {
 		name, value, ok := strings.Cut(strings.TrimSpace(tag), "=")
 		if !ok {
@@ -475,6 +494,7 @@ func (s *Scanner) readDMARC(ctx context.Context, r Resolver, domain string, fact
 		switch name {
 		case "p":
 			policyTag = strings.ToLower(value)
+			policySet = true
 		case "pct":
 			if n, err := strconv.Atoi(value); err == nil && n >= 0 && n <= 100 {
 				facts.DMARCPercent = n
@@ -489,10 +509,18 @@ func (s *Scanner) readDMARC(ctx context.Context, r Resolver, domain string, fact
 
 	// What the record asks of this name. Its own p= where the record is its
 	// own; a record above it asks with sp= where it sets one and with p=
-	// where it does not (RFC 7489 §6.3).
+	// where it does not (RFC 9989 §4.10.1).
+	//
+	// Whether the tag that answers is there at all is kept beside it, because
+	// RFC 9989 reads a missing p= and a p= it does not define differently:
+	// the first as p=none (§4.7), the second as p=none only where rua= names
+	// somewhere usable (§4.10.1). Both leave DMARCPolicy empty or unknown, so
+	// the grade could not tell them apart from the policy alone.
 	facts.DMARCPolicy = policyTag
+	facts.DMARCPolicyUnset = !policySet
 	if facts.DMARCFrom != "" && subdomainTag != "" {
 		facts.DMARCPolicy = subdomainTag
+		facts.DMARCPolicyUnset = false
 	}
 
 	// Where the reports go, and whether the places named have agreed to
@@ -516,10 +544,29 @@ func (s *Scanner) readDMARC(ctx context.Context, r Resolver, domain string, fact
 	}
 }
 
-// maxDMARCWalk is how many names above a name without a DMARC record are asked
-// for one. Five is deeper than any organisational domain sits below the names
-// people scan, and bounds what a name with many labels can make this ask.
-const maxDMARCWalk = 5
+// dmarcWalk is the names above domain that RFC 9989 §4.10 asks, nearest
+// first.
+//
+// Each parent in turn, ending at the top-level domain (§4.10 step 7: "until
+// ... there are no more labels remaining"). A name of more than eight labels
+// does not start at its parent but at its last seven (§4.10 step 4, §4.10.1),
+// so that, with the question at the name itself, no name makes this ask more
+// than eight times. Until porch-mail-v7 the walk stopped below the top-level
+// domain and after five names.
+func dmarcWalk(domain string) []string {
+	labels := strings.Split(domain, ".")
+	first := 1
+	if len(labels) > 8 {
+		first = len(labels) - 7
+	}
+	var out []string
+	for i := first; i < len(labels); i++ {
+		if name := strings.Join(labels[i:], "."); name != "" {
+			out = append(out, name)
+		}
+	}
+	return out
+}
 
 // dmarcAt reads the DMARC records published for one name. A name that does not
 // exist is a name with none, which is a fact rather than a failure to look.
@@ -535,12 +582,6 @@ func dmarcAt(ctx context.Context, r Resolver, name string) ([]string, error) {
 		}
 	}
 	return records, nil
-}
-
-// parentLabel is the name one label up.
-func parentLabel(name string) string {
-	_, parent, _ := strings.Cut(name, ".")
-	return parent
 }
 
 // txtOnly gives internal/dmarcreports the one lookup it asks for.

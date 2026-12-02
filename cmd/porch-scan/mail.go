@@ -156,10 +156,21 @@ func printMail(w io.Writer, r mailResult) {
 		switch {
 		case f.DMARCReason != "":
 			fmt.Fprintf(w, "    DMARC      not read: %s\n", f.DMARCReason)
+		case f.DMARCRecords == 0 && len(f.DMARCDuplicates) > 0:
+			// RFC 9989 §4.10: every record at such a name is discarded.
+			fmt.Fprintf(w, "    DMARC      more than one record at %s, and none above, so a receiver applies none\n",
+				strings.Join(f.DMARCDuplicates, ", "))
 		case f.DMARCRecords == 0:
 			fmt.Fprintf(w, "    DMARC      none published, here or above\n")
 		case f.DMARCRecords > 1:
 			fmt.Fprintf(w, "    DMARC      %d records%s, so a receiver applies none\n", f.DMARCRecords, dmarcFrom(f))
+		case f.DMARCPolicyUnset:
+			// RFC 9989 §4.7: no p= reads as p=none.
+			fmt.Fprintf(w, "    DMARC      no p=, so p=none at %d%%%s\n", f.DMARCPercent, dmarcFrom(f))
+		case f.DMARCPolicy != "none" && f.DMARCPolicy != "quarantine" && f.DMARCPolicy != "reject" &&
+			f.AppliedDMARCPolicy() == "none":
+			// RFC 9989 §4.10.1: an invalid p= beside a usable rua= is p=none.
+			fmt.Fprintf(w, "    DMARC      published%s, names no policy, and asks for reports, so p=none\n", dmarcFrom(f))
 		case f.DMARCPolicy != "none" && f.DMARCPolicy != "quarantine" && f.DMARCPolicy != "reject":
 			fmt.Fprintf(w, "    DMARC      published%s, and names no policy\n", dmarcFrom(f))
 		default:
@@ -454,6 +465,11 @@ func saysReportTo(f *policy.MailFacts) string {
 func dmarcFrom(f *policy.MailFacts) string {
 	if f.DMARCFrom == "" {
 		return ""
+	}
+	if len(f.DMARCDuplicates) > 0 {
+		// The records nearer the name were discarded for being more than one
+		// (RFC 9989 §4.10), which is why the policy comes from further up.
+		return ", from " + f.DMARCFrom + " (more than one at " + strings.Join(f.DMARCDuplicates, ", ") + ", discarded)"
 	}
 	return ", from " + f.DMARCFrom
 }
