@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -145,6 +146,20 @@ func TestWatchChecksOnlyWhatWasChosen(t *testing.T) {
 	}
 }
 
+// transportPQ is a strong Transport report whose post-quantum handshake was
+// measured or not, and accepted or declined.
+func transportPQ(measured, offered bool) string {
+	return fmt.Sprintf(`{"verdict":"strong","policy":"p","findings":[],"tls":{"postQuantum":{"measured":%t,"offered":%t}}}`,
+		measured, offered)
+}
+
+// mailPQ is a strong Mail report whose exchangers chose a post-quantum group,
+// chosen of measured.
+func mailPQ(measured, chosen int) string {
+	return fmt.Sprintf(`{"verdict":"strong","policy":"p","findings":[],"observed":{"postQuantumMeasured":%d,"postQuantumChosen":%d}}`,
+		measured, chosen)
+}
+
 // What a run counts as new: every finding where nothing was known, every
 // finding that appeared, a verdict that got worse under the same rule set, a
 // domain that stopped answering, and a domain whose proof has gone. A finding
@@ -165,6 +180,15 @@ func TestWhatARunCountsAsNew(t *testing.T) {
 		{"worse, nothing new", before(report("strong")), report("weak"), 1},
 		{"stopped answering", before(report("weak", "a|A")), `{"findings":[]}`, 1},
 		{"measured nothing twice", before(`{}`), `{}`, 0},
+
+		// The key exchange: graded by no rule, so no finding says it went.
+		{"the website stopped taking a post-quantum group", before(transportPQ(true, true)), transportPQ(true, false), 1},
+		{"the website started taking one", before(transportPQ(true, false)), transportPQ(true, true), 0},
+		{"the website's answer was not measured now", before(transportPQ(true, true)), transportPQ(false, false), 0},
+		{"one exchanger of two stopped", before(mailPQ(2, 2)), mailPQ(2, 1), 1},
+		{"the last one stopped", before(mailPQ(2, 1)), mailPQ(2, 0), 1},
+		{"the exchangers were not reached now", before(mailPQ(2, 2)), mailPQ(0, 0), 0},
+		{"kept before it was recorded", before(report("strong")), mailPQ(2, 0), 0},
 	} {
 		if got := newThings(c.before, read([]byte(c.now))); got != c.want {
 			t.Errorf("%s: %d new, want %d", c.name, got, c.want)

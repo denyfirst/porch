@@ -17,7 +17,21 @@ type reading struct {
 	verdict string
 	policy  string
 	keys    map[string]bool
+
+	// pq is how far the key exchange the report measured resists a quantum
+	// computer: pqUnmeasured, or none, some or all of what was measured.
+	pq int
 }
+
+// How far a report's key exchange is post-quantum, in order. Unmeasured is
+// below every answer and compared with none of them: a key exchange nobody
+// measured has not been lost (R4).
+const (
+	pqUnmeasured = iota - 1
+	pqNone
+	pqSome
+	pqAll
+)
 
 var severity = map[string]int{"strong": 1, "weak": 2, "insecure": 3}
 
@@ -28,14 +42,46 @@ func read(report []byte) reading {
 	if json.Unmarshal(report, &doc) != nil {
 		return reading{keys: map[string]bool{}}
 	}
-	r := reading{keys: map[string]bool{}}
+	r := reading{keys: map[string]bool{}, pq: pqUnmeasured}
 	if top, ok := doc.(map[string]any); ok {
 		r.verdict, _ = top["verdict"].(string)
 		r.policy, _ = top["policy"].(string)
 		r.graded = severity[r.verdict] > 0
+		r.pq = postQuantum(top)
 	}
 	walk(doc, 0, r.keys)
 	return r
+}
+
+// postQuantum reads what a Transport or Mail report measured of the key
+// exchange: the one extra handshake at the website, or how many exchangers
+// chose a post-quantum group of how many measured. Anything else, and a
+// report kept before either was recorded, is unmeasured.
+func postQuantum(top map[string]any) int {
+	if tls, ok := top["tls"].(map[string]any); ok {
+		pq, _ := tls["postQuantum"].(map[string]any)
+		if measured, _ := pq["measured"].(bool); !measured {
+			return pqUnmeasured
+		}
+		if offered, _ := pq["offered"].(bool); offered {
+			return pqAll
+		}
+		return pqNone
+	}
+	if observed, ok := top["observed"].(map[string]any); ok {
+		measured, _ := observed["postQuantumMeasured"].(float64)
+		chosen, _ := observed["postQuantumChosen"].(float64)
+		switch {
+		case measured <= 0:
+			return pqUnmeasured
+		case chosen >= measured:
+			return pqAll
+		case chosen > 0:
+			return pqSome
+		}
+		return pqNone
+	}
+	return pqUnmeasured
 }
 
 func walk(node any, depth int, keys map[string]bool) {
@@ -71,9 +117,14 @@ func walk(node any, depth int, keys map[string]bool) {
 //     one thing.
 //   - After a report that measured nothing, nothing was looked for, so every
 //     finding is new (R4: a finding missing from it was not looked for).
+//   - Between two measured reports, a key exchange that resists a quantum
+//     computer less than it did is one thing more, whatever else changed. It
+//     is graded by no rule, so no finding says it; a server or a provider
+//     that stops offering it says nothing either, and the recordings made
+//     from then on are the ones a quantum computer can open.
 //
-// A finding that went away is not something to look at. It is in History,
-// and on the Overview.
+// A finding that went away is not something to look at, and nor is a key
+// exchange that became post-quantum. Both are in History, and on the Overview.
 func newThings(before *reading, now reading) int {
 	if before == nil || !before.graded {
 		if !now.graded {
@@ -92,6 +143,9 @@ func newThings(before *reading, now reading) int {
 	}
 	if n == 0 && before.policy == now.policy && severity[now.verdict] > severity[before.verdict] {
 		n = 1
+	}
+	if before.pq != pqUnmeasured && now.pq != pqUnmeasured && now.pq < before.pq {
+		n++
 	}
 	return n
 }
