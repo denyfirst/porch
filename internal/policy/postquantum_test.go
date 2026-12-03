@@ -80,6 +80,7 @@ func TestTheMailPostQuantumLineCountsWhatWasMeasured(t *testing.T) {
 	classical := ExchangerTLS{Upgraded: true, Version: "TLS 1.3", KeyExchange: "X25519"}
 	old := ExchangerTLS{Upgraded: true, Version: "TLS 1.2", KeyExchange: "CurveP256"}
 	unreached := ExchangerTLS{Measured: false}
+	blocked := ExchangerTLS{ConnectTimedOut: true}
 
 	for _, c := range []struct {
 		name             string
@@ -95,6 +96,11 @@ func TestTheMailPostQuantumLineCountsWhatWasMeasured(t *testing.T) {
 		{"one, declining", []ExchangerTLS{classical}, 1, 0, "no post-quantum group was chosen by the one exchanger"},
 		{"one taking it, one not reached", []ExchangerTLS{pq, unreached}, 1, 1, "a post-quantum group was chosen by the one exchanger measured: X25519MLKEM768; 1 not measured"},
 		{"none reached", []ExchangerTLS{unreached}, 0, 0, "not measured: no exchanger completed a TLS handshake with this client"},
+		// Port 25 opened at none: that is the reason, and the line says it.
+		{"port 25 blocked at every one", []ExchangerTLS{blocked, blocked}, 0, 0, "not measured: port 25 could not be reached from here, which many networks block"},
+		// At some only, it is not the whole reason, and the line does not say it is.
+		{"port 25 blocked at one of two", []ExchangerTLS{blocked, unreached}, 0, 0, "not measured: no exchanger completed a TLS handshake with this client"},
+		{"one taking it, port 25 blocked at the other", []ExchangerTLS{pq, blocked}, 1, 1, "a post-quantum group was chosen by the one exchanger measured: X25519MLKEM768; 1 not measured"},
 	} {
 		measured, chosen, line := MailPostQuantum(MailFacts{ExchangersContacted: true, Exchangers: c.exchangers})
 		if measured != c.measured || chosen != c.chosen || line != c.want {

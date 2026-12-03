@@ -87,7 +87,11 @@ func MailPostQuantum(f MailFacts) (measured, chosen int, line string) {
 		return 0, 0, ""
 	}
 	var groups []string
+	timedOut := 0
 	for _, x := range f.Exchangers {
+		if x.ConnectTimedOut {
+			timedOut++
+		}
 		if !x.Upgraded {
 			continue
 		}
@@ -100,6 +104,13 @@ func MailPostQuantum(f MailFacts) (measured, chosen int, line string) {
 		}
 	}
 
+	// Where port 25 opened nowhere, that is the reason, and it is said: the
+	// line read "no exchanger completed a TLS handshake" until v0.43.1, which
+	// was true and sent a reader to the STARTTLS rows to learn that the
+	// network this scan ran on blocks the port, as many do (2026-12-03).
+	if measured == 0 && timedOut == len(f.Exchangers) {
+		return 0, 0, "not measured: port 25 could not be reached from here, which many networks block"
+	}
 	if measured == 0 {
 		return 0, 0, "not measured: no exchanger completed a TLS handshake with this client"
 	}
