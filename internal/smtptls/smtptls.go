@@ -127,6 +127,12 @@ type Result struct {
 	Version string
 	Suite   string
 
+	// KeyExchange is the group the key was agreed over, by the name Go gives
+	// it. Go offers the hybrid post-quantum groups first, so this says
+	// whether the exchanger takes one when a sender offers it. Empty where
+	// the suite agreed no group: RSA key transport, at TLS 1.2 and older.
+	KeyExchange string
+
 	// Trusted is whether the chain verifies against the deployment's store,
 	// and NameMatches whether the leaf names this exchanger.
 	Trusted     bool
@@ -339,6 +345,9 @@ func (p *Prober) Probe(ctx context.Context, host string) Result {
 	out.Upgraded = true
 	out.Version = versionName(state.Version)
 	out.Suite = tls.CipherSuiteName(state.CipherSuite)
+	if state.CurveID != 0 {
+		out.KeyExchange = state.CurveID.String()
+	}
 	out.Chain = state.PeerCertificates
 	out.Trusted, out.NameMatches, out.CertificateReason = p.judge(state.PeerCertificates, host)
 
