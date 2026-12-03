@@ -37,7 +37,9 @@ authority for revocation. No service in between learns what is checked.
 ## TLS
 
 **Sends:** TLS handshakes at each version and for each accepted cipher suite,
-each closed when the handshake ends. No HTTP request.
+each closed when the handshake ends, and one more at TLS 1.3 that offers only
+the four post-quantum groups ([post-quantum.md](post-quantum.md)). No HTTP
+request.
 
 **Connects to:** twenty-one ports of services that should never face the
 internet — FTP, Telnet, NetBIOS, SMB, rsync, Microsoft SQL Server, Oracle,
@@ -64,6 +66,10 @@ weak; one whose TLS 1.3 handshake did not finish is not graded strong. Any of
 the services above that answers is weak, unless every port on the list
 answers at that address: something there completes every connection, and
 which services are behind it is not established, so none is graded.
+
+**Reports, not graded:** whether the server accepts a post-quantum key
+exchange, and which group it took. No document the rules follow requires it
+yet.
 
 ### Obsolete suites
 
@@ -159,7 +165,11 @@ whether it still accepts TLS 1.1 or older: one hello offering nothing newer,
 the first record of the answer read, no handshake completed. Only for a domain
 proven to the copy asking, or where only its operator can use it. From each
 greeting, only which mail server it names, from a fixed list, and whether a
-version came with it are kept; the greeting itself is not.
+version came with it are kept; the greeting itself is not. The group each
+encrypted connection's key was agreed over is kept too: the conversation offers
+the hybrid post-quantum groups first, as a modern sender does, so it shows
+whether the server takes one. Reported, not graded
+([post-quantum.md](post-quantum.md)).
 
 **Grades** what a standard calls an error or a published guide says to do:
 two SPF records, more than ten SPF lookups, `+all`, two DMARC records, no DMARC

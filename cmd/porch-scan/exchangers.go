@@ -102,12 +102,21 @@ func exchangerLine(x policy.ExchangerTLS) string {
 	case !x.Upgraded:
 		return "offered, not negotiated: " + x.Reason
 	case !x.Trusted:
-		return x.Version + " " + x.Suite + ", certificate does not verify: " + x.CertificateReason
+		return negotiated(x) + ", certificate does not verify: " + x.CertificateReason
 	case !x.NameMatches:
-		return x.Version + " " + x.Suite + ", certificate does not name this exchanger"
+		return negotiated(x) + ", certificate does not name this exchanger"
 	default:
-		return x.Version + " " + x.Suite + ", certificate verifies" + runsOut(x.Expires)
+		return negotiated(x) + ", certificate verifies" + runsOut(x.Expires)
 	}
+}
+
+// negotiated is the version and suite an exchanger agreed, and the group the
+// key was agreed over where it is known, in the words the page uses (R16).
+func negotiated(x policy.ExchangerTLS) string {
+	if x.KeyExchangeLine == "" {
+		return x.Version + " " + x.Suite
+	}
+	return x.Version + " " + x.Suite + " (" + x.KeyExchangeLine + ")"
 }
 
 // oldVersionLine says whether the exchanger still speaks TLS 1.1 or older to

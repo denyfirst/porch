@@ -1980,6 +1980,9 @@ function zone(facts) {
   if (facts.daneUnread) {
     row("DANE", facts.daneUnread + " could not be read");
   }
+  // Built by the server, so both faces read the same line (R16), and only
+  // where an exchanger was spoken to: the STARTTLS rows say why where none was.
+  if (facts.postQuantumLine) row("PQ", facts.postQuantumLine);
 
   // What each exchanger answered when asked for encryption, in the words the
   // terminal uses (R16). Where none was spoken to, why — including when even
@@ -2025,9 +2028,10 @@ function exchangerSays(x) {
   if (!x.measured) return "not measured: " + x.reason;
   if (!x.offered) return "not offered";
   if (!x.upgraded) return "offered, not negotiated: " + x.reason;
-  if (!x.trusted) return x.version + " " + x.suite + ", certificate does not verify: " + x.certificateReason;
-  if (!x.nameMatches) return x.version + " " + x.suite + ", certificate does not name this exchanger";
-  return x.version + " " + x.suite + ", certificate verifies" +
+  const agreed = x.version + " " + x.suite + (x.keyExchangeLine ? " (" + x.keyExchangeLine + ")" : "");
+  if (!x.trusted) return agreed + ", certificate does not verify: " + x.certificateReason;
+  if (!x.nameMatches) return agreed + ", certificate does not name this exchanger";
+  return agreed + ", certificate verifies" +
     (x.expires ? ", runs out " + String(x.expires).slice(0, 10) : "");
 }
 
@@ -2592,6 +2596,117 @@ function questionsSay(frame, firstOf) {
   }
 }
 
+// ── The post-quantum key exchange ────────────────────────────────────────
+
+/*
+  Whether what crosses to this domain today stays sealed if a quantum
+  computer large enough is built later: harvest now, decrypt later. Two checks
+  measure it, Transport at the website and Mail at the exchangers, and until
+  v0.43.0 each said it on one row among many, read on a second visit if at
+  all.
+
+  A band of its own under the five questions, and not a sixth card: a card
+  answers in a verdict's colour, and this is not graded — no document a rule
+  set follows requires it yet, and a colour would be a grade by another name.
+  Its answer is drawn in the accent instead, which nothing graded uses. The
+  sentence beside each answer is the server's, the one the check's own card
+  and the terminal print (R16).
+*/
+const PQ_CHECKS = ["tls", "mail"];
+const PQ_DOC = "https://github.com/denyfirst/porch/blob/main/docs/post-quantum.md";
+
+// pqBand draws the band with a row per check, each waiting.
+function pqBand(checks) {
+  const box = el("section", "report-pq");
+  box.setAttribute("aria-label", "Post-quantum key exchange");
+  const head = el("div", "report-pq-head");
+  head.appendChild(el("h3", "report-pq-title", "Post-quantum key exchange"));
+  head.appendChild(el("span", "report-pq-tag", "not graded"));
+  box.appendChild(head);
+  box.appendChild(el("p", "report-pq-why",
+    "Whether the key for each connection is agreed in a way a future quantum computer cannot break, so " +
+    "that a recording made today stays sealed."));
+  const list = el("dl", "report-pq-rows");
+  const rows = new Map();
+  for (const name of checks) {
+    const row = el("div", "report-pq-row report-pq-open");
+    row.appendChild(el("dt", "report-pq-check", CHECKS[name].label));
+    const dd = el("dd", "report-pq-said");
+    const word = el("span", "report-pq-word", "…");
+    const line = el("span", "report-pq-line", "Waiting for " + CHECKS[name].label + ".");
+    dd.appendChild(word);
+    dd.appendChild(line);
+    row.appendChild(dd);
+    list.appendChild(row);
+    rows.set(name, { row, word, line });
+  }
+  box.appendChild(list);
+  const more = link(PQ_DOC, "What it protects, and how to turn it on");
+  more.className = "report-pq-more";
+  box.appendChild(more);
+  return { box, rows };
+}
+
+// pqSay fills the band's rows from the checks that have finished.
+function pqSay(frame) {
+  if (!frame.pq) return;
+  for (const [name, row] of frame.pq.rows) {
+    const entry = frame.entries.find((e) => e.name === name);
+    if (!entry || !entry.done) continue;
+    const said = !entry.data
+      ? { tone: "open", word: "Not measured", line: "the check did not finish" }
+      : name === "tls" ? pqOfTransport(entry.data) : pqOfMail(entry.data);
+    row.row.className = "report-pq-row report-pq-" + said.tone;
+    row.word.textContent = said.word;
+    row.line.textContent = said.line;
+  }
+}
+
+// pqReason is a server sentence without the "not measured: " the word beside
+// it already says.
+function pqReason(line, fallback) {
+  const text = String(line || "").replace(/^not measured:\s*/, "");
+  return text || fallback;
+}
+
+// pqOfTransport is the website's answer: the one extra handshake that offers
+// the post-quantum groups and nothing else.
+function pqOfTransport(data) {
+  const pq = data && data.tls && data.tls.postQuantum;
+  const line = data && data.keyExchangeLine;
+  if (!data || !data.tls) return { tone: "open", word: "Not measured", line: "no handshake completed" };
+  if (!pq) return { tone: "open", word: "Not measured", line: "this report was kept before Porch measured it" };
+  if (!pq.measured) {
+    return { tone: "open", word: "Not measured", line: pqReason(line, "no handshake completed") };
+  }
+  if (pq.offered) return { tone: "yes", word: "Yes", line };
+  return { tone: "no", word: "No", line };
+}
+
+// pqOfMail is the exchangers' answer: the group each chose when this client
+// offered the hybrids first. A report kept from before v0.43.0 did not record
+// it, and says so rather than reading as a refusal (R4).
+function pqOfMail(data) {
+  const o = data && data.observed;
+  if (!o) return { tone: "open", word: "Not measured", line: "the mail check did not run" };
+  if (o.nullMX) return { tone: "open", word: "No mail", line: "null MX: the domain accepts no mail" };
+  if (!o.mxRead || o.mxReason || !(o.mxHosts || []).length) {
+    return { tone: "open", word: "Not measured", line: "no mail exchanger was read" };
+  }
+  if (!o.exchangersContacted) {
+    return { tone: "open", word: "Not measured", line: o.exchangersReason || "this scan did not contact the exchangers" };
+  }
+  if (!o.postQuantumLine) {
+    return { tone: "open", word: "Not measured", line: "this report was kept before Porch recorded it" };
+  }
+  const measured = o.postQuantumMeasured || 0;
+  const chosen = o.postQuantumChosen || 0;
+  if (!measured) return { tone: "open", word: "Not measured", line: pqReason(o.postQuantumLine) };
+  if (chosen === measured) return { tone: "yes", word: "Yes", line: o.postQuantumLine };
+  if (!chosen) return { tone: "no", word: "No", line: o.postQuantumLine };
+  return { tone: "partly", word: "Partly", line: o.postQuantumLine };
+}
+
 // fixFill puts the report's domain where a fix's example leaves it blank.
 function fixFill(text, target) {
   return String(text || "").split("{domain}").join(domainOnly(target || "example.com"));
@@ -2672,6 +2787,14 @@ function reportFrame(container, target, names, chosen, opts) {
     frame.questions = el("ol", "report-questions");
     frame.questions.setAttribute("aria-label", "What this report answers");
     cover.appendChild(frame.questions);
+  }
+
+  // The post-quantum band, under the questions, wherever a check that
+  // measures a key exchange was chosen.
+  const pqChecks = PQ_CHECKS.filter((name) => chosen.includes(name));
+  if (pqChecks.length) {
+    frame.pq = pqBand(pqChecks);
+    cover.appendChild(frame.pq.box);
   }
 
   // The board: a row per check, its verdict at the right. A report of one
@@ -3086,6 +3209,7 @@ function reportTally(frame) {
         ? "None in what was graded. A check that did not run or graded nothing is not a pass."
         : "None. No check found a rule broken."));
     questionsSay(frame, firstOf);
+    pqSay(frame);
     return;
   }
   items.forEach((item, i) => {
@@ -3095,6 +3219,7 @@ function reportTally(frame) {
     frame.todo.appendChild(node);
   });
   questionsSay(frame, firstOf);
+  pqSay(frame);
 }
 
 // reportItem is one broken rule, in the list of what needs doing: its
@@ -4231,13 +4356,34 @@ function reportChanges(now, before) {
     verdictBefore: graded(before) ? before.verdict : "not graded",
     appeared: [],
     gone: [],
+    pqNow: null,
+    pqBefore: null,
+    pqMoved: false,
   };
   if (!changes.measured) return changes;
   const a = reportFindings(now);
   const b = reportFindings(before);
   for (const [key, finding] of a) if (!b.has(key)) changes.appeared.push(finding);
   for (const [key, finding] of b) if (!a.has(key)) changes.gone.push(finding);
+
+  // The key exchange, which no rule grades and no finding says: compared
+  // where both reports measured it, and not where either did not (R4).
+  const pqNow = pqOfReport(now);
+  const pqBefore = pqOfReport(before);
+  if (pqNow && pqBefore && pqNow.tone !== "open" && pqBefore.tone !== "open") {
+    changes.pqNow = pqNow;
+    changes.pqBefore = pqBefore;
+    changes.pqMoved = pqNow.tone !== pqBefore.tone;
+  }
   return changes;
+}
+
+// pqOfReport is a kept report's post-quantum answer, from whichever of the
+// two checks that measure it wrote it, and null from any other.
+function pqOfReport(report) {
+  if (report && report.tls) return pqOfTransport(report);
+  if (report && report.observed) return pqOfMail(report);
+  return null;
 }
 
 function changesBlock(changes, now, before, beforeDate) {
@@ -4285,6 +4431,11 @@ function changesBlock(changes, now, before, beforeDate) {
   list("In the earlier report and not in this one:", changes.gone);
   if (!changes.appeared.length && !changes.gone.length) {
     box.appendChild(el("p", null, "The same findings, by rule, in both."));
+  }
+  // In plain ink, as the band draws it: not graded, so not a verdict's colour.
+  if (changes.pqMoved) {
+    box.appendChild(el("p", null, "Post-quantum key exchange: " + changes.pqBefore.word +
+      " then, " + changes.pqNow.word + " now (" + changes.pqNow.line + ")."));
   }
   return box;
 }
@@ -4626,6 +4777,15 @@ function overviewRow(name, under, newest, unopened, watched) {
     const line = head.querySelector(".overview-kept") || head.appendChild(el("span", "overview-kept"));
     line.appendChild(el("span", "overview-watched", "Watched daily"));
   }
+  // And whether its key exchange is post-quantum, on the same line, from the
+  // same reports the band in each report reads.
+  const pq = overviewPQ(newest);
+  if (pq) {
+    const line = head.querySelector(".overview-kept") || head.appendChild(el("span", "overview-kept"));
+    const mark = el("span", "overview-pq overview-pq-" + pq.tone, pq.text);
+    mark.title = pq.title;
+    line.appendChild(mark);
+  }
   row.appendChild(head);
 
   const answers = overviewAnswers(newest, unopened);
@@ -4642,6 +4802,27 @@ function overviewRow(name, under, newest, unopened, watched) {
   count.dataset.label = "To do";
   row.appendChild(count);
   return { row, answers, todo };
+}
+
+// overviewPQ is one name's post-quantum answer, from the newest Transport and
+// Mail reports: Post-quantum where every one measured said yes, Not
+// post-quantum where none did, in part otherwise. Nothing where neither
+// measured it, so an absence never reads as a No (R4).
+function overviewPQ(newest) {
+  const said = [];
+  for (const name of PQ_CHECKS) {
+    const kept = newest.find(({ e }) => e.check === name);
+    if (!kept) continue;
+    const a = name === "tls" ? pqOfTransport(kept.r.report) : pqOfMail(kept.r.report);
+    said.push({ name, a });
+  }
+  const measured = said.filter(({ a }) => a.tone !== "open");
+  if (!measured.length) return null;
+  const title = "Post-quantum key exchange. " +
+    said.map(({ name, a }) => CHECKS[name].label + ": " + a.word).join(". ") + ". Not graded.";
+  if (measured.every(({ a }) => a.tone === "yes")) return { tone: "yes", text: "Post-quantum", title };
+  if (measured.every(({ a }) => a.tone === "no")) return { tone: "no", text: "Not post-quantum", title };
+  return { tone: "partly", text: "Post-quantum in part", title };
 }
 
 // overviewChange is one check on one name whose newest report differs from
@@ -4845,7 +5026,7 @@ function overviewChanges(groups, records) {
           continue;
         }
         const verdictMoved = changes.samePolicy && changes.verdictNow !== changes.verdictBefore;
-        if (!changes.appeared.length && !changes.gone.length && !verdictMoved) continue;
+        if (!changes.appeared.length && !changes.gone.length && !verdictMoved && !changes.pqMoved) continue;
         changed.push({ name, e: run[0], now: now.report, before: before.report, previous: run[1] });
       }
     }

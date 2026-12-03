@@ -457,9 +457,10 @@ something new needs looking at.
   away. An hour that passed while it was locked is made up as soon as somebody
   signs in that day.
 - **What counts as new**: a finding no report before it had, a verdict that
-  got worse under the same rule set, a domain that stopped answering, and a
-  domain whose proof has gone. A finding that went away is in History, and
-  sends nothing.
+  got worse under the same rule set, a domain that stopped answering, a
+  domain whose proof has gone, and a key exchange that resists a quantum
+  computer less than it did ([post-quantum.md](post-quantum.md)). A finding
+  that went away is in History, and sends nothing.
 - **Run now** and **Send a test message** are on the page.
 - **What it keeps on disk**, in `porch-data/watch.json`: whether it is on, its
   hour, the days it ran and last sent a message, and how many domains and

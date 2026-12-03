@@ -102,14 +102,45 @@ func TestThePostQuantumQuestionHasThreeAnswers(t *testing.T) {
 		max      uint16
 		measured bool
 		offered  bool
+		group    string
 		reason   string
 	}{
 		{
-			name:     "a server that takes the hybrid",
+			name:     "a server that takes the hybrid browsers send",
 			curves:   []tls.CurveID{tls.X25519MLKEM768},
 			max:      tls.VersionTLS13,
 			measured: true,
 			offered:  true,
+			group:    "X25519MLKEM768",
+		},
+		{
+			name:     "a server that takes only the P-256 hybrid",
+			curves:   []tls.CurveID{tls.SecP256r1MLKEM768},
+			max:      tls.VersionTLS13,
+			measured: true,
+			offered:  true,
+			group:    "SecP256r1MLKEM768",
+		},
+		{
+			// Reported as declining until v0.43.0, which was true of the one
+			// group offered and false of the question.
+			name:     "a server that takes only the P-384 hybrid",
+			curves:   []tls.CurveID{tls.SecP384r1MLKEM1024},
+			max:      tls.VersionTLS13,
+			measured: true,
+			offered:  true,
+			group:    "SecP384r1MLKEM1024",
+		},
+		{
+			// With X25519 beside it, because a server offering nothing a
+			// browser sends completes no TLS 1.3 handshake with the version
+			// probes, and the question is then not asked.
+			name:     "a server whose only post-quantum group is ML-KEM-1024, with no classical half",
+			curves:   []tls.CurveID{tls.MLKEM1024, tls.X25519},
+			max:      tls.VersionTLS13,
+			measured: true,
+			offered:  true,
+			group:    "MLKEM1024",
 		},
 		{
 			name:     "a server with classical groups only",
@@ -147,8 +178,11 @@ func TestThePostQuantumQuestionHasThreeAnswers(t *testing.T) {
 			t.Errorf("%s: something was measured and a reason for not measuring was given anyway: %q",
 				c.name, got.Reason)
 		}
-		if c.measured && got.Group != "X25519MLKEM768" {
-			t.Errorf("%s: the group is not named: %q", c.name, got.Group)
+		if got.Group != c.group {
+			t.Errorf("%s: the group chosen is %q, want %q", c.name, got.Group, c.group)
+		}
+		if c.measured && strings.Join(got.Asked, " ") != "X25519MLKEM768 SecP256r1MLKEM768 SecP384r1MLKEM1024 MLKEM1024" {
+			t.Errorf("%s: the groups asked about are not all named, in order: %q", c.name, got.Asked)
 		}
 	}
 }

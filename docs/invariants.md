@@ -1481,7 +1481,10 @@ results carry, which both faces print in place of "nothing was measured"
 `TestTheLimitsOfThisClientAreStatedWhenNothingWasAccepted`,
 `TestTheClassesTheScriptAddsAreStyled`, `TestClientRefusalIsNotServerRefusal`,
 `TestAVersionThatCouldNotBeMeasuredIsNotDrawnAsRefused`,
-`TestASerialTooSmallToBeRandom`, `TestThePostQuantumQuestionHasThreeAnswers`
+`TestASerialTooSmallToBeRandom`, `TestThePostQuantumQuestionHasThreeAnswers`,
+`TestTheMailPostQuantumLineCountsWhatWasMeasured`,
+`TestTheOverviewSaysPostQuantumOnlyWhereMeasured`,
+`TestAPostQuantumAnswerThatMovedIsCompared`
 
 ### R13 — An exit status is a verdict, and `ungraded` is not zero
 
@@ -1576,7 +1579,9 @@ no verdict is marked in a dashed stamp that no verdict is drawn in.
 `TestNothingIsPrintedForAQuestionNotAsked`,
 `TestThePageReadsTheExchangerFieldsTheAPISends`,
 `TestEachExchangerIsARowInThePagesWords`,
-`TestExchangersNotContactedAreARowSayingWhy`
+`TestExchangersNotContactedAreARowSayingWhy`,
+`TestThePostQuantumBandSaysTheServersSentences`,
+`TestThePageReadsThePostQuantumFieldsTheAPISends`
 
 ### R17 — A finding claims what was measured, not what it implies
 

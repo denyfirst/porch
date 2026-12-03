@@ -1,6 +1,7 @@
 # Porch docs
 
 - [How the checks work](checks.md): every connection a scan makes
+- [Post-quantum key exchange](post-quantum.md): what is measured, why it is not graded, and how to turn it on
 - [Self-hosting](self-host.md): the service on a server, and the command line
 - [Verify a release](verify.md): the signature, the hashes and a rebuild
 - [Who may scan what](scope.md): proof of control, and what Porch will not do

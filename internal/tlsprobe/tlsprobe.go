@@ -314,16 +314,20 @@ type VersionResult struct {
 	Blocked bool `json:"-"`
 }
 
-// AlternateChain is a certificate chain served at one protocol version that
-// differs from the chain the report describes.
 // PostQuantum is what one extra handshake established about the key exchange.
 //
-// The question is whether the server will negotiate X25519MLKEM768, a hybrid
-// of X25519 and ML-KEM-768. It matters for a reason none of the other
+// The question is whether the server will negotiate a key exchange that
+// resists a quantum computer. It matters for a reason none of the other
 // measurements cover: traffic recorded today can be kept and decrypted by
 // whoever first builds a quantum computer large enough, and forward secrecy
 // does not help — that protects against a key stolen later, not against the
 // key exchange itself being broken.
+//
+// Every post-quantum group Go implements is put on the table at once, and the
+// server chooses. Until v0.43.0 the table held X25519MLKEM768 alone, so a
+// server that had chosen SecP384r1MLKEM1024 — the one CNSA 2.0 points at —
+// was reported as declining, which was true of the group and false of the
+// question a reader asks.
 //
 // Three states, not two. A server that says no and a question that could not
 // be asked are different answers, and reporting the second as the first would
@@ -332,18 +336,48 @@ type PostQuantum struct {
 	// Measured is false when the question could not be put or answered.
 	Measured bool `json:"measured"`
 
-	// Offered is true when the server completed the handshake with the
-	// hybrid group as the only one on the table.
+	// Offered is true when the server completed the handshake with only
+	// post-quantum groups on the table. The name is the field's from before
+	// it meant one of four groups, kept because reports in History carry it.
 	Offered bool `json:"offered"`
 
-	// Group names what was offered, so the report is still true when the
-	// name of the group changes.
+	// Group is the group the server chose. Until v0.43.0 it named the one
+	// group offered whatever the answer, so a report kept from then names it
+	// on a refusal too, with Asked empty.
 	Group string `json:"group,omitempty"`
+
+	// Asked is every group that was on the table, in the order offered, so
+	// a refusal says what it refused.
+	Asked []string `json:"asked,omitempty"`
 
 	// Reason says why nothing was measured. Empty when something was.
 	Reason string `json:"reason,omitempty"`
 }
 
+// postQuantumGroups are the key exchanges this probe puts on the table, in the
+// order Go offers them: the three hybrids, which pair ML-KEM with a classical
+// group so that recovering the key means breaking both, and ML-KEM-1024 alone.
+//
+// Go sends a key share for the first and lists the rest, so a server that
+// prefers another asks for it in a HelloRetryRequest, inside the same
+// connection: four groups cost what one did.
+var postQuantumGroups = []tls.CurveID{
+	tls.X25519MLKEM768,
+	tls.SecP256r1MLKEM768,
+	tls.SecP384r1MLKEM1024,
+	tls.MLKEM1024,
+}
+
+func postQuantumNames() []string {
+	names := make([]string, 0, len(postQuantumGroups))
+	for _, g := range postQuantumGroups {
+		names = append(names, g.String())
+	}
+	return names
+}
+
+// AlternateChain is a certificate chain served at one protocol version that
+// differs from the chain the report describes.
 type AlternateChain struct {
 	// Version is the human-readable protocol version it was served at.
 	Version string
@@ -519,17 +553,17 @@ func (p *Prober) Probe(ctx context.Context, host, port string) (*Report, error) 
 
 	// One extra handshake, and only where the question exists.
 	//
-	// X25519MLKEM768 is defined for TLS 1.3 alone, so a server that does not
-	// speak it is not asked and pays nothing. Measured on a synthetic server:
-	// a full scan of a modern host costs twelve connections and this makes it
-	// thirteen, which is the whole price of the answer.
+	// The post-quantum groups are defined for TLS 1.3 alone, so a server that
+	// does not speak it is not asked and pays nothing. Measured on a synthetic
+	// server: a full scan of a modern host costs twelve connections and this
+	// makes it thirteen, which is the whole price of the answer.
 	if idx := slices.IndexFunc(results, func(v VersionResult) bool {
 		return v.Supported && v.Version == tls.VersionTLS13
 	}); idx >= 0 {
 		report.PostQuantum = p.postQuantum(ctx, host, port, reached)
 	} else {
 		report.PostQuantum = PostQuantum{
-			Reason: "no TLS 1.3 handshake completed, and the hybrid group is defined for TLS 1.3 alone",
+			Reason: "no TLS 1.3 handshake completed, and the post-quantum groups are defined for TLS 1.3 alone",
 		}
 	}
 
@@ -915,27 +949,28 @@ func (p *Prober) detectServerPreference(ctx context.Context, host, port string, 
 	return true, first.CipherSuite == second.CipherSuite
 }
 
-// postQuantum offers the hybrid group and nothing else, once.
+// postQuantum offers the post-quantum groups and nothing else, once.
 //
 // The classification is its own rather than classifyHandshakeError's, because
 // the alerts mean something different here. That function answers "did the
-// server refuse this version"; this one asks "did the server refuse this
-// group", and a server with no group in common sends handshake_failure or
-// illegal_parameter, while one that wants a different group sends a
+// server refuse this version"; this one asks "did the server refuse these
+// groups", and a server with no group in common sends handshake_failure or
+// illegal_parameter, while one that wants a classical group sends a
 // HelloRetryRequest naming a group this client did not offer. All three are
 // the server answering. Anything else is the question going unanswered, and
 // the two are not reported alike.
 func (p *Prober) postQuantum(ctx context.Context, host, port string, reached *addressSet) PostQuantum {
-	const group = "X25519MLKEM768"
+	asked := postQuantumNames()
 
-	if _, _, err := p.handshake(ctx, host, port, tls.VersionTLS13, nil,
-		[]tls.CurveID{tls.X25519MLKEM768}, reached); err == nil {
-		return PostQuantum{Measured: true, Offered: true, Group: group}
-	} else if declinedGroup(err) {
-		return PostQuantum{Measured: true, Group: group}
-	} else {
+	state, _, err := p.handshake(ctx, host, port, tls.VersionTLS13, nil, postQuantumGroups, reached)
+	switch {
+	case err == nil:
+		return PostQuantum{Measured: true, Offered: true, Group: state.CurveID.String(), Asked: asked}
+	case declinedGroup(err):
+		return PostQuantum{Measured: true, Asked: asked}
+	default:
 		text, _ := classifyHandshakeError(err, tls.VersionTLS13)
-		return PostQuantum{Group: group, Reason: text}
+		return PostQuantum{Asked: asked, Reason: text}
 	}
 }
 
@@ -995,9 +1030,9 @@ func (p *Prober) handshake(ctx context.Context, host, port string, version uint1
 		cfg.CipherSuites = suites
 	}
 	if len(groups) > 0 {
-		// Offering one group and nothing else is how a question gets a plain
-		// answer: the server either takes it or says no, with no third
-		// outcome to interpret.
+		// Offering only the groups asked about is how a question gets a
+		// plain answer: the server either takes one of them or says no, with
+		// no third outcome to interpret.
 		cfg.CurvePreferences = groups
 	}
 
