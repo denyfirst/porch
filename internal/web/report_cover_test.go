@@ -100,3 +100,26 @@ func TestTheRunBarIsHeldInViewWithTheNameOnIt(t *testing.T) {
 		t.Error("the run bar no longer names the domain it will run on")
 	}
 }
+
+// A page's one check goes to where it draws as it starts: Names drew its list
+// below the domains and the button, out of sight (reported 2026-12-03).
+func TestAPagesOneCheckGoesToItsResult(t *testing.T) {
+	src := script(t)
+	if !strings.Contains(functionBody(t, src, "resultInView"), "result.scrollIntoView(") {
+		t.Fatal("resultInView no longer goes to the result")
+	}
+	at := strings.Index(src, `if (form) form.addEventListener("submit", async event => {`)
+	if at < 0 {
+		t.Fatal("the scan form's handler is not where it was")
+	}
+	handler := src[at:]
+	if end := strings.Index(handler, "\n});"); end > 0 {
+		handler = handler[:end]
+	}
+	if n := strings.Count(handler, "resultInView();"); n != 2 {
+		t.Errorf("the scan form goes to its result in %d of its two paths (a check's report, and the names list)", n)
+	}
+	if !strings.Contains(cssRule(t, stylesheet(t), ".console-results,\n.result"), "scroll-margin-top") {
+		t.Error("a result gone to lands against the window's edge")
+	}
+}
