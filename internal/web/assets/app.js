@@ -2542,10 +2542,14 @@ function questionAnswer(q, reading, found) {
   if (found.length) {
     const worst = found.reduce((a, b) => ((VERDICT_ORDER[b.verdict] || 0) > (VERDICT_ORDER[a.verdict] || 0) ? b : a));
     const verdict = VERDICTS.includes(worst.verdict) ? worst.verdict : "weak";
-    return { verdict, answer: q.says[verdict] || q.says.weak, worst, count: found.length, graded, missing };
+    return { verdict, answer: q.says[verdict] || q.says.weak, worst, count: found.length, graded, missing, partial: false };
   }
-  if (!graded.length) return { verdict: "ungraded", answer: "Not established", worst: null, count: 0, graded, missing };
-  return { verdict: "strong", answer: q.says.strong, worst: null, count: 0, graded, missing };
+  if (!graded.length) return { verdict: "ungraded", answer: "Not established", worst: null, count: 0, graded, missing, partial: false };
+  // A good answer that rests on part of what reads it is one in part: a check
+  // that reads the question could not measure it (R4, R25). A finding is
+  // certain whatever else could not be measured, so only a good answer is.
+  // Decided here, once, for the report's cards and the Overview's cells.
+  return { verdict: "strong", answer: q.says.strong, worst: null, count: 0, graded, missing, partial: missing.length > 0 };
 }
 
 // questionsSay fills the five cards from what has arrived so far. firstOf
@@ -2595,6 +2599,14 @@ function questionsSay(frame, firstOf) {
     } else if (said.verdict === "ungraded") {
       why.textContent = labels(said.missing) + " could not measure it, so no answer is given.";
     } else {
+      // In part, said beside the answer, as the Overview draws it with a
+      // ring: a green Yes over a check that measured nothing read as the
+      // whole answer (reported 2026-12-03).
+      if (said.partial) {
+        card.classList.add("report-question-partial");
+        answer.appendChild(document.createTextNode(" "));
+        answer.appendChild(el("span", "report-question-part", "in part"));
+      }
       why.textContent = "No rule broken in what " + labels(said.graded) + " read." +
         (said.missing.length ? " " + labels(said.missing) + " could not measure it." : "");
     }
@@ -3996,6 +4008,29 @@ if (consoleForm) {
   for (const box of consoleForm.querySelectorAll("input[name='check']")) box.addEventListener("change", consoleRunSays);
 }
 
+// The run bar is held at the window's foot by the stylesheet; this marks
+// when it is, so it lifts off the form only then. Held means its bottom sits
+// at the gap the stylesheet leaves, which a root one pixel short of that gap
+// sees as not wholly inside. Measured again when the window changes size,
+// because the gap is in rems and, on a phone, the home bar's inset.
+if (consoleForm && "IntersectionObserver" in window) {
+  const bar = consoleForm.querySelector(".composer-run");
+  if (bar) {
+    let seen = null;
+    const watch = () => {
+      if (seen) seen.disconnect();
+      const gap = parseFloat(getComputedStyle(bar).bottom) || 0;
+      seen = new IntersectionObserver(([e]) => {
+        bar.classList.toggle("composer-run-held",
+          e.intersectionRatio < 1 && e.boundingClientRect.bottom > e.rootBounds.bottom);
+      }, { rootMargin: "0px 0px " + -Math.ceil(gap + 1) + "px 0px", threshold: [0, 1] });
+      seen.observe(bar);
+    };
+    watch();
+    window.addEventListener("resize", watch, { passive: true });
+  }
+}
+
 if (consoleForm && domainChoices && consoleHost) {
   const suffix = document.getElementById("host-suffix");
   const says = document.getElementById("host-says");
@@ -4737,8 +4772,7 @@ function overviewAnswers(newest, unopened) {
     // ring rather than a dot: a check that reads the question could not
     // measure it, and Open shows which (R4, R25). A finding is certain
     // whatever else could not be measured.
-    const partial = !said.worst && said.verdict !== "ungraded" && said.missing.length > 0;
-    return { q, verdict: said.verdict, partial, answer: said.answer, why };
+    return { q, verdict: said.verdict, partial: said.partial, answer: said.answer, why };
   });
 }
 

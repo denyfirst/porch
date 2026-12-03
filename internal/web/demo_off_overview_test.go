@@ -84,7 +84,7 @@ func TestTheOverviewAnswersAsAReportAnswers(t *testing.T) {
 		`const said = questionAnswer(q, read, found);`,
 		`.flatMap(({ r }) => findings(r).filter((f) => f && f.concern === q.concern));`,
 		// A good answer that rests on part of what reads it is drawn as one.
-		`const partial = !said.worst && said.verdict !== "ungraded" && said.missing.length > 0;`,
+		`return { q, verdict: said.verdict, partial: said.partial, answer: said.answer, why };`,
 		`(a.partial ? " overview-cell-partial" : "")`,
 		// A cell is its answer; why is said to a screen reader and on hover.
 		`if (a.why) cell.appendChild(el("span", "visually-hidden", (a.partial ? " In part: " : " ") + a.why));`,

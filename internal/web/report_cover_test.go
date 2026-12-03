@@ -53,3 +53,50 @@ func TestANewCheckGoesToItsReport(t *testing.T) {
 		t.Error("a New check no longer goes to its report, or ignores a reader who asked for no motion")
 	}
 }
+
+// A good answer that rests on part of what reads it is decided once, for the
+// report's cards and the Overview's cells, and a card says it beside its
+// answer: a green Yes over a check that measured nothing read as the whole
+// answer (reported 2026-12-03; R4, R25).
+func TestACardSaysAnAnswerInPartAsTheOverviewDoes(t *testing.T) {
+	src := script(t)
+	if !strings.Contains(functionBody(t, src, "questionAnswer"),
+		`return { verdict: "strong", answer: q.says.strong, worst: null, count: 0, graded, missing, partial: missing.length > 0 };`) {
+		t.Error("questionAnswer no longer decides when a good answer is one in part")
+	}
+	cards := functionBody(t, src, "questionsSay")
+	for _, want := range []string{"if (said.partial) {", `answer.appendChild(el("span", "report-question-part", "in part"));`} {
+		if !strings.Contains(cards, want) {
+			t.Errorf("a card no longer says an answer in part: missing %s", want)
+		}
+	}
+	rule := cssRule(t, stylesheet(t), ".report-question-part")
+	for _, verdict := range []string{"var(--strong)", "var(--weak)", "var(--insecure)"} {
+		if strings.Contains(rule, verdict) {
+			t.Errorf("in part wears %s, a verdict's colour", verdict)
+		}
+	}
+}
+
+// The run bar is held at the window's foot while the form is longer than the
+// window, still naming what will run and on which name (2026-12-03), and its
+// shadow says when it is held.
+func TestTheRunBarIsHeldInViewWithTheNameOnIt(t *testing.T) {
+	sheet := stylesheet(t)
+	if !strings.Contains(sheet, ".composer-run {\n  position: sticky;\n  bottom: 1rem;") {
+		t.Error("the run bar is no longer held at the window's foot")
+	}
+	if !strings.Contains(sheet, "bottom: calc(0.5rem + env(safe-area-inset-bottom, 0px));") {
+		t.Error("on a phone the run bar no longer keeps clear of the home bar")
+	}
+	if rule := cssRule(t, sheet, ".composer-run.composer-run-held"); !strings.Contains(rule, "box-shadow") {
+		t.Error("a held run bar no longer lifts off the form")
+	}
+	src := script(t)
+	if !strings.Contains(src, `bar.classList.toggle("composer-run-held",`) {
+		t.Error("nothing marks the run bar as held")
+	}
+	if !strings.Contains(functionBody(t, src, "consoleRunSays"), `line.appendChild(el("strong", null, name));`) {
+		t.Error("the run bar no longer names the domain it will run on")
+	}
+}
