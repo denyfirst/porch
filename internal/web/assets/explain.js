@@ -148,8 +148,9 @@ const EXPLAIN = Object.freeze({
     "good": "Either is fine when every accepted suite is strong."
   },
   "Key exchange": {
-    "about": "How the session key was agreed",
-    "what": "The group used to agree the key that encrypts the session, and whether a post-quantum hybrid such as X25519MLKEM768 was offered and accepted.",
+    "about": "Whether the key resists a quantum computer",
+    "what": "Whether the server accepts a post-quantum group to agree the key that encrypts the session. Porch offers X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024 and ML-KEM-1024 alone, and nothing else, in one extra handshake; the server takes one or declines.",
+    "good": "Accepted. A recording of the connection made today cannot then be decrypted by a quantum computer built later. Not graded: no document the rules follow requires it yet.",
     "src": ["RFC 8446", "https://www.rfc-editor.org/rfc/rfc8446"]
   },
   "Exposed services": {
@@ -464,6 +465,12 @@ const EXPLAIN = Object.freeze({
     "what": "TLSA records, signed with DNSSEC, tell senders which certificate each mail server must present, so a forged one is refused.",
     "good": "TLSA 3 1 1 records matching each server, in a signed zone.",
     "src": ["RFC 7672", "https://www.rfc-editor.org/rfc/rfc7672"]
+  },
+  "PQ": {
+    "about": "Whether mail to it resists a quantum computer",
+    "what": "Whether the mail servers chose a post-quantum group to agree the key that encrypts mail in transit, when Porch offered the hybrids first, as a modern sender does. Mail is kept for years, so a recording of it is worth keeping until a quantum computer can open it.",
+    "good": "Chosen by every mail server. Not graded: no document the rules follow requires it yet.",
+    "src": ["RFC 8446", "https://www.rfc-editor.org/rfc/rfc8446"]
   },
   "STARTTLS": {
     "about": "Whether each mail server offers encryption",
