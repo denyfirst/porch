@@ -288,6 +288,13 @@ func printMailPath(w io.Writer, f *policy.MailFacts) {
 		fmt.Fprintf(w, "               %d could not be read\n", f.DANEUnread)
 	}
 
+	// Built by the rules, so both faces print the same line (R16), and only
+	// where an exchanger was spoken to: the STARTTLS rows say why where none
+	// was.
+	if f.PostQuantumLine != "" {
+		fmt.Fprintf(w, "    PQ         %s\n", f.PostQuantumLine)
+	}
+
 	printExchangers(w, f)
 }
 

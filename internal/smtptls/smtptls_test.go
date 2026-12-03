@@ -34,6 +34,9 @@ type script struct {
 	afterStarttls string
 	cert          *tls.Certificate
 
+	// curves, when set, are the only groups the server agrees a key over.
+	curves []tls.CurveID
+
 	// mail and rcpt are what the server answers the two lines of the relay
 	// question with. Empty means the answers a correctly configured server
 	// gives: bounces accepted, relaying refused.
@@ -104,7 +107,7 @@ func (s *script) serve(conn net.Conn) {
 			if s.cert == nil || !strings.HasPrefix(s.starttls, "220") {
 				continue
 			}
-			server := tls.Server(conn, &tls.Config{Certificates: []tls.Certificate{*s.cert}})
+			server := tls.Server(conn, &tls.Config{Certificates: []tls.Certificate{*s.cert}, CurvePreferences: s.curves})
 			if err := server.Handshake(); err != nil {
 				return
 			}
@@ -228,6 +231,37 @@ func TestAnExchangerOfferingSTARTTLSIsUpgradedAndJudged(t *testing.T) {
 	commands := s.commands()
 	if last := commands[len(commands)-1]; last != "QUIT" {
 		t.Errorf("the last thing heard was %q, want QUIT over TLS; heard %v", last, commands)
+	}
+}
+
+// The group the key was agreed over is kept, so a report can say whether an
+// exchanger takes a post-quantum one when a sender offers it. The client offers
+// what Go offers by default, which puts the hybrids first: an exchanger that
+// takes one is reported with it, and one that knows only classical groups with
+// the classical group it chose.
+func TestTheExchangersKeyExchangeIsKept(t *testing.T) {
+	for _, c := range []struct {
+		name   string
+		curves []tls.CurveID
+		want   string
+	}{
+		{"an exchanger that takes the hybrid", nil, "X25519MLKEM768"},
+		// Not P-256 alone, which needs a HelloRetryRequest: both ends then
+		// write at once, and net.Pipe holds no buffer for either. The tlsprobe
+		// tests cover a retry, over a socket.
+		{"an exchanger with classical groups only", []tls.CurveID{tls.X25519, tls.CurveP256}, "X25519"},
+	} {
+		cert, roots := certificateFor(t, exchanger)
+		s := offering(cert)
+		s.curves = c.curves
+
+		got := probe(t, pipeProber(s, roots))
+		if !got.Upgraded {
+			t.Fatalf("%s: not upgraded: %+v", c.name, got)
+		}
+		if got.KeyExchange != c.want {
+			t.Errorf("%s: the key exchange is %q, want %q", c.name, got.KeyExchange, c.want)
+		}
 	}
 }
 

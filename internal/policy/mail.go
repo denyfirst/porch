@@ -397,6 +397,14 @@ type MailFacts struct {
 	// DANEBindings is what each contacted exchanger's DANE records made of the
 	// certificate it presented, for the exchangers publishing any.
 	DANEBindings []DANEBinding `json:"daneBindings,omitempty"`
+
+	// PostQuantumMeasured is how many exchangers an encrypted connection was
+	// negotiated with, PostQuantumChosen how many of those chose a
+	// post-quantum group, and PostQuantumLine says it in the line both faces
+	// show (MailPostQuantum). Reported, not graded.
+	PostQuantumMeasured int    `json:"postQuantumMeasured,omitempty"`
+	PostQuantumChosen   int    `json:"postQuantumChosen,omitempty"`
+	PostQuantumLine     string `json:"postQuantumLine,omitempty"`
 }
 
 // What an exchanger's DANE records made of what it presented. The first four
@@ -442,6 +450,13 @@ type ExchangerTLS struct {
 
 	Version string `json:"version,omitempty"`
 	Suite   string `json:"suite,omitempty"`
+
+	// KeyExchange is the group the encrypted connection was agreed over, by
+	// the name Go gives it, and KeyExchangeLine says it and whether it is
+	// post-quantum in the words both faces print (R16). Both empty where
+	// nothing was negotiated, and in a report kept from before v0.43.0.
+	KeyExchange     string `json:"keyExchange,omitempty"`
+	KeyExchangeLine string `json:"keyExchangeLine,omitempty"`
 
 	Trusted           bool   `json:"trusted"`
 	NameMatches       bool   `json:"nameMatches"`
@@ -1657,6 +1672,7 @@ func describeExchangers(f MailFacts) []Note {
 			"only the first few were asked about encryption."))
 	}
 
+	out = append(out, describeMailPostQuantum(f)...)
 	return append(out, describeDANE(f)...)
 }
 

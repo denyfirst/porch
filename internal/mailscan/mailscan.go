@@ -1144,6 +1144,7 @@ func (s *Scanner) readExchangerTLS(ctx context.Context, domain string, facts *po
 			Upgraded:          r.Upgraded,
 			Version:           r.Version,
 			Suite:             r.Suite,
+			KeyExchange:       r.KeyExchange,
 			Trusted:           r.Trusted,
 			NameMatches:       r.NameMatches,
 			CertificateReason: r.CertificateReason,
@@ -1162,8 +1163,10 @@ func (s *Scanner) readExchangerTLS(ctx context.Context, domain string, facts *po
 			x.Software = append(x.Software, policy.Software{Name: sw.Name, Where: sw.Where, Versioned: sw.Versioned})
 		}
 		x.SoftwareLine = policy.MailSoftwareLine(x)
+		x.KeyExchangeLine = policy.ExchangerKeyExchangeLine(x)
 		facts.Exchangers = append(facts.Exchangers, x)
 	}
+	facts.PostQuantumMeasured, facts.PostQuantumChosen, facts.PostQuantumLine = policy.MailPostQuantum(*facts)
 }
 
 // modernVersion is TLS 1.2 or 1.3, by the name internal/smtptls gives it.

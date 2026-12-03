@@ -248,13 +248,17 @@ type PostQuantumFacts struct {
 	// Measured is false when the question could not be put or answered.
 	Measured bool
 
-	// Offered is true when the server completed a handshake with the hybrid
-	// group as the only one on the table.
+	// Offered is true when the server completed a handshake with only
+	// post-quantum groups on the table.
 	Offered bool
 
-	// Group names what was offered, so this reads correctly when the name
-	// changes.
+	// Group names the group the server chose, so this reads correctly when
+	// the name changes. A report kept from before v0.43.0 names the one
+	// group offered here whatever the answer, with Asked empty.
 	Group string
+
+	// Asked is every group that was on the table.
+	Asked []string
 
 	// Reason says why nothing was measured.
 	Reason string
@@ -269,9 +273,33 @@ func PostQuantumLine(f PostQuantumFacts) string {
 		return "not measured: " + f.Reason
 	}
 	if f.Offered {
-		return "the hybrid post-quantum group " + f.Group + " was accepted"
+		return acceptedGroup(f.Group)
 	}
-	return "the hybrid post-quantum group " + f.Group + " was declined"
+	if len(f.Asked) > 1 {
+		return "every post-quantum group offered was declined: " + andList(f.Asked)
+	}
+	return "the hybrid post-quantum group " + declinedGroupName(f) + " was declined"
+}
+
+// acceptedGroup is the clause for a group the server took.
+func acceptedGroup(group string) string {
+	switch {
+	case group == "":
+		return "a post-quantum group was accepted"
+	case hybridGroup(group):
+		return "the hybrid post-quantum group " + group + " was accepted"
+	default:
+		return "the post-quantum group " + group + " was accepted, with no classical group beside it"
+	}
+}
+
+// declinedGroupName is the one group a refusal refused: Asked where it holds
+// one, and Group in a report kept from before v0.43.0.
+func declinedGroupName(f PostQuantumFacts) string {
+	if len(f.Asked) == 1 {
+		return f.Asked[0]
+	}
+	return f.Group
 }
 
 // DescribePostQuantum says why the answer matters.
@@ -281,16 +309,13 @@ func PostQuantumLine(f PostQuantumFacts) string {
 // against its own opinion — the thing it says other tools do. What it can do
 // is state the measurement and the reason somebody would act on it.
 func DescribePostQuantum(f PostQuantumFacts) []Note {
-	const why = "Traffic recorded today can be decrypted later by whoever builds a quantum computer large enough " +
-		"to break the key exchange: harvest now, decrypt later. Forward secrecy does not prevent it."
-
 	switch {
 	case !f.Measured:
 		if f.Reason == "" {
 			return []Note{Unsettled("Whether the key exchange resists a future quantum computer was not established.")}
 		}
 		return []Note{Unsettled("Whether the key exchange resists a future quantum computer was not established: " +
-			f.Reason + ". " + why)}
+			f.Reason + ". " + harvestNow)}
 
 	case f.Offered:
 		// Established, and deliberately not graded. Filed as a limit until
@@ -298,17 +323,17 @@ func DescribePostQuantum(f PostQuantumFacts) []Note {
 		// measured — of everything in that list this was the sentence the
 		// framing damaged most, because it is the strongest result a server
 		// can earn here.
-		return []Note{Observed(fmt.Sprintf(
-			"%s combines X25519 with ML-KEM-768, so recovering the session key means "+
-				"breaking both, and ML-KEM has no known quantum attack. %s A recording of this "+
-				"connection is protected. It is not graded: no document this rule set follows "+
-				"requires it yet.", f.Group, why))}
+		return []Note{Observed(postQuantumProtects(f.Group) + " " + harvestNow + " A recording of this " +
+			"connection is protected. It is not graded: no document this rule set follows requires it yet.")}
 
 	default:
-		return []Note{Observed(fmt.Sprintf(
-			"%s was offered and the server did not take it. %s Nothing is wrong today and no client fails "+
-				"because of this: clients fall back to X25519. It is not graded, because nothing requires it yet; "+
-				"it matters because traffic recorded now can be decrypted later.", f.Group, why))}
+		offered := declinedGroupName(f) + " was offered and the server did not take it."
+		if len(f.Asked) > 1 {
+			offered = andList(f.Asked) + " were offered, and the server took none of them."
+		}
+		return []Note{Observed(offered + " " + harvestNow + " Nothing is wrong today and no client fails " +
+			"because of this: clients fall back to a classical group such as X25519. It is not graded, because " +
+			"nothing requires it yet; it matters because traffic recorded now can be decrypted later.")}
 	}
 }
 

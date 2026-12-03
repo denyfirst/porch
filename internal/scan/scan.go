@@ -605,6 +605,7 @@ func (s *Scanner) Scan(ctx context.Context, target string) (*Result, error) {
 			Measured: tlsReport.PostQuantum.Measured,
 			Offered:  tlsReport.PostQuantum.Offered,
 			Group:    tlsReport.PostQuantum.Group,
+			Asked:    tlsReport.PostQuantum.Asked,
 			Reason:   tlsReport.PostQuantum.Reason,
 		}
 		out.KeyExchangeLine = policy.PostQuantumLine(pq)
