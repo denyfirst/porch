@@ -2963,13 +2963,36 @@ function reportKeep(frame) {
   frame.keep.appendChild(actions);
 }
 
-// reportCurrent marks the check whose card is being read, in the bar.
+// reportCurrent marks the check whose card is being read, in the bar, and
+// brings its item into the bar's view. On a phone the bar holds two or three
+// items and scrolls sideways; the mark moved on to DNS and Mail while the bar
+// still showed Transport and Reach, so the item that said where the reader was
+// sat off the edge (reported 2026-12-03).
 function reportCurrent(frame, current) {
   for (const entry of frame.entries) {
     if (!entry.navItem) continue;
     if (entry === current) entry.navItem.setAttribute("aria-current", "true");
     else entry.navItem.removeAttribute("aria-current");
   }
+  if (current && current.navItem && frame.navShown !== current) {
+    frame.navShown = current;
+    navReveal(current.navItem);
+  }
+}
+
+// navReveal scrolls the bar, and only the bar, so that one item is whole and
+// centred in it, with its neighbours either side. Sideways alone: an item's
+// scrollIntoView would move the page as well, under a reader who is scrolling
+// it. Nothing moves where the item is already whole in view.
+function navReveal(item) {
+  const nav = item.parentElement;
+  if (!nav || nav.scrollWidth <= nav.clientWidth) return;
+  const start = item.offsetLeft;
+  const end = start + item.offsetWidth;
+  if (start >= nav.scrollLeft && end <= nav.scrollLeft + nav.clientWidth) return;
+  const left = Math.max(0, Math.min(start - (nav.clientWidth - item.offsetWidth) / 2, nav.scrollWidth - nav.clientWidth));
+  const still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  nav.scrollTo({ left, behavior: still ? "auto" : "smooth" });
 }
 
 // reportGo takes the reader to one check's card, gently unless they asked
