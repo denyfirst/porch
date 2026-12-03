@@ -5945,8 +5945,14 @@ main > .band:last-child { border-bottom: 0; }
 .report-navved .report-check:focus { outline: none; }
 .report-navved .report-check:focus-visible { outline: 2px solid var(--tool); outline-offset: 4px; }
 
+/* Where New check goes to its report as it starts, the report lands clear of
+   the window's edge, and on a phone clear of the bar held there: under the
+   bar, its first lines were hidden (2026-12-03). */
+.console-results { scroll-margin-top: 1rem; }
+
 /* A phone's rail is a bar held at the top as well: this one is held under it. */
 @media (max-width: 46rem) {
+  .workspace .console-results { scroll-margin-top: calc(3.5rem + 1px + 1rem); }
   .workspace .report-nav { top: calc(3.5rem + 1px); }
   .workspace .report-navved .report-check { scroll-margin-top: 8rem; }
   .report-nav-label, .report-nav-num { display: none; }
