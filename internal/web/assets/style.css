@@ -1571,6 +1571,122 @@ a.report-row-title:hover { color: var(--link); }
 }
 .report-question-more:hover { text-decoration: underline; }
 
+/* The post-quantum key exchange: a band of its own under the questions. Not
+   graded, so nothing in it takes a verdict's colour; the accent marks it out
+   instead, at its edge and on a Yes, which is the one colour nothing graded
+   wears. Each row is the check, its answer and the server's sentence, and the
+   answers share one column so the sentences start on one line. */
+.report-pq {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 0.6rem;
+  min-width: 0;
+  margin: 0 0 0.8rem;
+  padding: 0.9rem 1rem 0.95rem;
+  background: var(--accent-soft);
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--rule));
+  border-left: 4px solid var(--accent);
+  border-radius: 10px;
+}
+
+.report-pq-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.3rem 0.65rem;
+}
+
+.report-pq-title {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--ink);
+}
+
+.report-pq-tag {
+  padding: 0.05rem 0.5rem;
+  font-size: 0.7rem;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  background: var(--card);
+}
+
+.report-pq-why {
+  max-width: 65ch;
+  margin: 0;
+  text-wrap: pretty;
+  font-size: 0.84rem;
+  line-height: 1.45;
+  color: var(--ink-soft);
+}
+
+.report-pq-rows {
+  display: grid;
+  gap: 0.45rem;
+  margin: 0;
+}
+
+.report-pq-row {
+  display: grid;
+  grid-template-columns: minmax(0, 6.5rem) minmax(0, 1fr);
+  align-items: baseline;
+  gap: 0.9rem;
+  min-width: 0;
+}
+
+.report-pq-check {
+  font-size: 0.84rem;
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.report-pq-said {
+  display: grid;
+  grid-template-columns: minmax(0, 7.25rem) minmax(0, 1fr);
+  align-items: baseline;
+  gap: 0.2rem 0.9rem;
+  min-width: 0;
+  margin: 0;
+}
+
+.report-pq-word {
+  font-size: 1.05rem;
+  font-weight: 750;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+  color: var(--ink);
+}
+.report-pq-yes .report-pq-word  { color: var(--link); }
+.report-pq-open .report-pq-word { font-weight: 650; color: var(--ink-faint); }
+
+.report-pq-line {
+  min-width: 0;
+  font-size: 0.86rem;
+  line-height: 1.45;
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+
+.report-pq-more {
+  justify-self: start;
+  font-size: 0.82rem;
+  font-weight: 650;
+  text-decoration: none;
+}
+.report-pq-more:hover { text-decoration: underline; }
+
+/* Narrow, each row stacks: the check, then its answer with the sentence
+   under it. */
+@container (max-width: 34rem) {
+  .report-pq-row { grid-template-columns: minmax(0, 1fr); gap: 0.15rem; }
+  .report-pq-said { grid-template-columns: minmax(0, 1fr); }
+}
+
 /* How to fix a finding: what to do, then configuration to copy, a block per
    server or record, each with its own copy button. */
 .report-fix {
@@ -6057,6 +6173,11 @@ button.overview-name:focus-visible { outline: 2px solid var(--tool); outline-off
 .overview-kept { display: block; margin-top: 0.125rem; font-size: 0.75rem; color: var(--ink-faint); }
 .overview-watched { white-space: nowrap; color: var(--ink-soft); }
 .overview-watched:not(:first-child)::before { content: "\00a0\00b7\00a0"; color: var(--ink-faint); }
+/* Post-quantum, beside Watched daily: in the accent where every check that
+   measured it said yes, which nothing graded wears, and plain otherwise. */
+.overview-pq { white-space: nowrap; color: var(--ink-soft); }
+.overview-pq-yes { color: var(--link); font-weight: 600; }
+.overview-pq:not(:first-child)::before { content: "\00a0\00b7\00a0"; color: var(--ink-faint); font-weight: 400; }
 
 /* A name under a domain hangs from it: a line from under the domain's name
    down to each name under it, turning in at the name, and no rule between
