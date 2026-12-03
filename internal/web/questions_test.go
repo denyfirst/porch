@@ -64,7 +64,7 @@ func TestThePageAsksTheQuestionsTheRulesAnswer(t *testing.T) {
 		`if (unanswered && unanswered.includes(q.concern)) return false;`,
 		`return Boolean(data.withheld && unanswered);`,
 		`questionsSay(frame, firstOf);`,
-		`if (f.fix && f.fix.steps) main.appendChild(reportFix(f.fix, target, open));`,
+		`if (f.fix && f.fix.steps) main.appendChild(reportFix(f.fix, target));`,
 	} {
 		if !strings.Contains(src, want) {
 			t.Errorf("app.js does not contain %s", want)

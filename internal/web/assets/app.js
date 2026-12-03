@@ -2542,10 +2542,14 @@ function questionAnswer(q, reading, found) {
   if (found.length) {
     const worst = found.reduce((a, b) => ((VERDICT_ORDER[b.verdict] || 0) > (VERDICT_ORDER[a.verdict] || 0) ? b : a));
     const verdict = VERDICTS.includes(worst.verdict) ? worst.verdict : "weak";
-    return { verdict, answer: q.says[verdict] || q.says.weak, worst, count: found.length, graded, missing };
+    return { verdict, answer: q.says[verdict] || q.says.weak, worst, count: found.length, graded, missing, partial: false };
   }
-  if (!graded.length) return { verdict: "ungraded", answer: "Not established", worst: null, count: 0, graded, missing };
-  return { verdict: "strong", answer: q.says.strong, worst: null, count: 0, graded, missing };
+  if (!graded.length) return { verdict: "ungraded", answer: "Not established", worst: null, count: 0, graded, missing, partial: false };
+  // A good answer that rests on part of what reads it is one in part: a check
+  // that reads the question could not measure it (R4, R25). A finding is
+  // certain whatever else could not be measured, so only a good answer is.
+  // Decided here, once, for the report's cards and the Overview's cells.
+  return { verdict: "strong", answer: q.says.strong, worst: null, count: 0, graded, missing, partial: missing.length > 0 };
 }
 
 // questionsSay fills the five cards from what has arrived so far. firstOf
@@ -2585,11 +2589,24 @@ function questionsSay(frame, firstOf) {
       if (id) {
         const more = el("a", "report-question-more", said.count === 1 ? "How to fix it" : "How to fix them");
         more.href = "#" + id;
+        // The fixes are folded, so the one this leads to is opened on the way.
+        more.addEventListener("click", () => {
+          const fix = document.querySelector("#" + id + " details.report-fix");
+          if (fix) fix.open = true;
+        });
         card.appendChild(more);
       }
     } else if (said.verdict === "ungraded") {
       why.textContent = labels(said.missing) + " could not measure it, so no answer is given.";
     } else {
+      // In part, said beside the answer, as the Overview draws it with a
+      // ring: a green Yes over a check that measured nothing read as the
+      // whole answer (reported 2026-12-03).
+      if (said.partial) {
+        card.classList.add("report-question-partial");
+        answer.appendChild(document.createTextNode(" "));
+        answer.appendChild(el("span", "report-question-part", "in part"));
+      }
       why.textContent = "No rule broken in what " + labels(said.graded) + " read." +
         (said.missing.length ? " " + labels(said.missing) + " could not measure it." : "");
     }
@@ -2714,15 +2731,17 @@ function fixFill(text, target) {
 
 // reportFix is how to put one finding right: what to do, and configuration
 // for the servers and records it applies to, with the domain filled in.
-// Folded, except for the finding at the top of the list.
+// Folded, every one. The first was open until v0.43.2, which put one fix open
+// and the next closed between two findings of the same weight, and read as a
+// difference between them (reported 2026-12-03). A question card's "How to
+// fix it" opens the one it leads to.
 //
 // Nothing here writes to the clipboard, which every process on the machine
 // can read and which some systems send off it: with the domain filled in, an
 // example says which host was asked about (TestTheReportIsOfferedInOneFormatOnly).
 // A click selects the whole example, and the reader copies it themselves.
-function reportFix(fix, target, open) {
+function reportFix(fix, target) {
   const box = el("details", "report-fix");
-  if (open) box.open = true;
   box.appendChild(el("summary", "report-fix-title", "How to fix"));
   box.appendChild(el("p", "report-fix-steps", fixFill(fix.steps, target)));
   for (const example of Array.isArray(fix.examples) ? fix.examples : []) {
@@ -3195,6 +3214,11 @@ function reportTally(frame) {
     frame.say.textContent = "Checking: " + done + " of " + total + " done.";
   } else if (insecure) {
     frame.say.textContent = insecure === 1 ? "1 thing is insecure." : insecure + " things are insecure.";
+  } else if (weak && (unrun || ungraded)) {
+    // A check that did not run or graded nothing found nothing insecure
+    // because it looked at nothing (R4): said of what was graded, as the
+    // sentence for no rule broken already was (reported 2026-12-03).
+    frame.say.textContent = "Nothing insecure in what could be graded.";
   } else if (weak) {
     frame.say.textContent = "Nothing is insecure.";
   } else if (unrun || ungraded) {
@@ -3236,7 +3260,7 @@ function reportTally(frame) {
     return;
   }
   items.forEach((item, i) => {
-    const node = reportItem(item.f, item.entry, frame.target, i === 0);
+    const node = reportItem(item.f, item.entry, frame.target);
     node.id = "report-finding-" + (i + 1);
     if (item.f.concern && !firstOf.has(item.f.concern)) firstOf.set(item.f.concern, node.id);
     frame.todo.appendChild(node);
@@ -3248,14 +3272,14 @@ function reportTally(frame) {
 // reportItem is one broken rule, in the list of what needs doing: its
 // severity, what the rule says, which check found it and the documents it
 // rests on.
-function reportItem(f, entry, target, open) {
+function reportItem(f, entry, target) {
   const item = el("article", "report-item " + verdictClass("report-item", f.verdict));
   item.appendChild(el("span", "stamp stamp-small " + verdictClass("stamp", f.verdict), f.verdict || "finding"));
 
   const main = el("div", "report-item-main");
   main.appendChild(el("h3", "report-item-title", f.title || "Untitled finding"));
   if (f.rationale) main.appendChild(el("p", "report-item-body", f.rationale));
-  if (f.fix && f.fix.steps) main.appendChild(reportFix(f.fix, target, open));
+  if (f.fix && f.fix.steps) main.appendChild(reportFix(f.fix, target));
 
   const from = el("p", "report-item-from");
   const check = el("a", "report-item-check", entry.spec.label);
@@ -3984,6 +4008,29 @@ if (consoleForm) {
   for (const box of consoleForm.querySelectorAll("input[name='check']")) box.addEventListener("change", consoleRunSays);
 }
 
+// The run bar is held at the window's foot by the stylesheet; this marks
+// when it is, so it lifts off the form only then. Held means its bottom sits
+// at the gap the stylesheet leaves, which a root one pixel short of that gap
+// sees as not wholly inside. Measured again when the window changes size,
+// because the gap is in rems and, on a phone, the home bar's inset.
+if (consoleForm && "IntersectionObserver" in window) {
+  const bar = consoleForm.querySelector(".composer-run");
+  if (bar) {
+    let seen = null;
+    const watch = () => {
+      if (seen) seen.disconnect();
+      const gap = parseFloat(getComputedStyle(bar).bottom) || 0;
+      seen = new IntersectionObserver(([e]) => {
+        bar.classList.toggle("composer-run-held",
+          e.intersectionRatio < 1 && e.boundingClientRect.bottom > e.rootBounds.bottom);
+      }, { rootMargin: "0px 0px " + -Math.ceil(gap + 1) + "px 0px", threshold: [0, 1] });
+      seen.observe(bar);
+    };
+    watch();
+    window.addEventListener("resize", watch, { passive: true });
+  }
+}
+
 if (consoleForm && domainChoices && consoleHost) {
   const suffix = document.getElementById("host-suffix");
   const says = document.getElementById("host-says");
@@ -4109,6 +4156,12 @@ if (consoleForm) {
 
       // Awaited one at a time on purpose. See the note above.
       const frame = reportFrame(consoleResults, target, CHECK_ORDER, chosen);
+      // To the report as it starts, as the demonstration's form does: the
+      // button is at the foot of a long form, and the report below it
+      // filled in out of sight, so nothing said a check had started
+      // (reported 2026-12-03).
+      const still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      consoleResults.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "start" });
       const says = document.getElementById("console-run-says");
       for (const [i, entry] of frame.entries.entries()) {
         if (run.signal.aborted) {
@@ -4719,8 +4772,7 @@ function overviewAnswers(newest, unopened) {
     // ring rather than a dot: a check that reads the question could not
     // measure it, and Open shows which (R4, R25). A finding is certain
     // whatever else could not be measured.
-    const partial = !said.worst && said.verdict !== "ungraded" && said.missing.length > 0;
-    return { q, verdict: said.verdict, partial, answer: said.answer, why };
+    return { q, verdict: said.verdict, partial: said.partial, answer: said.answer, why };
   });
 }
 
