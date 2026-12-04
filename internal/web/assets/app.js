@@ -2181,6 +2181,14 @@ async function check(target, spec, extra, signal) {
   return body;
 }
 
+// resultInView goes to where a page's one check draws, as it starts: Names
+// sat its list below the domains and the button, and List drew it out of
+// sight, as New check did until v0.43.2 (reported 2026-12-03).
+function resultInView() {
+  const still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  result.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "start" });
+}
+
 if (form) form.addEventListener("submit", async event => {
   event.preventDefault();
 
@@ -2204,6 +2212,7 @@ if (form) form.addEventListener("submit", async event => {
   if (CHECK_ORDER.includes(CHECK_NAME)) {
     try {
       const frame = reportFrame(result, domainOnly(target), [CHECK_NAME], [CHECK_NAME]);
+      resultInView();
       await reportRun(frame, frame.entries[0], () => check(target, CHECK, asked()));
     } finally {
       button.disabled = false;
@@ -2213,6 +2222,7 @@ if (form) form.addEventListener("submit", async event => {
   }
 
   show(el("p", "working", CHECK.working));
+  resultInView();
 
   try {
     const data = await check(target, CHECK, asked());
