@@ -165,3 +165,24 @@ func TestThePrivacyPageNamesEveryWordAVisitIsCountedUnder(t *testing.T) {
 		}
 	}
 }
+
+// The page says the days stay on the server, because they do: the endpoint
+// drops them. A page that called them public would promise readers a figure
+// they cannot fetch, and one that dropped the sentence would leave "the counts
+// are public" covering a figure that is not.
+func TestThePrivacyPageSaysTheDaysAreNotPublished(t *testing.T) {
+	body, err := assets.ReadFile("assets/privacy.html")
+	if err != nil {
+		t.Fatalf("reading the privacy page: %v", err)
+	}
+	page := strings.ToLower(strings.Join(strings.Fields(string(body)), " "))
+
+	for _, phrase := range []string{
+		"these figures stay on this server for us and are not published",
+		"the counts, except the visits by day, are public",
+	} {
+		if !strings.Contains(page, phrase) {
+			t.Errorf("the privacy page no longer says %q", phrase)
+		}
+	}
+}

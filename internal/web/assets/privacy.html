@@ -51,7 +51,8 @@
         hacker_news, reddit, lobsters, github, linkedin, x, or other. The word
         is all that is kept. Your address, your browser and the page you came
         from are read to choose it and then forgotten. Crawlers, link previews
-        and monitors are not counted, so the figure is a floor.</li>
+        and monitors are not counted, so the figure is a floor. These figures
+        stay on this server for us and are not published.</li>
       <li><strong>The latest report</strong> of each check for each of our
         hosts, in memory: for a minute, or fifteen for the mail and DNS
         checks, which ask other people&rsquo;s servers. And the certificate
@@ -64,10 +65,9 @@
     </ul>
 
     <p>
-      That is the whole record. The counts are public at
-      <code>/api/v1/stats</code> and change at most once a minute, so they
-      cannot be used to time a scan. A day is published only once it has
-      ended, so it cannot be used to time a visit.
+      That is the whole record. The counts, except the visits by day, are
+      public at <code>/api/v1/stats</code> and change at most once a minute, so
+      they cannot be used to time a scan.
     </p>
 
     <p>
