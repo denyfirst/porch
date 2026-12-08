@@ -1127,6 +1127,33 @@ demonstration is public by design and keeps nothing to seal.
 `TestASignInAddressIsForgottenOnceItsAllowanceRefills`,
 `TestThePrivacyPageSaysWhatIsKept`
 
+### P7 — The demonstration counts visits by day as words and numbers, never as visitors
+
+The demonstration keeps a year of figures by day: how many checks ran, how
+many pages a browser opened, and where those visits came from as one word
+from a fixed list. The address, the browser and the referring page are read
+to choose the word and dropped. Crawlers, link previews, monitors, prefetches
+and anything but a page a browser opened are not counted. The days are
+written to the stats file for the operator and are never served. An
+installation keeps no days and counts no visits.
+
+*Enforced in:* `internal/httpapi.Server.KeepDays`,
+`internal/httpapi.Server.CountVisits`, `internal/httpapi.visitSource`,
+`internal/httpapi.refererSource`, `internal/httpapi.restoreDays`,
+`internal/httpapi.counters.publicSnapshot`, `cmd/porchd.run` (only when
+`demo.Enabled`)
+
+*Guarded by:* `TestADayIsKeptOnlyWhereDaysAreKept`,
+`TestDaysAreNeverPublished`,
+`TestAVisitIsCountedOnlyForAPageABrowserOpened`,
+`TestAVisitIsCountedUnderOneWordForWhereItCameFrom`,
+`TestNothingAboutAVisitorIsKept`, `TestRestoreKeepsOnlyDaysThisBuildWouldWrite`,
+`TestAYearOfDaysIsKept`, `TestAClockPutBackKeepsTheDaysInOrder`,
+`TestSnapshotsThatDifferInADayAreNotEqual`, `TestOnlyKnownSourcesAreCounted`,
+`TestThePrivacyPageNamesEveryWordAVisitIsCountedUnder`,
+`TestThePrivacyPageSaysTheDaysAreNotPublished`,
+`TestThePrivacyPageDescribesEveryPublishedFigure`
+
 ## Correctness of the report
 
 ### R1 — Verdicts come from the policy package and name their version

@@ -595,6 +595,13 @@ func run() int {
 		api.ReadHostCertificates(&certnames.Reader{Timeout: *requestTimeout})
 	}
 
+	// The demonstration keeps a year of its figures by day, and an
+	// installation keeps none. Before the restore, so that the days in the
+	// file are read back rather than dropped.
+	if demo.Enabled {
+		api.KeepDays()
+	}
+
 	if *statsFile != "" {
 		if snapshot, err := loadStats(*statsFile); err == nil {
 			api.RestoreStats(snapshot)
@@ -704,7 +711,14 @@ func run() int {
 		Register:          *namesPassive,
 		ReadsCertificates: *namesReadCertificates,
 	})
-	root.Handle("/", web.Handler())
+	// The demonstration counts the pages browsers open, by day and by where
+	// the visit came from, and nothing about who opened them
+	// (httpapi.CountVisits). An installation counts no visits.
+	pages := web.Handler()
+	if demo.Enabled {
+		pages = api.CountVisits(pages)
+	}
+	root.Handle("/", pages)
 
 	// On the demonstration, a request for one of the organisation's names,
 	// which denyfirst/site answers since v0.37.0, is refused here — the API
