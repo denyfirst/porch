@@ -93,34 +93,32 @@ func TestADayIsKeptOnlyWhereDaysAreKept(t *testing.T) {
 	}
 }
 
-// A day is published only once it has ended. A figure that still moves can
-// be polled, and a poll that sees a page count go up names the minute somebody
-// opened a page.
-func TestOnlyFinishedDaysArePublished(t *testing.T) {
+// The days stay on the server, in the stats file, and are never served. They
+// tell a visitor nothing, and the maintainer decided on 2026-12-08 that a count
+// of visits by day is the operator's alone.
+func TestDaysAreNeverPublished(t *testing.T) {
 	now := time.Date(2026, 12, 8, 23, 50, 0, 0, time.UTC)
 	s := dailyServer(&now)
 
 	s.counts.record(checkTLS, policy.Strong)
 	visit(s, opened("/", "none", ""))
 
-	if days := s.counts.publicSnapshot().Days; len(days) != 0 {
-		t.Errorf("today was published while it still moves: %+v", days)
-	}
-	if day := todayOf(t, s); day.Pages != 1 {
-		t.Errorf("the live figures, which only this process reads, hold %+v; a restart would lose today", day)
-	}
-
 	now = now.Add(20 * time.Minute)
 	visit(s, opened("/", "none", ""))
 
-	days := s.counts.publicSnapshot().Days
-	if len(days) != 1 || days[0].Date != "2026-12-08" || days[0].Pages != 1 || days[0].Scans != 1 {
-		t.Fatalf("published %+v, want the finished day 2026-12-08 alone, with one page and one scan", days)
+	if days := s.counts.publicSnapshot().Days; days != nil {
+		t.Errorf("the endpoint's figures carry days: %+v", days)
+	}
+	body := statsBody(t, s)
+	if _, found := body["days"]; found {
+		t.Errorf("/api/v1/stats serves the days: %v", body["days"])
 	}
 
-	body := statsBody(t, s)
-	if _, found := body["days"]; !found {
-		t.Error("/api/v1/stats does not carry the finished days")
+	days := s.Stats().Days
+	if len(days) != 2 || days[0].Date != "2026-12-08" || days[0].Pages != 1 || days[0].Scans != 1 ||
+		days[1].Date != "2026-12-09" || days[1].Pages != 1 {
+		t.Errorf("the figures the stats file is written from hold %+v, want both days; "+
+			"a restart would lose them", days)
 	}
 }
 
@@ -289,9 +287,12 @@ func TestNothingAboutAVisitorIsKept(t *testing.T) {
 				t.Errorf("the figures hold %q: %s", leak, body)
 			}
 		}
-		if !strings.Contains(body, `"other":1`) {
-			t.Errorf("the visit was not counted under other: %s", body)
-		}
+	}
+	if !strings.Contains(string(live), `"other":1`) {
+		t.Errorf("the visit was not counted under other: %s", live)
+	}
+	if strings.Contains(string(published), `"days"`) {
+		t.Errorf("the published figures carry the days: %s", published)
 	}
 }
 

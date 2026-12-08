@@ -188,10 +188,9 @@ type Snapshot struct {
 	// numbers: how many checks ran, how many pages a browser opened, and where
 	// those visits came from, as one word from sourceNames.
 	//
-	// The endpoint publishes finished days only. Today's entry is written to
-	// disk with the rest, because a restart must not lose it, and is
-	// published once the day has ended, so a figure that moves cannot be
-	// read as the moment somebody visited.
+	// The days are written to the stats file for the operator and never
+	// served: publicSnapshot drops them. The field is part of Snapshot only
+	// because the file is a Snapshot.
 	Days []Day `json:"days,omitempty"`
 }
 
@@ -431,7 +430,10 @@ func (c *counters) publicSnapshot() Snapshot {
 
 	if c.publishedAt.IsZero() || now.Sub(c.publishedAt) >= publishInterval {
 		c.published = c.snapshotLocked()
-		c.published.Days = finishedDays(c.published.Days, now.UTC().Format(time.DateOnly))
+		// The days stay with the operator and are never served. They tell a
+		// visitor nothing, and a count of visits by day that anybody can read
+		// is one more thing to watch the service by (decided 2026-12-08).
+		c.published.Days = nil
 		c.publishedAt = now
 	}
 	return c.published

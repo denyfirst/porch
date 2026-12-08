@@ -261,18 +261,6 @@ func withinAYear(days []Day, today string) []Day {
 	return slices.Delete(days, 0, old)
 }
 
-// finishedDays returns the days before today. Today's entry is the one
-// figure that still moves, so it is left out of what is published.
-func finishedDays(days []Day, today string) []Day {
-	var out []Day
-	for _, day := range days {
-		if day.Date < today {
-			out = append(out, day)
-		}
-	}
-	return out
-}
-
 // restoreDays takes the days from a file as this build would have written
 // them: real dates no later than today and within a year, each date once,
 // sources from sourceNames only, in date order. A file edited by hand, or
