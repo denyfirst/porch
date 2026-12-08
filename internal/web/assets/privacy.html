@@ -43,6 +43,15 @@
         began.</li>
       <li><strong>Refusals.</strong> How many requests were turned away and for
         which reason. The reasons name causes, never people.</li>
+      <li><strong>Visits, by day.</strong> For each of the last 365 days: how
+        many checks ran, how many pages a browser opened, and where those
+        visits came from, counted under one of these words: direct (an address
+        typed, a bookmark, or a link opened from an app or a mail), internal (a
+        link on these pages), denyfirst, google, bing, duckduckgo, yandex,
+        hacker_news, reddit, lobsters, github, linkedin, x, or other. The word
+        is all that is kept. Your address, your browser and the page you came
+        from are read to choose it and then forgotten. Crawlers, link previews
+        and monitors are not counted, so the figure is a floor.</li>
       <li><strong>The latest report</strong> of each check for each of our
         hosts, in memory: for a minute, or fifteen for the mail and DNS
         checks, which ask other people&rsquo;s servers. And the certificate
@@ -57,7 +66,8 @@
     <p>
       That is the whole record. The counts are public at
       <code>/api/v1/stats</code> and change at most once a minute, so they
-      cannot be used to time a scan.
+      cannot be used to time a scan. A day is published only once it has
+      ended, so it cannot be used to time a visit.
     </p>
 
     <p>

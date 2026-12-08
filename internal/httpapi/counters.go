@@ -178,6 +178,36 @@ type Snapshot struct {
 
 	// Since is the date counting began, so a total can be read as a rate.
 	Since string `json:"since,omitempty"`
+
+	// Days holds a year of figures, one entry per day, oldest first. Only the
+	// demonstration keeps them (Server.KeepDays); an installation has none.
+	//
+	// A total since August says whether anybody came at all, not whether more
+	// came this week than last, and that second question is the one a project
+	// deciding where to spend its time has to answer. A day is still only
+	// numbers: how many checks ran, how many pages a browser opened, and where
+	// those visits came from, as one word from sourceNames.
+	//
+	// The endpoint publishes finished days only. Today's entry is written to
+	// disk with the rest, because a restart must not lose it, and is
+	// published once the day has ended, so a figure that moves cannot be
+	// read as the moment somebody visited.
+	Days []Day `json:"days,omitempty"`
+}
+
+// Day is one day's figures on the demonstration.
+//
+// A day nothing happened on has no entry, so a gap reads as zero.
+type Day struct {
+	Date string `json:"date"`
+
+	// Scans counts every check that ran, whichever check it was.
+	Scans uint64 `json:"scans"`
+
+	// Pages counts pages a browser opened, and From says where each of those
+	// visits came from. Keys come from sourceNames and nowhere else.
+	Pages uint64            `json:"pages"`
+	From  map[string]uint64 `json:"from,omitempty"`
 }
 
 // Equal compares two snapshots.
@@ -196,7 +226,8 @@ func (s Snapshot) Equal(other Snapshot) bool {
 		s.TodayDate == other.TodayDate &&
 		s.Since == other.Since &&
 		maps.Equal(s.Refused, other.Refused) &&
-		maps.Equal(s.Checks, other.Checks)
+		maps.Equal(s.Checks, other.Checks) &&
+		daysEqual(s.Days, other.Days)
 }
 
 // counters accumulates the numbers above.
@@ -222,6 +253,9 @@ type counters struct {
 
 	mu   sync.Mutex
 	data Snapshot
+
+	// daily says whether figures are also kept by day (Server.KeepDays).
+	daily bool
 
 	// published is what the endpoint serves, refreshed at most once per
 	// publishInterval.
@@ -285,6 +319,10 @@ func (c *counters) record(check string, verdict policy.Verdict) {
 		counts.Ungraded++
 	}
 	c.data.Checks[check] = counts
+
+	if c.daily {
+		c.dayLocked(today).Scans++
+	}
 }
 
 // The keys in Snapshot.Checks, spelled once.
@@ -347,6 +385,7 @@ func (c *counters) snapshotLocked() Snapshot {
 	out := c.data
 	out.Refused = maps.Clone(c.data.Refused)
 	out.Checks = maps.Clone(c.data.Checks)
+	out.Days = cloneDays(c.data.Days)
 
 	if out.TodayDate != today {
 		// The stored figures belong to a day that has ended.
@@ -392,6 +431,7 @@ func (c *counters) publicSnapshot() Snapshot {
 
 	if c.publishedAt.IsZero() || now.Sub(c.publishedAt) >= publishInterval {
 		c.published = c.snapshotLocked()
+		c.published.Days = finishedDays(c.published.Days, now.UTC().Format(time.DateOnly))
 		c.publishedAt = now
 	}
 	return c.published
@@ -456,12 +496,21 @@ func (c *counters) restore(s Snapshot) {
 		c.data.Since = s.Since
 	}
 
+	today := c.now().UTC().Format(time.DateOnly)
+
+	// Days are taken only where they are kept, and only as restoreDays
+	// admits them: a file from the demonstration read by an installation
+	// must not make the installation publish the demonstration's visits.
+	c.data.Days = nil
+	if c.daily {
+		c.data.Days = restoreDays(s.Days, today)
+	}
+
 	// The daily figures are kept only if the file belongs to the current day.
 	//
 	// Every check's, not only the one at the top. A restart the morning after
 	// a busy night would otherwise report yesterday's web scans as today's,
 	// which is the one thing a figure named "today" must not do.
-	today := c.now().UTC().Format(time.DateOnly)
 	if s.TodayDate == today {
 		c.data.TodayDate = s.TodayDate
 		return
