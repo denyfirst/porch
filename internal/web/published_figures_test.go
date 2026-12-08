@@ -2,6 +2,8 @@ package web
 
 import (
 	"reflect"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -34,6 +36,11 @@ var describedOnThePrivacyPage = map[string]string{
 	"refused":    "how many requests were turned away and for which reason",
 	"checks":     "each check keeps its own block",
 	"policy":     "naming the rules that graded them",
+	"days":       "visits, by day",
+	"date":       "for each of the last 365 days",
+	"scans":      "how many checks ran",
+	"pages":      "how many pages a browser opened",
+	"from":       "where those visits came from",
 }
 
 // publishedFigures are the JSON names a reader of /api/v1/stats can see, taken
@@ -44,6 +51,7 @@ func publishedFigures() map[string]bool {
 	for _, t := range []reflect.Type{
 		reflect.TypeOf(httpapi.Snapshot{}),
 		reflect.TypeOf(httpapi.CheckCounts{}),
+		reflect.TypeOf(httpapi.Day{}),
 	} {
 		for i := 0; i < t.NumField(); i++ {
 			tag := t.Field(i).Tag.Get("json")
@@ -112,5 +120,48 @@ func TestThePrivacyPageStillClaimsThatIsTheWholeRecord(t *testing.T) {
 	if !strings.Contains(page, "/api/v1/stats") {
 		t.Error("the privacy page no longer names the address the figures are served at, so a " +
 			"reader has no way to check the list against the thing itself")
+	}
+}
+
+// Every word a visit can be counted under is named on the page, and the page
+// names no word the service does not count under.
+//
+// A visit's origin is kept as one of these words and nothing else, which is
+// the claim that lets the page say the address it came from is forgotten.
+// A word added to the list and not to the page would be a figure published
+// under a name no reader was told about.
+func TestThePrivacyPageNamesEveryWordAVisitIsCountedUnder(t *testing.T) {
+	body, err := assets.ReadFile("assets/privacy.html")
+	if err != nil {
+		t.Fatalf("reading the privacy page: %v", err)
+	}
+	page := strings.ToLower(strings.Join(strings.Fields(string(body)), " "))
+
+	start := strings.Index(page, "counted under one of these words:")
+	end := strings.Index(page, "the word is all that is kept")
+	if start < 0 || end < start {
+		t.Fatal("the privacy page no longer lists the words a visit is counted under")
+	}
+	listed := page[start:end]
+
+	for _, word := range httpapi.Sources() {
+		if !strings.Contains(listed, word) {
+			t.Errorf("a visit can be counted under %q and the privacy page does not say so", word)
+		}
+	}
+
+	// Each word on the page, read back as the words between commas, is one
+	// the service counts under.
+	listed = strings.TrimPrefix(listed, "counted under one of these words:")
+	listed = regexp.MustCompile(`\([^)]*\)`).ReplaceAllString(listed, "")
+	listed = strings.NewReplacer(", or ", ", ", ".", "").Replace(listed)
+	for _, item := range strings.Split(listed, ",") {
+		word := strings.Fields(strings.TrimSpace(item))
+		if len(word) == 0 {
+			continue
+		}
+		if !slices.Contains(httpapi.Sources(), word[0]) {
+			t.Errorf("the privacy page names %q as a word a visit is counted under, and no visit is", word[0])
+		}
 	}
 }
