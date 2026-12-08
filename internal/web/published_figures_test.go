@@ -182,7 +182,7 @@ func TestThePrivacyPageSaysTheDaysAreNotPublished(t *testing.T) {
 		"the counts, except the visits by day, are public",
 		// The day's totals leave the server once, to us, and the page says
 		// where they go rather than leaving a third party unnamed.
-		"once a day the previous day&rsquo;s totals reach us in the server&rsquo;s daily check, through telegram",
+		"once a day the previous day&rsquo;s totals are sent to us through telegram",
 	} {
 		if !strings.Contains(page, phrase) {
 			t.Errorf("the privacy page no longer says %q", phrase)
