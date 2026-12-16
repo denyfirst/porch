@@ -1291,7 +1291,10 @@ in `internal/scan.checkReceipts`
 `TestTheTransparencyJoinChecksTheReceipts`,
 `TestAListNamingTooManyLogsIsRefused`, `TestThePoisonExtensionIsRemovedToo`,
 `TestAReceiptNamingAnotherHashIsUnsupported`,
-`TestCheckExitsOneWhenTheLogsChanged`
+`TestCheckExitsOneWhenTheLogsChanged`,
+`TestAMoveAmongTheStatesThatCountAsksForNothing`,
+`TestAChangeThatCanMoveAVerdictAsksForARefresh`,
+`TestOnlyTheStatesThatCountAreQuiet`
 
 ### R3d — A limit of this scanner's network is not a fault of the server
 

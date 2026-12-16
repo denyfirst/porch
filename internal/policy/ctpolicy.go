@@ -143,12 +143,12 @@ func JudgeChromeCT(receipts []CTReceipt, lifetime time.Duration, listDate string
 			continue
 		}
 		if r.InHandshake {
-			if current(r.State) {
+			if CountsNow(r.State) {
 				handshake = append(handshake, r)
 			}
 			continue
 		}
-		if current(r.State) || (r.State == "retired" && !earliest.IsZero() && !r.Since.IsZero() && earliest.Before(r.Since)) {
+		if CountsNow(r.State) || (r.State == "retired" && !earliest.IsZero() && !r.Since.IsZero() && earliest.Before(r.Since)) {
 			embedded = append(embedded, r)
 		}
 	}
@@ -169,8 +169,11 @@ func JudgeChromeCT(receipts []CTReceipt, lifetime time.Duration, listDate string
 	return out
 }
 
-// current is whether a log in this state counts at the time of checking.
-func current(state string) bool {
+// CountsNow is whether a log in this state counts at the time of checking:
+// qualified, usable and read-only do, and nothing else does. A log moving
+// among those three moves no verdict, which is how the CT log list refresh
+// tells a change worth a refresh from one that is not.
+func CountsNow(state string) bool {
 	switch state {
 	case "usable", "qualified", "readonly":
 		return true
@@ -192,7 +195,7 @@ func diversity(rs []CTReceipt) (logs, operators int, inUse bool) {
 			seenOp[r.Operator] = true
 			operators++
 		}
-		if current(r.State) {
+		if CountsNow(r.State) {
 			inUse = true
 		}
 	}
