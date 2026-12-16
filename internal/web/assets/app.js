@@ -5776,6 +5776,11 @@ const RELEASE_FINGERPRINT = "SHA256:ut6bginhZ4lZINMSXNDv3vJ6fyvmDHhtnoBJH0/Nr9Y"
 const RELEASE_PAGE = "https://github.com/denyfirst/porch/releases/";
 const RELEASE_LABEL = "org.opencontainers.image.source=https://github.com/denyfirst/porch";
 const RELEASE_IMAGE = "ghcr.io/denyfirst/porch";
+// The signed list is the release's and Porch's: it names the compose file and
+// the release's porchd exactly once each, as whole lines. The same key signs
+// every denyfirst product's list, and sha256sum --ignore-missing passes over
+// any file a list does not name. The same program as docs/self-host.md's.
+const RELEASE_LIST_CHECK = "'NF == 2 && length($1) == 64 && $1 !~ /[^0-9a-f]/ { n[$2]++ } END { exit !(n[\"docker-compose.yml\"] == 1 && n[\"porchd_\" v \"_linux_amd64\"] == 1) }'";
 
 // The lines, as pieces a terminal would colour: [class, text], or text.
 function updateCommands(version) {
@@ -5795,7 +5800,7 @@ function updateCommands(version) {
     [C("if"), " ", C("ssh-keygen"), " ", F("-Y"), " verify ", F("-f"), " " + dir + "/allowed_signers ",
       F("-I"), " releases@denyfirst.dev ", F("-n"), " file ", F("-s"), " " + dir + "/SHA256SUMS.sig ",
       O("<"), " " + dir + "/SHA256SUMS ", O("&&"), " ",
-      C("grep"), " ", F("-qF"), " ", S("'_" + version + "_'"), " " + dir + "/SHA256SUMS ", O("&&"), " ",
+      C("awk"), " ", F("-v"), " v=", S("'" + version + "'"), " ", S(RELEASE_LIST_CHECK), " " + dir + "/SHA256SUMS ", O("&&"), " ",
       O("("), C("cd"), " " + dir + " ", O("&&"), " ", C("sha256sum"), " ", F("--ignore-missing"), " ", F("-c"), " SHA256SUMS", O(")"),
       O(";"), " ", C("then"), " ",
       C("cp"), " " + dir + "/docker-compose.yml docker-compose.yml ", O("&&"), " ",

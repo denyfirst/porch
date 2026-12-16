@@ -80,7 +80,7 @@ the compose file is the only thing a server has to check.
    mkdir -p porch && cd porch
    for f in docker-compose.yml SHA256SUMS SHA256SUMS.sig; do curl -fsSLO "https://github.com/denyfirst/porch/releases/download/${V}/${f}"; done
    echo 'releases@denyfirst.dev ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDD7Ie9zRf76RynH052/Abkv5k2nzosQd2DihyQMixVR' > allowed_signers
-   ssh-keygen -Y verify -f allowed_signers -I releases@denyfirst.dev -n file -s SHA256SUMS.sig < SHA256SUMS && grep -qF "_${V}_" SHA256SUMS && sha256sum --ignore-missing -c SHA256SUMS || { rm -f docker-compose.yml; echo 'STOP: docker-compose.yml did not verify and was removed'; }
+   ssh-keygen -Y verify -f allowed_signers -I releases@denyfirst.dev -n file -s SHA256SUMS.sig < SHA256SUMS && awk -v v="${V}" 'NF == 2 && length($1) == 64 && $1 !~ /[^0-9a-f]/ { n[$2]++ } END { exit !(n["docker-compose.yml"] == 1 && n["porchd_" v "_linux_amd64"] == 1) }' SHA256SUMS && sha256sum --ignore-missing -c SHA256SUMS || { rm -f docker-compose.yml; echo 'STOP: docker-compose.yml did not verify and was removed'; }
    rm -f allowed_signers SHA256SUMS SHA256SUMS.sig
    ```
 
@@ -95,7 +95,11 @@ the compose file is the only thing a server has to check.
    replace the other. The release is named rather than taken from GitHub's
    *latest* for the same reason: a signature says who made a release, not
    that it is the newest, so a redirect moved to an older release would pass
-   it. The `grep` checks that the signed list is `V`'s.
+   it. The `awk` checks that the signed list is `V`'s and Porch's: that it
+   names the compose file and `porchd_V_linux_amd64` exactly once each, as
+   whole lines. The same key signs every denyfirst product's list, and
+   `sha256sum --ignore-missing` passes over any file a list does not name, so
+   neither the signature nor `sha256sum` says that on its own.
    [`verify.md`](verify.md) says what each part proves.
 
 3. Make the data directory for the user the container runs as, and start it.
@@ -204,15 +208,15 @@ cd ~/porch
 grep -qs 'ghcr.io/denyfirst/porch@sha256:' docker-compose.yml && mkdir -p "update-${V}"
 for f in docker-compose.yml SHA256SUMS SHA256SUMS.sig; do curl -fsSL -o "update-${V}/${f}" "https://github.com/denyfirst/porch/releases/download/${V}/${f}"; done
 echo 'releases@denyfirst.dev ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDD7Ie9zRf76RynH052/Abkv5k2nzosQd2DihyQMixVR' > "update-${V}/allowed_signers"
-if ssh-keygen -Y verify -f "update-${V}/allowed_signers" -I releases@denyfirst.dev -n file -s "update-${V}/SHA256SUMS.sig" < "update-${V}/SHA256SUMS" && grep -qF "_${V}_" "update-${V}/SHA256SUMS" && (cd "update-${V}" && sha256sum --ignore-missing -c SHA256SUMS); then cp "update-${V}/docker-compose.yml" docker-compose.yml && sudo docker compose up -d && rm -r "update-${V}" && sudo docker image prune -a -f --filter label=org.opencontainers.image.source=https://github.com/denyfirst/porch; else rm -rf "update-${V}"; echo "STOP: ${V} did not verify; its download was removed and nothing was changed"; fi
+if ssh-keygen -Y verify -f "update-${V}/allowed_signers" -I releases@denyfirst.dev -n file -s "update-${V}/SHA256SUMS.sig" < "update-${V}/SHA256SUMS" && awk -v v="${V}" 'NF == 2 && length($1) == 64 && $1 !~ /[^0-9a-f]/ { n[$2]++ } END { exit !(n["docker-compose.yml"] == 1 && n["porchd_" v "_linux_amd64"] == 1) }' "update-${V}/SHA256SUMS" && (cd "update-${V}" && sha256sum --ignore-missing -c SHA256SUMS); then cp "update-${V}/docker-compose.yml" docker-compose.yml && sudo docker compose up -d && rm -r "update-${V}" && sudo docker image prune -a -f --filter label=org.opencontainers.image.source=https://github.com/denyfirst/porch; else rm -rf "update-${V}"; echo "STOP: ${V} did not verify; its download was removed and nothing was changed"; fi
 ```
 
 The first line goes to `~/porch`, where the install puts it; if yours is
 elsewhere, change that line. The second goes on only where the compose file
 is Porch's, so run anywhere else, in another project's folder included,
 nothing is fetched and nothing is changed. They fetch into a folder of their
-own, check the signature, that the signed list is `V`'s and not an older
-release's, and the compose file's digest. Only then is the new compose file put in place
+own, check the signature, that the signed list is `V`'s and Porch's, not an
+older release's or another product's, and the compose file's digest. Only then is the new compose file put in place
 of the one in use. Each line is safe on its own: a pasted line runs whether or
 not the one before it worked, and nothing beside the compose file in use is
 written until the last one has verified. If anything does not verify, the last
