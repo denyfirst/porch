@@ -33,7 +33,7 @@ func TestTheInstallFetchesTheReleaseThatServesThePage(t *testing.T) {
 	got := installCommand(t, "v1.2.3")
 	for _, want := range []string{
 		`curl -fsSLO "https://github.com/denyfirst/porch/releases/download/v1.2.3/${f}"`,
-		`< SHA256SUMS && grep -qF "_v1.2.3_" SHA256SUMS && sha256sum --ignore-missing -c SHA256SUMS || { rm -f docker-compose.yml;`,
+		`< SHA256SUMS && awk -v v="v1.2.3" 'NF == 2 && length($1) == 64 && $1 !~ /[^0-9a-f]/ { n[$2]++ } END { exit !(n["docker-compose.yml"] == 1 && n["porchd_" v "_linux_amd64"] == 1) }' SHA256SUMS && sha256sum --ignore-missing -c SHA256SUMS || { rm -f docker-compose.yml;`,
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("the install does not carry %q:\n%s", want, got)
@@ -45,7 +45,7 @@ func TestTheInstallFetchesTheReleaseThatServesThePage(t *testing.T) {
 
 	// A build that is not a release does not invent one.
 	plain := installCommand(t, "")
-	if !strings.Contains(plain, "releases/latest/download/${f}") || strings.Contains(plain, "grep") {
+	if !strings.Contains(plain, "releases/latest/download/${f}") || strings.Contains(plain, "awk") {
 		t.Errorf("a build that is no release names one:\n%s", plain)
 	}
 }
@@ -96,6 +96,8 @@ func TestTheBannerSaysWhenItsReleaseWasFound(t *testing.T) {
 // two can be held to the same commands line for line.
 func asGuide(page string) string {
 	page = strings.ReplaceAll(page, "{{if .Release}}download/{{.Release}}{{else}}latest/download{{end}}", "download/${V}")
-	return strings.ReplaceAll(page, `{{if .Release}}<span class="t-c">grep</span> <span class="t-f">-qF</span> <span class="t-s">"_{{.Release}}_"</span> SHA256SUMS <span class="t-o">&amp;&amp;</span> {{end}}`,
-		`<span class="t-c">grep</span> <span class="t-f">-qF</span> <span class="t-s">"_${V}_"</span> SHA256SUMS <span class="t-o">&amp;&amp;</span> `)
+	page = strings.ReplaceAll(page, `{{if .Release}}<span class="t-c">awk</span> <span class="t-f">-v</span> v=<span class="t-s">"{{.Release}}"</span>`,
+		`<span class="t-c">awk</span> <span class="t-f">-v</span> v=<span class="t-s">"${V}"</span>`)
+	return strings.ReplaceAll(page, `SHA256SUMS <span class="t-o">&amp;&amp;</span> {{end}}<span class="t-c">sha256sum</span>`,
+		`SHA256SUMS <span class="t-o">&amp;&amp;</span> <span class="t-c">sha256sum</span>`)
 }
