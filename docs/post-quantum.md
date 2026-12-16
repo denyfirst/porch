@@ -35,7 +35,10 @@ refusal.
 
 **Mail**, at each mail server: no extra connection. The STARTTLS conversation
 offers what a modern sender offers, the hybrid groups first and X25519 beside
-them, and the report keeps the group each server chose. A server that
+them, and the report keeps the group each server chose. Porch sets that list
+itself rather than taking Go's default, so a Go release does not change what
+it offers: Go 1.27.5's default would have sent P-384 where browsers and mail
+servers send X25519. A server that
 negotiates TLS 1.2 chose none. A server that was not reached, or did not
 encrypt, is not measured, and is counted apart.
 
