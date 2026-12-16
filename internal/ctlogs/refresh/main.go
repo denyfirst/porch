@@ -2,7 +2,7 @@
 // Google's signature over it, and writes it where internal/ctlogs carries it.
 //
 //	go run ./internal/ctlogs/refresh          # fetch, verify, write
-//	go run ./internal/ctlogs/refresh -check   # fetch, verify, compare; exit 1 if the logs changed
+//	go run ./internal/ctlogs/refresh -check   # fetch, verify, compare; exit 1 if a verdict could change
 //
 // Not part of any release: it lives under internal/, and scripts/build.sh builds
 // porch-scan and porchd and nothing else.
@@ -21,6 +21,13 @@
 // published list is regenerated often with a new version and timestamp and no
 // change to any log, and an issue every day saying nothing had changed would be
 // an issue nobody reads.
+//
+// For the same reason it asks for a refresh only when a verdict could change: a
+// log added or gone, or a log moving into or out of the states that count now
+// (policy.CountsNow). A log moving among qualified, usable and read-only counts
+// the same in each, so it is listed and exits 0. Chrome moves a dozen logs that
+// way every few weeks; the refreshes of 2 and 16 December 2026 were nothing
+// else, and each was an issue that changed no report.
 package main
 
 import (
@@ -32,9 +39,11 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/denyfirst/porch/internal/ctlogs"
+	"github.com/denyfirst/porch/internal/policy"
 )
 
 const (
@@ -107,8 +116,8 @@ func run() int {
 	return 0
 }
 
-// checkOutcome decides what -check reports and exits with: 0 when the logs are
-// the same, 1 when they differ. The workflow opens an issue on 1 and fails on
+// checkOutcome decides what -check reports and exits with: 0 when no verdict
+// could change, 1 when one could. The workflow opens an issue on 1 and fails on
 // anything else, so this is the number the whole weekly job turns on.
 //
 // A function so a test can hold it to that. Inside run it could not be seen, and
@@ -118,15 +127,57 @@ func checkOutcome(carriedVersion, publishedVersion string, added, removed []stri
 	if len(added) == 0 && len(removed) == 0 {
 		return 0, []string{fmt.Sprintf("the carried logs match the published list (version %s)", publishedVersion)}
 	}
+	plus, minus, moved := split(added, removed)
+	if len(plus) == 0 && len(minus) == 0 {
+		lines := []string{fmt.Sprintf("the published list (version %s) moves logs only among qualified, usable and "+
+			"read-only, which count alike; no verdict changes, so the carried list (version %s) stays", publishedVersion, carriedVersion)}
+		for _, line := range moved {
+			lines = append(lines, "  ~ "+line)
+		}
+		return 0, lines
+	}
 	lines := []string{fmt.Sprintf("the published list (version %s) differs from the carried one (version %s)",
 		publishedVersion, carriedVersion)}
-	for _, line := range added {
+	for _, line := range plus {
 		lines = append(lines, "  + "+line)
 	}
-	for _, line := range removed {
+	for _, line := range minus {
 		lines = append(lines, "  - "+line)
 	}
+	for _, line := range moved {
+		lines = append(lines, "  ~ "+line)
+	}
 	return 1, lines
+}
+
+// split sorts a difference into what could change a verdict and what could
+// not. plus and minus keep Difference's lines for a log added, gone, or moving
+// into or out of the states that count now; moved is "id old -> new" for a log
+// that only moved among them.
+func split(added, removed []string) (plus, minus, moved []string) {
+	was := map[string]string{}
+	for _, line := range removed {
+		id, state, _ := strings.Cut(line, " ")
+		was[id] = state
+	}
+	quiet := map[string]bool{}
+	for _, line := range added {
+		id, state, _ := strings.Cut(line, " ")
+		old, ok := was[id]
+		if ok && policy.CountsNow(old) && policy.CountsNow(state) {
+			quiet[id] = true
+			moved = append(moved, id+" "+old+" -> "+state)
+			continue
+		}
+		plus = append(plus, line)
+	}
+	for _, line := range removed {
+		id, _, _ := strings.Cut(line, " ")
+		if !quiet[id] {
+			minus = append(minus, line)
+		}
+	}
+	return plus, minus, moved
 }
 
 var errTooLarge = errors.New("the response is larger than a log list should be")
