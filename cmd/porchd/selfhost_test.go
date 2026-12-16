@@ -641,7 +641,7 @@ func TestAServerHoldsTheReleaseAndNothingElse(t *testing.T) {
 	// newest, so GitHub's latest is not taken.
 	fetch := []string{
 		`for f in docker-compose.yml SHA256SUMS SHA256SUMS.sig; do curl -fsSLO "https://github.com/denyfirst/porch/releases/download/${V}/${f}"; done`,
-		`ssh-keygen -Y verify -f allowed_signers -I releases@denyfirst.dev -n file -s SHA256SUMS.sig < SHA256SUMS && grep -qF "_${V}_" SHA256SUMS && sha256sum --ignore-missing -c SHA256SUMS || { rm -f docker-compose.yml; echo 'STOP: docker-compose.yml did not verify and was removed'; }`,
+		`ssh-keygen -Y verify -f allowed_signers -I releases@denyfirst.dev -n file -s SHA256SUMS.sig < SHA256SUMS && awk -v v="${V}" 'NF == 2 && length($1) == 64 && $1 !~ /[^0-9a-f]/ { n[$2]++ } END { exit !(n["docker-compose.yml"] == 1 && n["porchd_" v "_linux_amd64"] == 1) }' SHA256SUMS && sha256sum --ignore-missing -c SHA256SUMS || { rm -f docker-compose.yml; echo 'STOP: docker-compose.yml did not verify and was removed'; }`,
 		// Which only the check needs (TestTheInstallKeepsOnlyTheComposeFile).
 		`rm -f allowed_signers SHA256SUMS SHA256SUMS.sig`,
 	}
@@ -655,8 +655,10 @@ func TestAServerHoldsTheReleaseAndNothingElse(t *testing.T) {
 		body := repoFile(t, path)
 		if strings.HasSuffix(path, ".html") {
 			body = strings.ReplaceAll(body, "{{if .Release}}download/{{.Release}}{{else}}latest/download{{end}}", "download/${V}")
-			body = strings.ReplaceAll(body, `{{if .Release}}<span class="t-c">grep</span> <span class="t-f">-qF</span> <span class="t-s">"_{{.Release}}_"</span> SHA256SUMS <span class="t-o">&amp;&amp;</span> {{end}}`,
-				`grep -qF "_${V}_" SHA256SUMS &amp;&amp; `)
+			body = strings.ReplaceAll(body, `{{if .Release}}<span class="t-c">awk</span> <span class="t-f">-v</span> v=<span class="t-s">"{{.Release}}"</span>`,
+				`<span class="t-c">awk</span> <span class="t-f">-v</span> v=<span class="t-s">"${V}"</span>`)
+			body = strings.ReplaceAll(body, `SHA256SUMS <span class="t-o">&amp;&amp;</span> {{end}}<span class="t-c">sha256sum</span>`,
+				`SHA256SUMS <span class="t-o">&amp;&amp;</span> <span class="t-c">sha256sum</span>`)
 			body = html.UnescapeString(regexp.MustCompile(`<[^>]*>`).ReplaceAllString(body, ""))
 		}
 		lines := map[string]bool{}
@@ -907,8 +909,8 @@ func TestTheGuideNamesTheReleaseItInstalls(t *testing.T) {
 	}
 	for _, want := range []string{
 		`curl -fsSLO "https://github.com/denyfirst/porch/releases/download/${V}/${f}"`,
-		`< SHA256SUMS && grep -qF "_${V}_" SHA256SUMS && sha256sum --ignore-missing -c SHA256SUMS || { rm -f docker-compose.yml;`,
-		`grep -qF "_${V}_" "update-${V}/SHA256SUMS"`,
+		`< SHA256SUMS && awk -v v="${V}" 'NF == 2 && length($1) == 64 && $1 !~ /[^0-9a-f]/ { n[$2]++ } END { exit !(n["docker-compose.yml"] == 1 && n["porchd_" v "_linux_amd64"] == 1) }' SHA256SUMS && sha256sum --ignore-missing -c SHA256SUMS || { rm -f docker-compose.yml;`,
+		`< "update-${V}/SHA256SUMS" && awk -v v="${V}" 'NF == 2 && length($1) == 64 && $1 !~ /[^0-9a-f]/ { n[$2]++ } END { exit !(n["docker-compose.yml"] == 1 && n["porchd_" v "_linux_amd64"] == 1) }' "update-${V}/SHA256SUMS" && (cd`,
 	} {
 		if !strings.Contains(doc, want) {
 			t.Errorf("docs/self-host.md does not carry %q", want)

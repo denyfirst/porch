@@ -99,8 +99,8 @@ func TestTheBannerUsesOnlyAVersionThatIsAReleaseName(t *testing.T) {
 	if !strings.Contains(cmds, `S("\"" + dir + "/${f}\"")`) || strings.Contains(cmds, `"-fsSLO"`) {
 		t.Error("the download writes beside the compose file in use rather than into its own folder")
 	}
-	if !strings.Contains(cmds, `C("grep"), " ", F("-qF"), " ", S("'_" + version + "_'")`) {
-		t.Error("the commands do not check the signed list is this version's, so an older signed release could be installed")
+	if !strings.Contains(cmds, `C("awk"), " ", F("-v"), " v=", S("'" + version + "'"), " ", S(RELEASE_LIST_CHECK)`) {
+		t.Error("the commands do not check the signed list is this version's and Porch's, so an older release or another product's signed list could be installed")
 	}
 }
 

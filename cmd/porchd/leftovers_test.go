@@ -27,7 +27,8 @@ import (
 // reaches GitHub, the release key or a real Docker.
 var standIns = map[string]string{
 	// Writes what -o names, or the URL's last part for -O, with a signed
-	// list that names the release the URL does.
+	// list that names the release the URL does: Porch's, or with
+	// PORCH_TEST_LIST another one the same key could have signed.
 	"curl": `out=""; url=""
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -40,7 +41,13 @@ done
 [ -n "$out" ] || out="${url##*/}"
 v=$(printf '%s\n' "$url" | sed -n 's#.*/download/\([^/]*\)/.*#\1#p')
 case "$url" in
-  */SHA256SUMS) printf 'aa  porchd_%s_linux_amd64\nbb  docker-compose.yml\n' "$v" > "$out" ;;
+  */SHA256SUMS)
+    case "$PORCH_TEST_LIST" in
+      other-product) printf '%064d  keybash_%s_linux_amd64\n%064d  docker-compose.yml\n' 1 "$v" 2 ;;
+      longer-name) printf '%064d  porchd_%s_linux_amd64.old\n%064d  docker-compose.yml\n' 1 "$v" 2 ;;
+      twice) printf '%064d  porchd_%s_linux_amd64\n%064d  docker-compose.yml\n%064d  docker-compose.yml\n' 1 "$v" 2 3 ;;
+      *) printf '%064d  porchd_%s_linux_amd64\n%064d  docker-compose.yml\n' 1 "$v" 2 ;;
+    esac > "$out" ;;
   *) printf 'served %s %s\n' "$v" "${url##*/}" > "$out" ;;
 esac`,
 	"ssh-keygen": `[ "$PORCH_TEST_SIGNATURE" = good ] && { echo 'Good "file" signature'; exit 0; }
@@ -57,6 +64,7 @@ exit 0`,
 type guideRun struct {
 	signature string // "good" or anything else
 	up        string // "fails", or anything else for a start that works
+	list      string // "", Porch's; or other-product, longer-name, twice
 }
 
 // run runs lines in dir as a pasted block runs: one after another, each
@@ -78,6 +86,7 @@ func (g guideRun) run(t *testing.T, dir, lines string) []string {
 		"PORCH_TEST_SIGNATURE=" + g.signature,
 		"PORCH_TEST_UP=" + g.up,
 		"PORCH_TEST_DOCKER=" + dockerLog,
+		"PORCH_TEST_LIST=" + g.list,
 	}
 	out, _ := cmd.CombinedOutput()
 	t.Logf("%s", out)
@@ -169,6 +178,51 @@ func TestTheInstallKeepsOnlyTheComposeFile(t *testing.T) {
 		if got := entries(t, filepath.Join(root, "porch")); !slices.Equal(got, c.want) {
 			t.Errorf("signature %s: the installation's directory holds %q, want %q", c.signature, got, c.want)
 		}
+	}
+}
+
+// One key signs every denyfirst product's list, so a good signature over a
+// list that names a docker-compose.yml says only that denyfirst signed it.
+// The lines install from a list only when it names the compose file and this
+// release's porchd exactly once each, as whole lines: another product's list
+// that names a compose file of its own and a binary of this version, a list
+// that names porchd only inside a longer name, and one that names the compose
+// file twice each leave nothing to start, and an update leaves the compose
+// file in use as it was.
+func TestOnlyPorchsOwnListIsInstalled(t *testing.T) {
+	needSh(t)
+	install := named(t, guideBlock(t, "mkdir -p porch && cd porch"), "v9.9.9")
+	update := named(t, guideBlock(t, `mkdir -p "update-${V}"`), "v9.9.9")
+	const inUse = "image: ghcr.io/denyfirst/porch@sha256:aaaa\n"
+	for _, list := range []string{"other-product", "longer-name", "twice"} {
+		root := t.TempDir()
+		(guideRun{signature: "good", list: list}).run(t, root, install)
+		if got := entries(t, filepath.Join(root, "porch")); len(got) != 0 {
+			t.Errorf("%s: the install kept %q from a list that is not this release's", list, got)
+		}
+
+		home := t.TempDir()
+		dir := filepath.Join(home, "porch")
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "docker-compose.yml"), []byte(inUse), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		asked := (guideRun{signature: "good", list: list}).run(t, home, update)
+		if asked[0] != "" {
+			t.Errorf("%s: the update asked Docker %q from a list that is not this release's", list, asked)
+		}
+		if b, err := os.ReadFile(filepath.Join(dir, "docker-compose.yml")); err != nil || string(b) != inUse {
+			t.Errorf("%s: the compose file in use was replaced from a list that is not this release's", list)
+		}
+	}
+
+	// And Porch's own list still installs.
+	root := t.TempDir()
+	(guideRun{signature: "good"}).run(t, root, install)
+	if got := entries(t, filepath.Join(root, "porch")); !slices.Equal(got, []string{"docker-compose.yml"}) {
+		t.Errorf("Porch's own list did not install: the directory holds %q", got)
 	}
 }
 

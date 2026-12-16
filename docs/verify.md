@@ -75,8 +75,15 @@ they liked, and the signature would confirm only that the attacker had access.
 ```sh
 curl -fsSLO "https://github.com/denyfirst/porch/releases/download/${V}/porch-scan_${V}_linux_amd64"
 
+awk -v f="porch-scan_${V}_linux_amd64" 'NF == 2 && $2 == f && length($1) == 64 && $1 !~ /[^0-9a-f]/ { n++ } END { exit n != 1 }' SHA256SUMS && echo "the list names porch-scan_${V}_linux_amd64 once"
 sha256sum --ignore-missing -c SHA256SUMS
 ```
+
+The first line checks that the list names this release's binary exactly once,
+as a whole line, and prints so. The same key signs every denyfirst product's
+list, and `sha256sum --ignore-missing` passes over any file a list does not
+name, so without it a signed list of another product's would pass beside a
+binary it does not mention.
 
 On macOS, `shasum -a 256 --ignore-missing -c SHA256SUMS`.
 
