@@ -354,6 +354,31 @@ type PostQuantum struct {
 	Reason string `json:"reason,omitempty"`
 }
 
+// OfferedGroups are the key exchanges Porch's web probe offers when it is not
+// asking about particular groups: the groups browsers and mail servers offer.
+// They are listed here rather than left to Go's default, which a Go release
+// may change: Go 1.27.5 put P-384 ahead of X25519 and made a default client's
+// first key share P-384 instead of X25519, which no browser sends, so a
+// server without a post-quantum group would have been reported with P-384
+// while it gives the people who use it X25519.
+//
+// With a list set, Go sends key shares for X25519MLKEM768 and for X25519, as
+// browsers do, and lists the rest. Go puts the groups in an order of its own
+// whatever the order here, so the list says which groups are offered, not in
+// what order; a server choosing among the shares it was sent, as most do,
+// takes the one a browser's would. It is the set Go 1.27.4 offered by
+// default. The same list is in internal/smtptls, and
+// TestBothProbesOfferTheSameGroups holds the two together.
+var OfferedGroups = []tls.CurveID{
+	tls.X25519MLKEM768,
+	tls.SecP256r1MLKEM768,
+	tls.SecP384r1MLKEM1024,
+	tls.X25519,
+	tls.CurveP256,
+	tls.CurveP384,
+	tls.CurveP521,
+}
+
 // postQuantumGroups are the key exchanges this probe puts on the table, in the
 // order Go offers them: the three hybrids, which pair ML-KEM with a classical
 // group so that recovering the key means breaking both, and ML-KEM-1024 alone.
@@ -1029,6 +1054,7 @@ func (p *Prober) handshake(ctx context.Context, host, port string, version uint1
 	if len(suites) > 0 {
 		cfg.CipherSuites = suites
 	}
+	cfg.CurvePreferences = OfferedGroups
 	if len(groups) > 0 {
 		// Offering only the groups asked about is how a question gets a
 		// plain answer: the server either takes one of them or says no, with

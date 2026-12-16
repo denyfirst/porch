@@ -236,9 +236,10 @@ func TestAnExchangerOfferingSTARTTLSIsUpgradedAndJudged(t *testing.T) {
 
 // The group the key was agreed over is kept, so a report can say whether an
 // exchanger takes a post-quantum one when a sender offers it. The client offers
-// what Go offers by default, which puts the hybrids first: an exchanger that
-// takes one is reported with it, and one that knows only classical groups with
-// the classical group it chose.
+// OfferedGroups, which puts the hybrids first and sends an X25519 share beside
+// X25519MLKEM768's, as browsers and mail servers do: an exchanger that takes
+// the hybrid is reported with it, and one that knows only classical groups
+// with the classical group it chose, without a second round trip.
 func TestTheExchangersKeyExchangeIsKept(t *testing.T) {
 	for _, c := range []struct {
 		name   string
