@@ -1,7 +1,10 @@
 name: CT log list
 
 # Compares the certificate transparency logs internal/ctlogs carries with the
-# list Chrome publishes, and opens an issue when the logs have changed.
+# list Chrome publishes, and opens an issue when a change to them could move a
+# verdict: a log added or gone, or one moving into or out of the states that
+# count. A log moving among qualified, usable and read-only counts the same in
+# each; the job lists it in its log and asks for nothing (refresh/main.go).
 #
 # It does not update the list, and that is the design rather than a gap. Every
 # commit on a pull request must be signed by a key in .github/commit-signers
@@ -70,8 +73,9 @@ jobs:
 
           {
             echo "The list Chrome publishes names logs, or log states, that the copy in"
-            echo "internal/ctlogs does not. Receipts from those logs are reported as"
-            echo "unverifiable against the carried list until it is refreshed."
+            echo "internal/ctlogs does not, and they can change a verdict. Receipts"
+            echo "from those logs are judged against the carried list until it is"
+            echo "refreshed."
             echo
             echo "Refresh it on a machine that can sign the commit:"
             echo
@@ -91,8 +95,17 @@ jobs:
           existing="$(gh issue list --repo "${GITHUB_REPOSITORY}" --state open \
             --search "\"${title}\" in:title" --json number --jq '.[0].number // empty')"
 
+          # The same changes are not said again every week. Only the log lines
+          # are compared: the published version moves daily with no log changed.
+          logs() { grep -E '^  [-+~] ' || true; }
           if [ -n "${existing}" ]; then
-            gh issue comment "${existing}" --repo "${GITHUB_REPOSITORY}" --body-file body.md
+            last="$(gh issue view "${existing}" --repo "${GITHUB_REPOSITORY}" \
+              --json body,comments --jq '(.comments | last | .body) // .body')"
+            if [ "$(printf '%s\n' "${last}" | logs)" = "$(logs < body.md)" ]; then
+              echo "Issue #${existing} already says this; nothing added."
+            else
+              gh issue comment "${existing}" --repo "${GITHUB_REPOSITORY}" --body-file body.md
+            fi
           else
             gh issue create --repo "${GITHUB_REPOSITORY}" --title "${title}" --body-file body.md
           fi
