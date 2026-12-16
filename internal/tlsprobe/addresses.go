@@ -121,6 +121,7 @@ func (p *Prober) answerAt(ctx context.Context, host, port string, addr netip.Add
 		ServerName:         host,
 		MinVersion:         tls.VersionTLS10,
 		InsecureSkipVerify: true,
+		CurvePreferences:   OfferedGroups,
 	}
 	tlsConn := tls.Client(conn, cfg)
 	if err := tlsConn.HandshakeContext(ctx); err != nil {

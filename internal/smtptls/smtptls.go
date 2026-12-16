@@ -102,6 +102,31 @@ const (
 	connectTimeout = 8 * time.Second
 )
 
+// OfferedGroups are the key exchanges Porch's mail probe offers when it is not
+// asking about particular groups: the groups browsers and mail servers offer.
+// They are listed here rather than left to Go's default, which a Go release
+// may change: Go 1.27.5 put P-384 ahead of X25519 and made a default client's
+// first key share P-384 instead of X25519, which no browser sends, so a
+// server without a post-quantum group would have been reported with P-384
+// while it gives the people who use it X25519.
+//
+// With a list set, Go sends key shares for X25519MLKEM768 and for X25519, as
+// browsers do, and lists the rest. Go puts the groups in an order of its own
+// whatever the order here, so the list says which groups are offered, not in
+// what order; a server choosing among the shares it was sent, as most do,
+// takes the one a browser's would. It is the set Go 1.27.4 offered by
+// default. The same list is in internal/tlsprobe, and
+// TestBothProbesOfferTheSameGroups holds the two together.
+var OfferedGroups = []tls.CurveID{
+	tls.X25519MLKEM768,
+	tls.SecP256r1MLKEM768,
+	tls.SecP384r1MLKEM1024,
+	tls.X25519,
+	tls.CurveP256,
+	tls.CurveP384,
+	tls.CurveP521,
+}
+
 // Result is what one exchanger answered.
 //
 // Four states and never two, because each is a different sentence: not
@@ -334,6 +359,7 @@ func (p *Prober) Probe(ctx context.Context, host string) Result {
 		ServerName:         host,
 		MinVersion:         tls.VersionTLS10,
 		InsecureSkipVerify: true,
+		CurvePreferences:   OfferedGroups,
 	}
 	tlsConn := tls.Client(conn, cfg)
 	if err := tlsConn.HandshakeContext(ctx); err != nil {
