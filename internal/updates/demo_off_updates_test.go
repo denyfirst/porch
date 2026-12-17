@@ -374,3 +374,67 @@ func TestACheckIsTheDaysCheck(t *testing.T) {
 		t.Error("a check a day ago still counts as the day's")
 	}
 }
+
+func namespaceTestdata(t *testing.T, name string) []byte {
+	t.Helper()
+	body, err := os.ReadFile(filepath.Join("testdata", name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return body
+}
+
+// Each release has one namespace, by its version: "file" before
+// FirstNamespaced, Porch's own from it on, and the stricter of the two for
+// anything that is not a release name.
+func TestEachReleaseHasOneNamespace(t *testing.T) {
+	for v, want := range map[string]string{
+		"v0.27.1": "file", "v0.44.1": "file", "v0.45.0": "file", "v0.45.12": "file",
+		"v0.46.0": ReleaseNamespace, "v0.46.1": ReleaseNamespace, "v0.47.0": ReleaseNamespace, "v1.0.0": ReleaseNamespace,
+		"": ReleaseNamespace, "v0.46": ReleaseNamespace, "latest": ReleaseNamespace,
+	} {
+		if got := Namespace(v); got != want {
+			t.Errorf("Namespace(%q) = %q, want %q", v, got, want)
+		}
+	}
+	if ReleaseNamespace != "porch-release@denyfirst.dev" || FirstNamespaced != "v0.46.0" {
+		t.Errorf("the namespace is %q from %q; docs/self-host.md and app.js say porch-release@denyfirst.dev from v0.46.0",
+			ReleaseNamespace, FirstNamespaced)
+	}
+}
+
+// A list is read only in the namespace its version is signed in. A list
+// signed in "file" that names v0.46.0 is refused, and so is one signed in
+// Porch's namespace that names an earlier release, or in any other namespace.
+// Signed with a throwaway key whose private half was not kept.
+func TestAListIsReadOnlyInItsVersionsNamespace(t *testing.T) {
+	key := strings.Fields(string(namespaceTestdata(t, "namespace-key.pub")))[1]
+	cases := []struct{ list, signedIn, want string }{
+		{"v0.45.0", "file", "v0.45.0"},
+		{"v0.46.0", "porch-release", "v0.46.0"},
+		{"v0.46.0", "file", ""},
+		{"v0.45.0", "porch-release", ""},
+		{"v0.46.0", "git", ""},
+		{"v0.45.0", "git", ""},
+	}
+	for _, tc := range cases {
+		sums := namespaceTestdata(t, tc.list+".SHA256SUMS")
+		sig := namespaceTestdata(t, tc.list+"."+tc.signedIn+".sig")
+		c, _ := release(t, sums, sig)
+		c.key = key
+		got, err := c.Check(context.Background())
+		switch {
+		case tc.want != "" && (err != nil || got != tc.want):
+			t.Errorf("%s signed in %s read %q, %v; want %s", tc.list, tc.signedIn, got, err, tc.want)
+		case tc.want == "" && !errors.Is(err, ErrNotVerified):
+			t.Errorf("%s signed in %s read %q, %v; want it refused as not verified", tc.list, tc.signedIn, got, err)
+		}
+	}
+
+	// Without the throwaway key the same good list is refused: the release key
+	// did not sign it, so the cases above turn on the namespace alone.
+	c, _ := release(t, namespaceTestdata(t, "v0.46.0.SHA256SUMS"), namespaceTestdata(t, "v0.46.0.porch-release.sig"))
+	if _, err := c.Check(context.Background()); !errors.Is(err, ErrNotVerified) {
+		t.Errorf("a list the release key did not sign read %v", err)
+	}
+}

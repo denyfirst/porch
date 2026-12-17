@@ -205,3 +205,47 @@ func TestAnOldUpdateIsAskedAgainWhereTheDailyCheckIsOn(t *testing.T) {
 		}
 	}
 }
+
+// The banner's commands verify each release in the namespace it is signed
+// in, by the rule the check that found it uses (updates.Namespace): "file"
+// before v0.46.0, Porch's own from it on. For a namespaced release the key
+// line names the namespace too, so the key verifies nothing signed in
+// another. Lines that kept "file" for every release would refuse v0.46.0 and
+// every release after it; lines that took the namespace from anything but the
+// version would let the answer choose it.
+func TestTheUpdateCommandsVerifyInTheReleasesNamespace(t *testing.T) {
+	src := script(t)
+	if got := jsConst(t, src, "RELEASE_NAMESPACE"); got != updates.ReleaseNamespace {
+		t.Errorf("the commands verify in %q; porchd's check verifies in %q", got, updates.ReleaseNamespace)
+	}
+	if got := jsConst(t, src, "FIRST_NAMESPACED"); got != updates.FirstNamespaced {
+		t.Errorf("the commands change namespace at %q; porchd's check at %q", got, updates.FirstNamespaced)
+	}
+
+	rule := src[strings.Index(src, "function releaseNamespace("):strings.Index(src, "const RELEASE_LIST_CHECK =")]
+	for _, want := range []string{
+		`const v = RELEASE_NAME.test(version) ? version.slice(1).split(".").map(Number) : null;`,
+		`const first = FIRST_NAMESPACED.slice(1).split(".").map(Number);`,
+		`if (v[i] !== first[i]) return v[i] < first[i] ? "file" : RELEASE_NAMESPACE;`,
+		`return RELEASE_NAMESPACE;`,
+	} {
+		if !strings.Contains(rule, want) {
+			t.Errorf("releaseNamespace no longer has %s", want)
+		}
+	}
+
+	cmds := src[strings.Index(src, "function updateCommands("):strings.Index(src, "function drawCommands(")]
+	for _, want := range []string{
+		"const namespace = releaseNamespace(version);",
+		`const signer = namespace === "file" ? RELEASE_SIGNER : [who, 'namespaces="' + namespace + '"', ...key].join(" ");`,
+		`[C("echo"), " ", S("'" + signer + "'"), " ", O(">"), " " + dir + "/allowed_signers"],`,
+		`F("-I"), " releases@denyfirst.dev ", F("-n"), " " + namespace + " ", F("-s")`,
+	} {
+		if !strings.Contains(cmds, want) {
+			t.Errorf("updateCommands no longer has %s", want)
+		}
+	}
+	if strings.Contains(cmds, `F("-n"), " file "`) || strings.Contains(cmds, `S("'" + RELEASE_SIGNER + "'")`) {
+		t.Error("the commands still verify every release in file, with a key line that names no namespace")
+	}
+}

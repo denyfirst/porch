@@ -2269,10 +2269,10 @@ latest, and checks the signed list is that release's)
 ### S18 — A newer release is believed only signed, and installed only by its operator
 
 *Enforced in:* `internal/sshsig.Verify`, `internal/updates` (`Checker.Check`,
-`checkRedirect`, `LatestVersion`, `Settings`, `Service.Handler`),
-`cmd/porchd` (the update service is made only where there is a gate and no
-demonstration), `internal/web/assets/app.js` (`updateCommands`,
-`readUpdates`), `docs/self-host.md`
+`verified`, `Namespace`, `checkRedirect`, `LatestVersion`, `Settings`,
+`Service.Handler`), `cmd/porchd` (the update service is made only where there
+is a gate and no demonstration), `internal/web/assets/app.js`
+(`updateCommands`, `releaseNamespace`, `readUpdates`), `docs/self-host.md`
 
 *Guarded by:* `TestAReleaseSignatureVerifies`, `TestEverythingElseIsRefused`,
 `TestOnlyAnEd25519KeyIsAKey`, `FuzzVerify`,
@@ -2286,7 +2286,9 @@ demonstration), `internal/web/assets/app.js` (`updateCommands`,
 `TestTheUpdateCommandsCarryTheReleaseKey`,
 `TestTheBannerUsesOnlyAVersionThatIsAReleaseName`,
 `TestTheUpdatePartsAreOnTheirPages`, `TestTheBannerSaysWhenItsReleaseWasFound`,
-`TestAnOldUpdateIsAskedAgainWhereTheDailyCheckIsOn`
+`TestAnOldUpdateIsAskedAgainWhereTheDailyCheckIsOn`,
+`TestEachReleaseHasOneNamespace`, `TestAListIsReadOnlyInItsVersionsNamespace`,
+`TestTheUpdateCommandsVerifyInTheReleasesNamespace`
 
 ### S19 — An installation keeps its compose file and its data, and nothing it fetched to check them
 
