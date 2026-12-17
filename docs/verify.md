@@ -37,7 +37,7 @@ curl -fsSLO "https://github.com/denyfirst/porch/releases/download/${V}/SHA256SUM
 ssh-keygen -Y verify \
   -f .allowed_signers \
   -I releases@denyfirst.dev \
-  -n file \
+  -n porch-release@denyfirst.dev \
   -s SHA256SUMS.sig \
   < SHA256SUMS
 ```
@@ -45,25 +45,44 @@ ssh-keygen -Y verify \
 A pass prints:
 
 ```
-Good "file" signature for releases@denyfirst.dev with ED25519 key SHA256:ut6bginhZ4lZINMSXNDv3vJ6fyvmDHhtnoBJH0/Nr9Y
+Good "porch-release@denyfirst.dev" signature for releases@denyfirst.dev with ED25519 key SHA256:ut6bginhZ4lZINMSXNDv3vJ6fyvmDHhtnoBJH0/Nr9Y
 ```
 
 Anything else means stop. A missing signature, a key that does not match, or a
 modified list are all the same answer.
 
-**From v0.46.0, releases are signed in `porch-release@denyfirst.dev`.** Until
-then every denyfirst product signed its list in the namespace `file`, so a good
-signature said only that denyfirst had signed *some* list. A namespace of
-Porch's own says the list is Porch's. For v0.46.0 and later, the line above
-says `-n porch-release@denyfirst.dev`, and a pass prints `Good
-"porch-release@denyfirst.dev" signature`. A release before v0.46.0 is checked
-in `file`, as above, and is never signed in both.
+**Releases from v0.46.0 on are signed in `porch-release@denyfirst.dev`.** The
+same key signs every denyfirst product's list, and until v0.45.0 all of them
+were signed in the namespace `file`, so a good signature said only that
+denyfirst had signed *some* list. A namespace of Porch's own says the list is
+Porch's, and `.allowed_signers` trusts the key for that namespace alone: with
+it, a signature in any other namespace does not verify. No release is signed
+in both.
 
 Porch's own update check knows this from v0.45.0. An installation running
 v0.44.1 or earlier checks every release in `file`, so it says v0.46.0 and
 later do not verify, and the commands its New check shows stop. That is the
-namespace, not a changed release: check it by hand as above, in the new
-namespace, before believing either answer.
+namespace, not a changed release: check it by hand as above before believing
+either answer.
+
+### Releases before v0.46.0
+
+They are signed in `file`, and the key file on `main` no longer verifies that
+namespace. Take the key file from the release's own tag, which names the same
+key, and check in `file`:
+
+```sh
+curl -fsSL -o .allowed_signers "https://raw.githubusercontent.com/denyfirst/porch/${V}/.allowed_signers"
+
+ssh-keygen -Y verify \
+  -f .allowed_signers \
+  -I releases@denyfirst.dev \
+  -n file \
+  -s SHA256SUMS.sig \
+  < SHA256SUMS
+```
+
+A pass prints `Good "file" signature`, with the same fingerprint.
 
 **Releases before v0.25.1 carry their list and no binaries.** Every one of
 them checked names nobody had proven, so on 2026-10-01 their binaries were

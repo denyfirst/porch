@@ -2245,6 +2245,7 @@ latest, and checks the signed list is that release's)
 `TestTheImageHasNoBaseSystem`, `TestTheComposeFileTakesAwayWhatItSays`,
 `TestAnEmptyTrustStoreStopsTheServiceStarting`,
 `TestSelfHostChecksTheSignatureTheWayVerifyMdDoes`,
+`TestEveryCheckOfThisReleaseNamesPorchsNamespace`,
 `TestTheSelfHostingPageIsReachableAndItsLinksResolve`
 
 ### S17 — The image a server runs is the one the release signed

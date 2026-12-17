@@ -151,7 +151,7 @@ jobs:
           ssh-keygen -Y verify \
             -f .allowed_signers \
             -I releases@denyfirst.dev \
-            -n file \
+            -n porch-release@denyfirst.dev \
             -s published/SHA256SUMS.sig \
             < published/SHA256SUMS
 
