@@ -51,6 +51,20 @@ Good "file" signature for releases@denyfirst.dev with ED25519 key SHA256:ut6bgin
 Anything else means stop. A missing signature, a key that does not match, or a
 modified list are all the same answer.
 
+**From v0.46.0, releases are signed in `porch-release@denyfirst.dev`.** Until
+then every denyfirst product signed its list in the namespace `file`, so a good
+signature said only that denyfirst had signed *some* list. A namespace of
+Porch's own says the list is Porch's. For v0.46.0 and later, the line above
+says `-n porch-release@denyfirst.dev`, and a pass prints `Good
+"porch-release@denyfirst.dev" signature`. A release before v0.46.0 is checked
+in `file`, as above, and is never signed in both.
+
+Porch's own update check knows this from v0.45.0. An installation running
+v0.44.1 or earlier checks every release in `file`, so it says v0.46.0 and
+later do not verify, and the commands its New check shows stop. That is the
+namespace, not a changed release: check it by hand as above, in the new
+namespace, before believing either answer.
+
 **Releases before v0.25.1 carry their list and no binaries.** Every one of
 them checked names nobody had proven, so on 2026-10-01 their binaries were
 withdrawn and each was titled as withdrawn (N9). Each keeps its tag,

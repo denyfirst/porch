@@ -8,7 +8,8 @@
 // SHA256SUMS.sig, checks the signature with the release key compiled into
 // this binary (the key in .allowed_signers; a test holds the two equal), and
 // reads the version from the names the signed list carries. The version is
-// the only thing taken from the network, and only once the list verifies.
+// the only thing taken from the network, and only once the list verifies, in
+// the namespace that version is signed in (Namespace).
 //
 // It never downloads a release, never runs a command, and never writes to
 // this binary or to anything outside its one settings file. Updating stays a
@@ -28,6 +29,7 @@ package updates
 
 import (
 	"context"
+	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/tls"
 	"crypto/x509"
@@ -51,6 +53,26 @@ import (
 // releases@denyfirst.dev line in .allowed_signers. Compiled in rather than
 // fetched: a key fetched beside the files it vouches for vouches for nothing.
 const ReleaseKey = "AAAAC3NzaC1lZDI1NTE5AAAAIDD7Ie9zRf76RynH052/Abkv5k2nzosQd2DihyQMixVR"
+
+// ReleaseNamespace is the namespace Porch's releases are signed in from
+// FirstNamespaced on. Until then every denyfirst product signed its list in
+// "file", so a good signature said only that denyfirst had signed some list;
+// a namespace of Porch's own says the list is Porch's.
+const ReleaseNamespace = "porch-release@denyfirst.dev"
+
+// FirstNamespaced is the first release signed in ReleaseNamespace. Every
+// release before it is signed in "file".
+const FirstNamespaced = "v0.46.0"
+
+// Namespace is the namespace a release is signed in: "file" before
+// FirstNamespaced, ReleaseNamespace from it on. Anything that is not a
+// release name gets ReleaseNamespace, the stricter of the two.
+func Namespace(release string) string {
+	if _, ok := parse(release); ok && Newer(release, FirstNamespaced) {
+		return "file"
+	}
+	return ReleaseNamespace
+}
 
 // Where the latest release's files are. GitHub answers with a redirect to
 // the release's own address and then to its file store.
@@ -99,6 +121,10 @@ type Checker struct {
 	// Base is where the files are fetched from. Empty means GitHub's latest
 	// release; tests point it elsewhere.
 	Base string
+
+	// key replaces ReleaseKey in this package's tests, which sign with a
+	// throwaway key. Nothing outside the package can set it.
+	key string
 }
 
 // Check returns the version the latest signed list names.
@@ -106,7 +132,11 @@ func (c *Checker) Check(ctx context.Context) (string, error) {
 	if demo.Enabled {
 		return "", ErrDemo
 	}
-	key, err := sshsig.ParseKey(ReleaseKey)
+	compiled := ReleaseKey
+	if c.key != "" {
+		compiled = c.key
+	}
+	key, err := sshsig.ParseKey(compiled)
 	if err != nil {
 		return "", ErrUnreadable
 	}
@@ -129,10 +159,29 @@ func (c *Checker) Check(ctx context.Context) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if sshsig.Verify(key, "file", sums, sig) != nil {
-		return "", ErrNotVerified
+	return verified(key, sums, sig)
+}
+
+// verified is the version a list names, once it verifies in the namespace that
+// version is signed in. The list is read only after its signature verifies in
+// one of the two, and then has to name a version signed in that one: a list
+// signed in "file" that names FirstNamespaced or later is refused, so from
+// then on nothing but Porch's own namespace makes a list a newer Porch.
+func verified(key ed25519.PublicKey, sums, sig []byte) (string, error) {
+	for _, namespace := range []string{ReleaseNamespace, "file"} {
+		if sshsig.Verify(key, namespace, sums, sig) != nil {
+			continue
+		}
+		v, err := LatestVersion(sums)
+		if err != nil {
+			return "", err
+		}
+		if Namespace(v) != namespace {
+			return "", ErrNotVerified
+		}
+		return v, nil
 	}
-	return LatestVersion(sums)
+	return "", ErrNotVerified
 }
 
 func (c *Checker) client() *http.Client {
