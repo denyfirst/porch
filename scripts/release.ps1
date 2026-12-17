@@ -94,6 +94,11 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
+# The namespace Porch's releases are signed in from v0.46.0, and the only one
+# .allowed_signers trusts the key for. Not a parameter: a release signed in
+# another namespace is one no installation from v0.45.0 on accepts.
+$Namespace = 'porch-release@denyfirst.dev'
+
 $repoRoot = Split-Path -Parent $PSScriptRoot
 Push-Location $repoRoot
 
@@ -427,8 +432,11 @@ the thing this check exists to avoid. Nothing was signed.
     # nobody checks in full; signing the list means one verification covers
     # every artifact, and the list itself is the record of what was released.
 
+    # In Porch's own namespace, which .allowed_signers trusts the key for and
+    # nothing else: every denyfirst product's list is signed by the same key,
+    # and until v0.45.0 all of them in "file".
     Write-Host "`nSigning SHA256SUMS" -ForegroundColor Cyan
-    ssh-keygen -Y sign -f $SigningKey -n file $checksums
+    ssh-keygen -Y sign -f $SigningKey -n $Namespace $checksums
     if ($LASTEXITCODE -ne 0) {
         Remove-Item -Force "$checksums.sig" -ErrorAction SilentlyContinue
         throw 'Signing failed.'
@@ -449,7 +457,7 @@ the thing this check exists to avoid. Nothing was signed.
         # commands. It is an operator-supplied parameter rather than anything
         # a stranger sends, which makes this cheap rather than urgent — and
         # cheap is not a reason to leave it.
-        cmd /c "ssh-keygen -Y verify -f `"$allowed`" -I `"$Identity`" -n file -s `"$checksums.sig`" < `"$checksums`""
+        cmd /c "ssh-keygen -Y verify -f `"$allowed`" -I `"$Identity`" -n `"$Namespace`" -s `"$checksums.sig`" < `"$checksums`""
         if ($LASTEXITCODE -ne 0) {
             # Removed, so that a signature nobody could verify is not there
             # for the upload to find.

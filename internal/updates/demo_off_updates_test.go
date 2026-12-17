@@ -34,13 +34,20 @@ func TestTheCompiledKeyIsTheReleaseKey(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// principal, options, type, key, comment: the key is the field after its
+	// type, and the options trust it for ReleaseNamespace alone.
 	for _, line := range strings.Split(string(body), "\n") {
-		if f := strings.Fields(line); len(f) >= 3 && f[0] == "releases@denyfirst.dev" && f[1] == "ssh-ed25519" {
-			if f[2] != ReleaseKey {
-				t.Errorf("the compiled key is not the key in .allowed_signers")
-			}
-			return
+		f := strings.Fields(line)
+		if len(f) < 4 || f[0] != "releases@denyfirst.dev" {
+			continue
 		}
+		if f[1] != `namespaces="`+ReleaseNamespace+`"` || f[2] != "ssh-ed25519" {
+			t.Errorf(".allowed_signers trusts the release key as %q, not for %s alone", strings.Join(f[1:3], " "), ReleaseNamespace)
+		}
+		if f[3] != ReleaseKey {
+			t.Errorf("the compiled key is not the key in .allowed_signers")
+		}
+		return
 	}
 	t.Fatal(".allowed_signers names no release key")
 }
