@@ -200,6 +200,18 @@ change what GitHub serves could keep a newer release from being shown, but not
 make an older one install: the commands check that the signed list is the
 named release's.
 
+Releases from v0.46.0 on are signed in `porch-release@denyfirst.dev`, Porch's
+own namespace, where every earlier one was signed in `file`, the namespace every
+denyfirst product used. From v0.45.0 the check and the commands New check
+shows know it: each release is verified in the namespace its version is signed
+in, and for v0.46.0 and later the key line the commands write names that
+namespace, so the key verifies nothing signed in another. A list signed in
+`file` that names v0.46.0 or later is refused. An installation running v0.44.1
+or earlier does not know it: its check says v0.46.0 does not verify, and its
+lines stop without changing anything. Update to v0.45.0 first, or use the
+lines in v0.46.0's own copy of this page. [`verify.md`](verify.md) says the
+same for checking by hand.
+
 By hand, with `V` set to the release you are moving to:
 
 ```sh

@@ -5780,12 +5780,29 @@ const RELEASE_IMAGE = "ghcr.io/denyfirst/porch";
 // the release's porchd exactly once each, as whole lines. The same key signs
 // every denyfirst product's list, and sha256sum --ignore-missing passes over
 // any file a list does not name. The same program as docs/self-host.md's.
+// The namespace a release is signed in: "file" before v0.46.0, Porch's own
+// from it on, as internal/updates.Namespace decides for the check that found
+// the release. The key line written for a namespaced release names it, so the
+// key verifies nothing signed in another namespace.
+const RELEASE_NAMESPACE = "porch-release@denyfirst.dev";
+const FIRST_NAMESPACED = "v0.46.0";
+function releaseNamespace(version) {
+  const v = RELEASE_NAME.test(version) ? version.slice(1).split(".").map(Number) : null;
+  const first = FIRST_NAMESPACED.slice(1).split(".").map(Number);
+  for (let i = 0; v && i < 3; i++) {
+    if (v[i] !== first[i]) return v[i] < first[i] ? "file" : RELEASE_NAMESPACE;
+  }
+  return RELEASE_NAMESPACE;
+}
 const RELEASE_LIST_CHECK = "'NF == 2 && length($1) == 64 && $1 !~ /[^0-9a-f]/ { n[$2]++ } END { exit !(n[\"docker-compose.yml\"] == 1 && n[\"porchd_\" v \"_linux_amd64\"] == 1) }'";
 
 // The lines, as pieces a terminal would colour: [class, text], or text.
 function updateCommands(version) {
   if (!RELEASE_NAME.test(version)) return null;
   const dir = "update-" + version;
+  const namespace = releaseNamespace(version);
+  const [who, ...key] = RELEASE_SIGNER.split(" ");
+  const signer = namespace === "file" ? RELEASE_SIGNER : [who, 'namespaces="' + namespace + '"', ...key].join(" ");
   const C = t => ["t-c", t], F = t => ["t-f", t], S = t => ["t-s", t], O = t => ["t-o", t];
   return [
     // Where the install puts it; and on only where the compose file there
@@ -5796,9 +5813,9 @@ function updateCommands(version) {
     [C("for"), " f ", C("in"), " docker-compose.yml SHA256SUMS SHA256SUMS.sig", O(";"), " ", C("do"), " ",
       C("curl"), " ", F("-fsSL"), " ", F("-o"), " ", S("\"" + dir + "/${f}\""), " ",
       S("\"" + RELEASE_PAGE + "download/" + version + "/${f}\""), O(";"), " ", C("done")],
-    [C("echo"), " ", S("'" + RELEASE_SIGNER + "'"), " ", O(">"), " " + dir + "/allowed_signers"],
+    [C("echo"), " ", S("'" + signer + "'"), " ", O(">"), " " + dir + "/allowed_signers"],
     [C("if"), " ", C("ssh-keygen"), " ", F("-Y"), " verify ", F("-f"), " " + dir + "/allowed_signers ",
-      F("-I"), " releases@denyfirst.dev ", F("-n"), " file ", F("-s"), " " + dir + "/SHA256SUMS.sig ",
+      F("-I"), " releases@denyfirst.dev ", F("-n"), " " + namespace + " ", F("-s"), " " + dir + "/SHA256SUMS.sig ",
       O("<"), " " + dir + "/SHA256SUMS ", O("&&"), " ",
       C("awk"), " ", F("-v"), " v=", S("'" + version + "'"), " ", S(RELEASE_LIST_CHECK), " " + dir + "/SHA256SUMS ", O("&&"), " ",
       O("("), C("cd"), " " + dir + " ", O("&&"), " ", C("sha256sum"), " ", F("--ignore-missing"), " ", F("-c"), " SHA256SUMS", O(")"),

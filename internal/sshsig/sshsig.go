@@ -2,8 +2,9 @@
 // for the one kind this project makes: an Ed25519 key signing a file.
 //
 // The format is OpenSSH's PROTOCOL.sshsig. A release's SHA256SUMS is signed
-// with `ssh-keygen -Y sign -n file` on the maintainer's machine, and every
-// stranger checks it with `ssh-keygen -Y verify`. This is the same check,
+// with `ssh-keygen -Y sign` on the maintainer's machine, in `file` before
+// v0.46.0 and in `porch-release@denyfirst.dev` from it on, and every stranger
+// checks it with `ssh-keygen -Y verify`. This is the same check,
 // written so that porchd can make it without a shell, a binary on the PATH,
 // or a dependency: the standard library has Ed25519 and SHA-512, and the
 // envelope around them is a few length-prefixed strings.
