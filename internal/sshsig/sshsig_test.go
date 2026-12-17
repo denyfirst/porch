@@ -17,18 +17,32 @@ func releaseKey(t *testing.T) ed25519.PublicKey {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, line := range strings.Split(string(body), "\n") {
-		fields := strings.Fields(line)
-		if len(fields) >= 3 && fields[0] == "releases@denyfirst.dev" && fields[1] == "ssh-ed25519" {
-			key, err := ParseKey(fields[2])
-			if err != nil {
-				t.Fatal(err)
-			}
-			return key
+	if b64 := releaseKeyField(string(body)); b64 != "" {
+		key, err := ParseKey(b64)
+		if err != nil {
+			t.Fatal(err)
 		}
+		return key
 	}
 	t.Fatal(".allowed_signers names no release key")
 	return nil
+}
+
+// releaseKeyField is the base64 key on the releases@denyfirst.dev line: the
+// field after its type, wherever the line's options leave it.
+func releaseKeyField(allowed string) string {
+	for _, line := range strings.Split(allowed, "\n") {
+		fields := strings.Fields(line)
+		if len(fields) < 3 || fields[0] != "releases@denyfirst.dev" {
+			continue
+		}
+		for i, f := range fields[:len(fields)-1] {
+			if f == "ssh-ed25519" {
+				return fields[i+1]
+			}
+		}
+	}
+	return ""
 }
 
 func testdata(t *testing.T, name string) []byte {
@@ -129,13 +143,9 @@ func FuzzVerify(f *testing.F) {
 	if err != nil {
 		f.Fatal(err)
 	}
-	var key ed25519.PublicKey
-	for _, line := range strings.Split(string(body), "\n") {
-		if fields := strings.Fields(line); len(fields) >= 3 && fields[0] == "releases@denyfirst.dev" {
-			if key, err = ParseKey(fields[2]); err != nil {
-				f.Fatal(err)
-			}
-		}
+	key, err := ParseKey(releaseKeyField(string(body)))
+	if err != nil {
+		f.Fatal(err)
 	}
 	real, err := os.ReadFile(filepath.Join("testdata", "SHA256SUMS.sig"))
 	if err != nil {

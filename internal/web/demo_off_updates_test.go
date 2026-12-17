@@ -41,10 +41,13 @@ func TestTheUpdateCommandsCarryTheReleaseKey(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The principal, the key's type and the key, without the options: the
+	// commands add the namespace for each release themselves
+	// (TestTheUpdateCommandsVerifyInTheReleasesNamespace).
 	var line []string
 	for _, l := range strings.Split(string(signers), "\n") {
-		if f := strings.Fields(l); len(f) >= 3 && f[0] == "releases@denyfirst.dev" {
-			line = f[:3]
+		if f := strings.Fields(l); len(f) >= 4 && f[0] == "releases@denyfirst.dev" && f[2] == "ssh-ed25519" {
+			line = []string{f[0], f[2], f[3]}
 		}
 	}
 	if line == nil {

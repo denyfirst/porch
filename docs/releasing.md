@@ -243,17 +243,16 @@ Release notes say what an upgrader has to be told, and link
 `docs/policy-changes.md` when a rule set moved. `--notes-file` is read from the
 current directory; check the published page, not that the command ran.
 
-### v0.46.0 changes the namespace
+### The namespace
 
 Every release before v0.46.0 is signed in `file`; v0.46.0 and every release
 after it in `porch-release@denyfirst.dev` (`internal/updates.FirstNamespaced`).
-v0.45.0 is the release that teaches installations this: its update check and
-the commands its New check shows verify each release in its version's
-namespace. No release is signed in both, and none from v0.46.0 on in `file`.
-
-The pull request before v0.46.0's tag changes the rest together: the `-n` in
-`release.ps1` and `reproduce.yml`, the install lines on the page and in
-`docs/self-host.md`, `docs/verify.md`, and `.allowed_signers`.
+`release.ps1` signs in it, `reproduce.yml` checks in it, and `.allowed_signers`
+trusts the key for it alone. v0.45.0 taught installations the change: its
+update check and the commands its New check shows verify each release in its
+version's namespace. No release is signed in both, and none from v0.46.0 on in
+`file`. `TestEveryCheckOfThisReleaseNamesPorchsNamespace` holds each place
+that signs or checks a release to it.
 
 ---
 

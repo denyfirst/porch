@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/denyfirst/porch/internal/demo"
+	"github.com/denyfirst/porch/internal/updates"
 )
 
 // The files somebody runs this from, and what they are allowed to say.
@@ -152,7 +153,7 @@ func TestSelfHostChecksTheSignatureTheWayVerifyMdDoes(t *testing.T) {
 	}
 	for _, part := range []string{
 		"-I releases@denyfirst.dev",
-		"-n file",
+		"-n porch-release@denyfirst.dev",
 		"sha256sum --ignore-missing -c SHA256SUMS",
 	} {
 		if !strings.Contains(procedure, part) {
@@ -641,7 +642,7 @@ func TestAServerHoldsTheReleaseAndNothingElse(t *testing.T) {
 	// newest, so GitHub's latest is not taken.
 	fetch := []string{
 		`for f in docker-compose.yml SHA256SUMS SHA256SUMS.sig; do curl -fsSLO "https://github.com/denyfirst/porch/releases/download/${V}/${f}"; done`,
-		`ssh-keygen -Y verify -f allowed_signers -I releases@denyfirst.dev -n file -s SHA256SUMS.sig < SHA256SUMS && awk -v v="${V}" 'NF == 2 && length($1) == 64 && $1 !~ /[^0-9a-f]/ { n[$2]++ } END { exit !(n["docker-compose.yml"] == 1 && n["porchd_" v "_linux_amd64"] == 1) }' SHA256SUMS && sha256sum --ignore-missing -c SHA256SUMS || { rm -f docker-compose.yml; echo 'STOP: docker-compose.yml did not verify and was removed'; }`,
+		`ssh-keygen -Y verify -f allowed_signers -I releases@denyfirst.dev -n porch-release@denyfirst.dev -s SHA256SUMS.sig < SHA256SUMS && awk -v v="${V}" 'NF == 2 && length($1) == 64 && $1 !~ /[^0-9a-f]/ { n[$2]++ } END { exit !(n["docker-compose.yml"] == 1 && n["porchd_" v "_linux_amd64"] == 1) }' SHA256SUMS && sha256sum --ignore-missing -c SHA256SUMS || { rm -f docker-compose.yml; echo 'STOP: docker-compose.yml did not verify and was removed'; }`,
 		// Which only the check needs (TestTheInstallKeepsOnlyTheComposeFile).
 		`rm -f allowed_signers SHA256SUMS SHA256SUMS.sig`,
 	}
@@ -864,12 +865,20 @@ func TestTheInstallCarriesTheReleaseKeyAndFailsClosed(t *testing.T) {
 	var lines []string
 	for _, line := range nonComments(repoFile(t, ".allowed_signers")) {
 		fields := strings.Fields(line)
-		if len(fields) < 3 {
+		at := -1
+		for i, f := range fields {
+			if strings.HasPrefix(f, "ssh-") {
+				at = i
+				break
+			}
+		}
+		if at < 1 || at+1 >= len(fields) {
 			t.Fatalf("an allowed_signers line too short to hold a key: %q", line)
 		}
-		// The principal, the key's type and the key: what ssh-keygen needs,
-		// without the comment.
-		lines = append(lines, strings.Join(fields[:3], " "))
+		// The principal, the options, the key's type and the key: what
+		// ssh-keygen needs, without the comment. The options are kept, so
+		// the key written out is trusted for the namespace it is here.
+		lines = append(lines, strings.Join(fields[:at+2], " "))
 	}
 	if len(lines) != 1 {
 		t.Fatalf(".allowed_signers names %d keys; the install writes out exactly one", len(lines))
@@ -914,6 +923,55 @@ func TestTheGuideNamesTheReleaseItInstalls(t *testing.T) {
 	} {
 		if !strings.Contains(doc, want) {
 			t.Errorf("docs/self-host.md does not carry %q", want)
+		}
+	}
+}
+
+// Every place that signs or checks this release names Porch's namespace, the
+// one porchd's own update check holds v0.46.0 and later to
+// (updates.ReleaseNamespace): the script that signs, the workflow that checks
+// the published signature, the key file, the page's and the guide's install
+// and update lines, and verify.md. "file" is named only where verify.md says
+// how to check a release before v0.46.0. A place left on "file" signs a
+// release no installation from v0.45.0 on accepts, or checks one in the
+// namespace every other denyfirst product's list was signed in.
+func TestEveryCheckOfThisReleaseNamesPorchsNamespace(t *testing.T) {
+	ns := updates.ReleaseNamespace
+	for path, wants := range map[string][]string{
+		"scripts/release.ps1": {
+			"$Namespace = '" + ns + "'",
+			"ssh-keygen -Y sign -f $SigningKey -n $Namespace $checksums",
+			"-I `\"$Identity`\" -n `\"$Namespace`\" -s",
+		},
+		".github/workflows/reproduce.yml": {"-n " + ns + " \\"},
+		".allowed_signers":                {"\nreleases@denyfirst.dev namespaces=\"" + ns + "\" ssh-ed25519 "},
+		"internal/web/assets/porch.html": {
+			`<span class="t-f">-n</span> ` + ns + ` <span class="t-f">-s</span>`,
+			`<code>Good "` + ns + `" signature</code>`,
+			`'releases@denyfirst.dev namespaces="` + ns + `" ssh-ed25519 `,
+		},
+		"docs/self-host.md": {
+			"-n " + ns + " -s SHA256SUMS.sig",
+			"-n " + ns + ` -s "update-${V}/SHA256SUMS.sig"`,
+			"`Good \"" + ns + "\" signature for",
+		},
+		"docs/verify.md": {"-n " + ns + " \\", `Good "` + ns + `" signature`},
+	} {
+		body := repoFile(t, path)
+		for _, want := range wants {
+			if !strings.Contains(body, want) {
+				t.Errorf("%s does not have %s", path, want)
+			}
+		}
+		earlier := len(body)
+		if path == "docs/verify.md" {
+			if earlier = strings.Index(body, "### Releases before v0.46.0"); earlier < 0 {
+				t.Fatal("docs/verify.md no longer says how to check a release before v0.46.0")
+			}
+		}
+		plain := regexp.MustCompile(`<[^>]*>`).ReplaceAllString(body[:earlier], "")
+		if regexp.MustCompile(`-n\s+(\x60"?)?file\b`).MatchString(plain) || strings.Contains(plain, `Good "file"`) {
+			t.Errorf("%s still signs or checks this release in file", path)
 		}
 	}
 }

@@ -50,7 +50,13 @@ case "$url" in
     esac > "$out" ;;
   *) printf 'served %s %s\n' "$v" "${url##*/}" > "$out" ;;
 esac`,
-	"ssh-keygen": `[ "$PORCH_TEST_SIGNATURE" = good ] && { echo 'Good "file" signature'; exit 0; }
+	// Good only in Porch's namespace, with a key line that trusts the key for
+	// it: lines that verified in "file", or wrote the key out for any
+	// namespace, install nothing here.
+	"ssh-keygen": `f=; n=
+while [ $# -gt 0 ]; do case "$1" in -f) f=$2; shift ;; -n) n=$2; shift ;; esac; shift; done
+[ "$n" = porch-release@denyfirst.dev ] && grep -q '^releases@denyfirst.dev namespaces="porch-release@denyfirst.dev" ssh-ed25519 ' "$f" &&
+  [ "$PORCH_TEST_SIGNATURE" = good ] && { echo 'Good "porch-release@denyfirst.dev" signature'; exit 0; }
 echo 'Could not verify signature.' >&2
 exit 255`,
 	"sha256sum": `[ -f docker-compose.yml ] && { echo 'docker-compose.yml: OK'; exit 0; }

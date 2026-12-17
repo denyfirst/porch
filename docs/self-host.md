@@ -79,13 +79,14 @@ the compose file is the only thing a server has to check.
    V=vX.Y.Z
    mkdir -p porch && cd porch
    for f in docker-compose.yml SHA256SUMS SHA256SUMS.sig; do curl -fsSLO "https://github.com/denyfirst/porch/releases/download/${V}/${f}"; done
-   echo 'releases@denyfirst.dev ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDD7Ie9zRf76RynH052/Abkv5k2nzosQd2DihyQMixVR' > allowed_signers
-   ssh-keygen -Y verify -f allowed_signers -I releases@denyfirst.dev -n file -s SHA256SUMS.sig < SHA256SUMS && awk -v v="${V}" 'NF == 2 && length($1) == 64 && $1 !~ /[^0-9a-f]/ { n[$2]++ } END { exit !(n["docker-compose.yml"] == 1 && n["porchd_" v "_linux_amd64"] == 1) }' SHA256SUMS && sha256sum --ignore-missing -c SHA256SUMS || { rm -f docker-compose.yml; echo 'STOP: docker-compose.yml did not verify and was removed'; }
+   echo 'releases@denyfirst.dev namespaces="porch-release@denyfirst.dev" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDD7Ie9zRf76RynH052/Abkv5k2nzosQd2DihyQMixVR' > allowed_signers
+   ssh-keygen -Y verify -f allowed_signers -I releases@denyfirst.dev -n porch-release@denyfirst.dev -s SHA256SUMS.sig < SHA256SUMS && awk -v v="${V}" 'NF == 2 && length($1) == 64 && $1 !~ /[^0-9a-f]/ { n[$2]++ } END { exit !(n["docker-compose.yml"] == 1 && n["porchd_" v "_linux_amd64"] == 1) }' SHA256SUMS && sha256sum --ignore-missing -c SHA256SUMS || { rm -f docker-compose.yml; echo 'STOP: docker-compose.yml did not verify and was removed'; }
    rm -f allowed_signers SHA256SUMS SHA256SUMS.sig
    ```
 
-   It has to print `Good "file" signature for releases@denyfirst.dev with
-   ED25519 key SHA256:ut6bginhZ4lZINMSXNDv3vJ6fyvmDHhtnoBJH0/Nr9Y` and
+   It has to print `Good "porch-release@denyfirst.dev" signature for
+   releases@denyfirst.dev with ED25519 key
+   SHA256:ut6bginhZ4lZINMSXNDv3vJ6fyvmDHhtnoBJH0/Nr9Y` and
    `docker-compose.yml: OK`. Otherwise it prints `STOP` and removes the
    compose file, so the next step has nothing to start. The last line
    removes the key and the signed list, which only the check needs.
@@ -95,11 +96,14 @@ the compose file is the only thing a server has to check.
    replace the other. The release is named rather than taken from GitHub's
    *latest* for the same reason: a signature says who made a release, not
    that it is the newest, so a redirect moved to an older release would pass
-   it. The `awk` checks that the signed list is `V`'s and Porch's: that it
-   names the compose file and `porchd_V_linux_amd64` exactly once each, as
-   whole lines. The same key signs every denyfirst product's list, and
-   `sha256sum --ignore-missing` passes over any file a list does not name, so
-   neither the signature nor `sha256sum` says that on its own.
+   it. The key line names Porch's namespace, `porch-release@denyfirst.dev`,
+   so the key verifies nothing signed in another: the same key signs every
+   denyfirst product's list, and until v0.45.0 all of them were signed in
+   `file`. A release before v0.46.0 is checked with the lines in its own copy
+   of this page. The `awk` checks that the signed list is `V`'s and Porch's:
+   that it names the compose file and `porchd_V_linux_amd64` exactly once
+   each, as whole lines. `sha256sum --ignore-missing` passes over any file a
+   list does not name, so it does not say that on its own.
    [`verify.md`](verify.md) says what each part proves.
 
 3. Make the data directory for the user the container runs as, and start it.
@@ -204,13 +208,13 @@ Releases from v0.46.0 on are signed in `porch-release@denyfirst.dev`, Porch's
 own namespace, where every earlier one was signed in `file`, the namespace every
 denyfirst product used. From v0.45.0 the check and the commands New check
 shows know it: each release is verified in the namespace its version is signed
-in, and for v0.46.0 and later the key line the commands write names that
+in, and the key line the commands write for v0.46.0 and later names that
 namespace, so the key verifies nothing signed in another. A list signed in
 `file` that names v0.46.0 or later is refused. An installation running v0.44.1
 or earlier does not know it: its check says v0.46.0 does not verify, and its
-lines stop without changing anything. Update to v0.45.0 first, or use the
-lines in v0.46.0's own copy of this page. [`verify.md`](verify.md) says the
-same for checking by hand.
+lines stop without changing anything. Run the lines below instead: they check
+in Porch's namespace. [`verify.md`](verify.md) says the same for checking by
+hand.
 
 By hand, with `V` set to the release you are moving to:
 
@@ -219,8 +223,8 @@ V=vX.Y.Z
 cd ~/porch
 grep -qs 'ghcr.io/denyfirst/porch@sha256:' docker-compose.yml && mkdir -p "update-${V}"
 for f in docker-compose.yml SHA256SUMS SHA256SUMS.sig; do curl -fsSL -o "update-${V}/${f}" "https://github.com/denyfirst/porch/releases/download/${V}/${f}"; done
-echo 'releases@denyfirst.dev ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDD7Ie9zRf76RynH052/Abkv5k2nzosQd2DihyQMixVR' > "update-${V}/allowed_signers"
-if ssh-keygen -Y verify -f "update-${V}/allowed_signers" -I releases@denyfirst.dev -n file -s "update-${V}/SHA256SUMS.sig" < "update-${V}/SHA256SUMS" && awk -v v="${V}" 'NF == 2 && length($1) == 64 && $1 !~ /[^0-9a-f]/ { n[$2]++ } END { exit !(n["docker-compose.yml"] == 1 && n["porchd_" v "_linux_amd64"] == 1) }' "update-${V}/SHA256SUMS" && (cd "update-${V}" && sha256sum --ignore-missing -c SHA256SUMS); then cp "update-${V}/docker-compose.yml" docker-compose.yml && sudo docker compose up -d && rm -r "update-${V}" && sudo docker image prune -a -f --filter label=org.opencontainers.image.source=https://github.com/denyfirst/porch; else rm -rf "update-${V}"; echo "STOP: ${V} did not verify; its download was removed and nothing was changed"; fi
+echo 'releases@denyfirst.dev namespaces="porch-release@denyfirst.dev" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDD7Ie9zRf76RynH052/Abkv5k2nzosQd2DihyQMixVR' > "update-${V}/allowed_signers"
+if ssh-keygen -Y verify -f "update-${V}/allowed_signers" -I releases@denyfirst.dev -n porch-release@denyfirst.dev -s "update-${V}/SHA256SUMS.sig" < "update-${V}/SHA256SUMS" && awk -v v="${V}" 'NF == 2 && length($1) == 64 && $1 !~ /[^0-9a-f]/ { n[$2]++ } END { exit !(n["docker-compose.yml"] == 1 && n["porchd_" v "_linux_amd64"] == 1) }' "update-${V}/SHA256SUMS" && (cd "update-${V}" && sha256sum --ignore-missing -c SHA256SUMS); then cp "update-${V}/docker-compose.yml" docker-compose.yml && sudo docker compose up -d && rm -r "update-${V}" && sudo docker image prune -a -f --filter label=org.opencontainers.image.source=https://github.com/denyfirst/porch; else rm -rf "update-${V}"; echo "STOP: ${V} did not verify; its download was removed and nothing was changed"; fi
 ```
 
 The first line goes to `~/porch`, where the install puts it; if yours is
