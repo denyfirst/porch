@@ -92,8 +92,8 @@ func TestTheDetectorRecognisesAKeyBuiltNow(t *testing.T) {
 		t.Skip("searching for primes")
 	}
 
-	p := rsalibPrime(t, 256, 39)
-	q := rsalibPrime(t, 256, 39)
+	p := rsalibPrime(t, 256, 39, 1)
+	q := rsalibPrime(t, 256, 39, 1)
 	n := new(big.Int).Mul(p, q)
 
 	if !rocaFingerprint(n) {
@@ -108,7 +108,11 @@ func TestTheDetectorRecognisesAKeyBuiltNow(t *testing.T) {
 // every prime in M, so no candidate is ever divisible by one of them and trial
 // division rejects nothing. The primes are found by Miller-Rabin alone, which
 // is slower per candidate and needs far fewer of them.
-func rsalibPrime(t *testing.T, bits, primorial int) *big.Int {
+//
+// top is how many of the prime's highest bits are set: 1 for any prime of that
+// length, 2 for one whose square, and whose product with another such prime,
+// has twice as many bits. rsalibKey needs the second.
+func rsalibPrime(t *testing.T, bits, primorial, top int) *big.Int {
 	t.Helper()
 
 	m := big.NewInt(1)
@@ -118,6 +122,17 @@ func rsalibPrime(t *testing.T, bits, primorial int) *big.Int {
 	room := bits - m.BitLen()
 	if room < 1 {
 		t.Fatalf("M is %d bits, which leaves no room for a %d-bit prime", m.BitLen(), bits)
+	}
+
+	// The smallest candidate with its top bits set: 2^(bits-1) for one,
+	// 3*2^(bits-2) for two. M decides how far above 2^(bits-1) the
+	// candidates reach, so a floor beyond them is a test that cannot pass.
+	floor := new(big.Int).Lsh(big.NewInt(1), uint(bits-1))
+	if top == 2 {
+		floor.Add(floor, new(big.Int).Lsh(big.NewInt(1), uint(bits-2)))
+	}
+	if reach := new(big.Int).Lsh(m, uint(room)); reach.Cmp(floor) <= 0 {
+		t.Fatalf("with M of %d bits no %d-bit candidate has its top %d bits set", m.BitLen(), bits, top)
 	}
 
 	e := big.NewInt(65537)
@@ -135,7 +150,7 @@ func rsalibPrime(t *testing.T, bits, primorial int) *big.Int {
 				t.Fatalf("choosing a multiplier: %v", err)
 			}
 			candidate := new(big.Int).Add(new(big.Int).Mul(k, m), c)
-			if candidate.BitLen() == bits && candidate.ProbablyPrime(20) {
+			if candidate.BitLen() == bits && candidate.Cmp(floor) >= 0 && candidate.ProbablyPrime(20) {
 				return candidate
 			}
 		}
@@ -243,15 +258,19 @@ func rsalibKey(t *testing.T) *rsa.PrivateKey {
 	t.Helper()
 
 	for attempt := 0; attempt < 12; attempt++ {
-		p := rsalibPrime(t, 1024, 126)
-		q := rsalibPrime(t, 1024, 126)
+		// Primes with their top two bits set, so the modulus is 2048 bits
+		// every time. With only the top bit, 45% of moduli came out at 2047
+		// and were thrown away, and once in about fifteen thousand runs all
+		// twelve attempts were: CI saw it on 2026-12-17.
+		p := rsalibPrime(t, 1024, 126, 2)
+		q := rsalibPrime(t, 1024, 126, 2)
 		if p.Cmp(q) == 0 {
 			continue
 		}
 
 		n := new(big.Int).Mul(p, q)
-		if n.BitLen() < 2048 {
-			continue
+		if n.BitLen() != 2048 {
+			t.Fatalf("two primes with their top two bits set made a %d-bit modulus", n.BitLen())
 		}
 
 		phi := new(big.Int).Mul(new(big.Int).Sub(p, big.NewInt(1)), new(big.Int).Sub(q, big.NewInt(1)))
