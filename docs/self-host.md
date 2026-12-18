@@ -393,7 +393,9 @@ There is one password, for whoever runs the installation.
 - **The last run on New check** is shown again when you come back to the page,
   for as long as the session lasts. The session holds, in memory, the names of
   the History reports that run kept, and nothing of what they say; signing in
-  again starts with an empty page, and earlier runs are under History.
+  again starts with an empty page, and earlier runs are under History. A
+  check's own page, under New check in the menu, shows that check's part of
+  the last run and nothing else; a run there is the last run from then on.
 
 ### Two-step sign-in
 

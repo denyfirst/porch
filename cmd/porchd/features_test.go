@@ -111,14 +111,14 @@ func TestEveryRouteAndFlagIsListed(t *testing.T) {
 	items, _ := featureSections(t)
 
 	// Pages: the web package's page, file and redirect tables, the pages it
-	// renders and the plain files it serves, and the two paths it names as
-	// constants.
+	// renders and the plain files it serves, and the paths it names as
+	// constants ending in Path.
 	pages := map[string]bool{}
 	pageForms := []*regexp.Regexp{
 		regexp.MustCompile(`(?m)^\s+"(/[a-z0-9/._-]*)":\s`),
 		regexp.MustCompile(`(?m)^\s+\{"(/[a-z0-9/._-]*)", "`),
 		regexp.MustCompile(`(?:rendered|plain|pages|moved)\["(/[a-z0-9/._-]*)"\]`),
-		regexp.MustCompile(`(?m)^const (?:SecurityTxtPath|FontPath)\s*=\s*"([^"]+)"`),
+		regexp.MustCompile(`(?m)^const [A-Za-z]+Path\s*=\s*"(/[^"]+)"`),
 	}
 	for path, body := range src {
 		if !strings.HasPrefix(path, "internal/web/") {

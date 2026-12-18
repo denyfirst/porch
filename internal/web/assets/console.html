@@ -12,10 +12,23 @@
   -->
   <div class="work-heading">
     <div>
+      {{if .Single}}
+      <h1>{{.Single.Label}}</h1>
+      <p>{{.Single.Says}}, on one of your domains, and nothing else. <a href="/">New check</a> runs every check at once.</p>
+      {{else}}
       <h1>New check</h1>
-      <p>Choose one of your domains and what to read on it. Every check is on until you untick it.</p>
+      <p>Choose one of your domains and what to read on it. Every check is on until you untick it, and each has a page of its own under Checks.</p>
+      {{end}}
     </div>
   </div>
+  {{if .Single}}
+  <!--
+    What this check reaches, before the button: one line, so whoever runs it
+    knows what it will ask of their servers and of anybody else. docs/checks.md
+    has the full list; the line is held to it by name in the tests.
+  -->
+  <p class="check-reaches" id="check-reaches"><strong>Reaches:</strong> {{.Reaches}}</p>
+  {{end}}
 
   <!--
     A newer signed release, when the last check under This installation found
@@ -155,6 +168,7 @@
         check is among the ones chosen, so a field filled in and left behind
         is not a caller believing something happened.
       -->
+      {{if or (not .Single) (eq .Single.ID "mail")}}
       <div class="field-group">
         <label class="field-label" for="selectors">DKIM selectors, for the mail check</label>
         <div class="field-row">
@@ -177,6 +191,7 @@
           <a href="https://github.com/denyfirst/porch/blob/main/docs/checks.md#mail">How selectors are used.</a>
         </p>
       </div>
+      {{end}}
     </fieldset>
 
     <!--

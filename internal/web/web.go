@@ -154,6 +154,11 @@ type page struct {
 	// from Section where a page gives none.
 	Heading string
 
+	// RailChecks are the checks the rail lists under New check, each a link
+	// to its own page. Set by render, from the list New check offers, so the
+	// rail and the console cannot name different checks.
+	RailChecks []consoleCheck
+
 	// Brand is true on the demonstration, which is denyfirst's and carries
 	// its wordmark in the footer; an installation somebody runs is porch, by
 	// denyfirst, and says so there. Set by render from the build.
@@ -318,6 +323,32 @@ type consoleCheck struct {
 type consolePage struct {
 	Tool   string
 	Checks []consoleCheck
+
+	// Single is the one check a check's own page runs, with what it reaches;
+	// nil on New check, which offers them all.
+	Single  *consoleCheck
+	Reaches string
+}
+
+// checkPages is each check's own page, by path. Written out rather than built
+// from the list, so the path is in the source where docs/features.md's test
+// reads it; TestEveryCheckHasItsOwnPage holds it to the checks New check offers.
+var checkPages = map[string]string{
+	"/check/tls":  "tls",
+	"/check/web":  "web",
+	"/check/mail": "mail",
+	"/check/dns":  "dns",
+}
+
+// checkReaches says, in a line, what each check reaches, as docs/checks.md
+// lists it in full. A check's own page leads with it, so whoever runs one
+// knows before pressing the button what it will ask of their servers and of
+// anybody else.
+var checkReaches = map[string]string{
+	"tls":  "The server on its TLS port, one handshake per version and cipher suite; twenty-one ports of services that should never face the internet, one connection each with nothing sent; the certificate authority's revocation list; and Cert Spotter.",
+	"web":  "The site on ports 80 and 443: its front page, security.txt, the other form of the name, and eleven files that should never be served; and hstspreload.org.",
+	"mail": "DNS, through the resolver; the MTA-STS policy file; and each mail server, up to eight, on port 25 to ask for STARTTLS. No mail is sent.",
+	"dns":  "The domain's name servers, mostly through the resolver; its registry, over RDAP; and RIPEstat, for whether its routes are signed.",
 }
 
 // consoleChecks is the list the console offers, in the order it runs them.
@@ -599,6 +630,11 @@ func render(p *page) ([]byte, error) {
 	if p.Heading == "" {
 		p.Heading = sectionHeadings[p.Section]
 	}
+	for _, c := range consoleChecks() {
+		if c.Page == "" {
+			p.RailChecks = append(p.RailChecks, c)
+		}
+	}
 	if p.Heading == "" {
 		// A document is named by its own title, without the maker, which some
 		// titles put first and some last.
@@ -738,6 +774,10 @@ func renderAlone(title, description, fragment string) []byte {
 var sectionHeadings = map[string]string{
 	"overview":     "Overview",
 	"check":        "New check",
+	"check-tls":    "Transport",
+	"check-web":    "Reach",
+	"check-mail":   "Mail",
+	"check-dns":    "DNS",
 	"domains":      "Domains",
 	"history":      "History",
 	"names":        "Names",
@@ -751,6 +791,13 @@ var sectionHeadings = map[string]string{
 // page, which says what this copy keeps.
 func renderWorkspace(in Installation) {
 	rendered["/"] = renderConsole()
+	for path, id := range checkPages {
+		for _, c := range consoleChecks() {
+			if c.ID == id {
+				rendered[path] = renderCheck(c)
+			}
+		}
+	}
 	rendered["/privacy"] = renderPrivacy(in)
 	for _, part := range []struct{ path, section, fragment, description string }{
 		{"/overview", "overview", "assets/overview.html",
@@ -806,6 +853,30 @@ func renderConsole() []byte {
 		// At startup, so a broken template stops the process rather than
 		// serving half a page to whoever asks first.
 		panic("rendering the console: " + err.Error())
+	}
+	return body
+}
+
+// renderCheck renders one check's own page: New check's form and report,
+// offering that check alone, under a heading that names it and a line that
+// says what it reaches. Running one check asks nothing of the parts the others
+// would have read.
+func renderCheck(c consoleCheck) []byte {
+	data := workspaceData()
+	data.Checks = []consoleCheck{c}
+	data.Single = &c
+	data.Reaches = checkReaches[c.ID]
+	p := &page{
+		Title:       c.Label + " check — " + ToolName,
+		Description: "Check one domain: " + c.Says + ".",
+		Fragment:    "assets/console.html",
+		Script:      true,
+		Section:     "check-" + c.ID,
+		Data:        data,
+	}
+	body, err := render(p)
+	if err != nil {
+		panic("rendering the " + c.ID + " check: " + err.Error())
 	}
 	return body
 }
