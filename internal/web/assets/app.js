@@ -2719,7 +2719,7 @@ function questionsSay(frame, firstOf) {
   sentence beside each answer is the server's, the one the check's own card
   and the terminal print (R16).
 */
-const PQ_CHECKS = ["tls", "mail"];
+const PQ_CHECKS = ["tls", "mail", "ssh"];
 const PQ_DOC = "https://github.com/denyfirst/porch/blob/main/docs/post-quantum.md";
 
 // pqBand draws the band with a row per check, each waiting.
@@ -2762,7 +2762,7 @@ function pqSay(frame) {
     if (!entry || !entry.done) continue;
     const said = !entry.data
       ? { tone: "open", word: "Not measured", line: "the check did not finish" }
-      : name === "tls" ? pqOfTransport(entry.data) : pqOfMail(entry.data);
+      : pqOf(name, entry.data);
     row.row.className = "report-pq-row report-pq-" + said.tone;
     row.word.textContent = said.word;
     row.line.textContent = said.line;
@@ -2774,6 +2774,32 @@ function pqSay(frame) {
 function pqReason(line, fallback) {
   const text = String(line || "").replace(/^not measured:\s*/, "");
   return text || fallback;
+}
+
+// pqOf is one check's answer, from the report that check made.
+function pqOf(name, data) {
+  if (name === "tls") return pqOfTransport(data);
+  if (name === "ssh") return pqOfSSH(data);
+  return pqOfMail(data);
+}
+
+// pqOfSSH is the SSH server's answer: whether the key exchanges it lists
+// include a post-quantum one, in the line the server built (R16). A report
+// kept before the line was recorded says so, rather than reading as a server
+// that offers none (R4).
+function pqOfSSH(data) {
+  const o = data && data.observed;
+  if (!o) return { tone: "open", word: "Not measured", line: "the SSH check did not run" };
+  if (!o.reached) return { tone: "open", word: "Not measured", line: o.reason || "no connection opened" };
+  if (o.notSSH) return { tone: "open", word: "Not measured", line: "what answered on the port is not SSH" };
+  if (!o.algorithmsRead) {
+    return { tone: "open", word: "Not measured", line: o.algorithmsReason || "what it offers was not read" };
+  }
+  if (!o.postQuantumLine) {
+    return { tone: "open", word: "Not measured", line: "this report was kept before Porch recorded it" };
+  }
+  if (Array.isArray(o.postQuantum) && o.postQuantum.length) return { tone: "yes", word: "Yes", line: o.postQuantumLine };
+  return { tone: "no", word: "No", line: o.postQuantumLine };
 }
 
 // pqOfTransport is the website's answer: the one extra handshake that offers
@@ -4565,6 +4591,7 @@ function reportChanges(now, before) {
 // two checks that measure it wrote it, and null from any other.
 function pqOfReport(report) {
   if (report && report.tls) return pqOfTransport(report);
+  if (report && String(report.policy || "").startsWith("porch-ssh-")) return pqOfSSH(report);
   if (report && report.observed) return pqOfMail(report);
   return null;
 }
@@ -4983,7 +5010,7 @@ function overviewRow(name, under, newest, unopened, watched) {
   const count = el("td", "overview-todo", newest.length ? String(todo) : "—");
   count.dataset.label = "To do";
   row.appendChild(count);
-  return { row, answers, todo };
+  return { row, answers, todo, name, under, newest };
 }
 
 // overviewPQ is one name's post-quantum answer, from the newest Transport and
@@ -4995,7 +5022,7 @@ function overviewPQ(newest) {
   for (const name of PQ_CHECKS) {
     const kept = newest.find(({ e }) => e.check === name);
     if (!kept) continue;
-    const a = name === "tls" ? pqOfTransport(kept.r.report) : pqOfMail(kept.r.report);
+    const a = pqOf(name, kept.r.report);
     said.push({ name, a });
   }
   const measured = said.filter(({ a }) => a.tone !== "open");
@@ -5005,6 +5032,52 @@ function overviewPQ(newest) {
   if (measured.every(({ a }) => a.tone === "yes")) return { tone: "yes", text: "Post-quantum", title };
   if (measured.every(({ a }) => a.tone === "no")) return { tone: "no", text: "Not post-quantum", title };
   return { tone: "partly", text: "Post-quantum in part", title };
+}
+
+// overviewReadiness is the post-quantum answer of each name, a column for
+// each place a key is agreed, in the rows' order above it: the same newest
+// reports and the same words as each report's band (R16). Not graded, and
+// drawn in no verdict's colour. A check with no kept report on a name says
+// Not checked, and one that could not measure says why, so an absence never
+// reads as a No (R4). Shown only where some name has an answer.
+function overviewReadiness(rows) {
+  const section = document.getElementById("overview-ready");
+  const head = document.getElementById("overview-ready-head");
+  const body = document.getElementById("overview-ready-rows");
+  clear(head);
+  clear(body);
+  const headRow = el("tr");
+  const first = el("th", "overview-ready-col-name", "Name");
+  first.scope = "col";
+  headRow.appendChild(first);
+  for (const check of PQ_CHECKS) {
+    const th = el("th", "overview-ready-col", CHECKS[check].label);
+    th.scope = "col";
+    headRow.appendChild(th);
+  }
+  head.appendChild(headRow);
+
+  let answered = false;
+  for (const { name, under, newest } of rows) {
+    const tr = el("tr", under ? "overview-ready-row overview-ready-row-sub" : "overview-ready-row");
+    const th = el("th", "overview-ready-name");
+    th.scope = "row";
+    th.appendChild(overviewName("span", name));
+    tr.appendChild(th);
+    for (const check of PQ_CHECKS) {
+      const kept = newest.find(({ e }) => e.check === check);
+      const said = kept ? pqOf(check, kept.r.report) : { tone: "open", word: "Not checked", line: "no kept report" };
+      if (said.tone !== "open") answered = true;
+      const td = el("td", "overview-ready-cell overview-ready-" + said.tone);
+      td.dataset.label = CHECKS[check].label;
+      if (said.line) td.title = said.line;
+      td.appendChild(el("span", "overview-ready-word", said.word));
+      if (said.line) td.appendChild(el("span", "visually-hidden", ": " + said.line));
+      tr.appendChild(td);
+    }
+    body.appendChild(tr);
+  }
+  section.hidden = !answered;
 }
 
 // overviewChange is one check on one name whose newest report differs from
@@ -5151,6 +5224,7 @@ async function overviewLoad() {
   clear(body);
   for (const d of drawn) for (const r of d.rows) body.appendChild(r.row);
   document.getElementById("overview-board").hidden = false;
+  overviewReadiness(drawn.flatMap((d) => d.rows));
 
   dates.sort();
   let lead = (proven.length === 1 ? "1 proven domain." : proven.length + " proven domains.");
