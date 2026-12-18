@@ -1650,7 +1650,7 @@ no verdict is marked in a dashed stamp that no verdict is drawn in.
 
 *Guarded by:* `TestEveryNoteInAReportCarriesAKind`,
 `TestBothFacesNameTheSameNoteSections`,
-`TestEveryFoldStartsFoldedAndSaysWhatItHolds`,
+`TestEveryMeasuredNoteStartsOpenAndSaysWhatItHolds`,
 `TestTheStandingLimitsAreNamedAndLinked`,
 `TestTheReportPointsAtTheLimitsItDoesNotPrint`
 

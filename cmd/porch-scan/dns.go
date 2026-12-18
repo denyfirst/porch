@@ -104,6 +104,10 @@ func printDNS(w io.Writer, r dnsResult) {
 	}
 	fmt.Fprintf(w, "  Policy    %s\n", r.Policy)
 
+	// What to fix, before what was measured, as the page orders it since
+	// the report redesign: the reader acts on the first screen.
+	printFindings(w, r.Findings, r.Domain)
+
 	if f := r.Observed; f != nil {
 		fmt.Fprintf(w, "\n  What the name publishes\n")
 
@@ -188,7 +192,6 @@ func printDNS(w io.Writer, r dnsResult) {
 		printDelegation(w, *f)
 	}
 
-	printFindings(w, r.Findings, r.Domain)
 	printNotes(w, r.Notes, dnsMethodPage)
 }
 

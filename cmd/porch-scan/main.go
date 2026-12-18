@@ -672,6 +672,10 @@ func printReport(w io.Writer, r result) {
 		fmt.Fprintf(w, "  Coverage  %s\n", wrap(r.Coverage, 66, "            "))
 	}
 
+	// What to fix, before what was measured, as the page orders it since
+	// the report redesign: the reader acts on the first screen.
+	printFindings(w, r.Findings(), r.Target)
+
 	printVersions(w, r.TLS)
 	printCiphers(w, r.TLS)
 	printAddresses(w, r.TLS)
@@ -696,7 +700,6 @@ func printReport(w io.Writer, r result) {
 	}
 
 	printCertificate(w, r)
-	printFindings(w, r.Findings(), r.Target)
 	printNotes(w, r.Notes(), tlsMethodPage)
 
 	if r.TLS != nil {
@@ -898,11 +901,11 @@ func orNone(value, absent string) string {
 // domain filled in, and so does this (R16).
 func printFindings(w io.Writer, findings []policy.Finding, target string) {
 	if len(findings) == 0 {
-		fmt.Fprintf(w, "\n  No findings.\n")
+		fmt.Fprintf(w, "\n  Fix first: none found.\n")
 		return
 	}
 
-	fmt.Fprintf(w, "\n  Findings\n")
+	fmt.Fprintf(w, "\n  Fix first\n")
 	for _, f := range findings {
 		fmt.Fprintf(w, "\n    [%s] %s  (%s)\n", f.Verdict, f.Title, f.RuleID)
 		fmt.Fprintf(w, "      %s\n", wrap(f.Rationale, 72, "      "))
