@@ -9,6 +9,7 @@ package scan
 
 import (
 	"context"
+	"crypto/tls"
 	"crypto/x509"
 	"errors"
 	"fmt"
@@ -175,6 +176,15 @@ type Result struct {
 	// KeyExchangeLine is what the extra post-quantum handshake established,
 	// in the sentence both faces show.
 	KeyExchangeLine string `json:"keyExchangeLine,omitempty"`
+
+	// HTTPS is what the name's HTTPS records publish (RFC 9460), and ECH what
+	// a handshake with the key one of them carries found (RFC 9849, RFC
+	// 9848). Asked for port 443 alone. HTTPSLine and ECHLine say them in the
+	// sentences both faces show (R16). Reported, never graded.
+	HTTPS     *policy.HTTPSRecordFacts `json:"https,omitempty"`
+	ECH       *policy.ECHFacts         `json:"ech,omitempty"`
+	HTTPSLine string                   `json:"httpsLine,omitempty"`
+	ECHLine   string                   `json:"echLine,omitempty"`
 
 	// Exposure is which services that should not face the internet answered
 	// at the host's addresses, and ExposureLine says it in the sentence both
@@ -612,6 +622,17 @@ func (s *Scanner) Scan(ctx context.Context, target string) (*Result, error) {
 		tlsReport.Notes = append(tlsReport.Notes, policy.DescribePostQuantum(pq)...)
 	}
 
+	// The HTTPS record, and the ECH key where it carries one: a property of
+	// how a browser reaches the name, so asked only where a browser does,
+	// on port 443, and only where a handshake there completed.
+	if tlsReport != nil && port == DefaultPort && slices.ContainsFunc(tlsReport.Versions, func(v tlsprobe.VersionResult) bool {
+		return v.Supported && v.Version == tls.VersionTLS13
+	}) {
+		out.HTTPS, out.ECH = s.readECH(ctx, prober, host, port)
+		out.HTTPSLine = policy.HTTPSRecordLine(*out.HTTPS)
+		out.ECHLine = policy.ECHLine(*out.HTTPS, *out.ECH)
+	}
+
 	// The services on the host that should not face the internet, at the
 	// addresses the handshakes reached, where a caller set a prober.
 	if s.Exposure != nil && tlsReport != nil && len(tlsReport.AddressesReached) > 0 {
@@ -790,6 +811,69 @@ func issuerOf(leaf *x509.Certificate, chain []*x509.Certificate) *x509.Certifica
 		}
 	}
 	return nil
+}
+
+// readECH asks the resolver for the name's HTTPS records and, where one
+// carries an ECH key, makes the one handshake a browser would make with it.
+// The first record with a key is the one offered, as a browser takes the
+// best-priority endpoint it can use.
+func (s *Scanner) readECH(ctx context.Context, prober *tlsprobe.Prober, host, port string) (*policy.HTTPSRecordFacts, *policy.ECHFacts) {
+	resolver := s.Resolver
+	if resolver == nil {
+		resolver = &dnsclient.Client{}
+	}
+	h := &policy.HTTPSRecordFacts{Asked: true}
+	e := &policy.ECHFacts{}
+
+	answer, err := resolver.LookupHTTPS(ctx, host)
+	if err != nil {
+		h.Reason = "the resolver did not answer the question"
+		return h, e
+	}
+	h.Validated = answer.Validated
+	for _, r := range answer.Records {
+		h.Records = append(h.Records, policy.HTTPSRecordSummary{
+			Priority: r.Priority, Target: r.Target, ALPN: r.ALPN, Port: r.Port, ECH: len(r.ECH) > 0,
+		})
+	}
+	key, here := echKey(answer.Records, host, port)
+	switch {
+	case key == nil:
+		return h, e
+	case !here:
+		e.Asked = true
+		e.Reason = "the key is published for another endpoint, which is not followed here"
+		return h, e
+	}
+
+	got := prober.ECH(ctx, host, port, key)
+	*e = policy.ECHFacts{
+		Asked: got.Asked, Accepted: got.Accepted, Retry: got.Retry, NotSupported: got.NotSupported,
+		PublicName: got.PublicName, PublicNameChecked: got.PublicNameChecked,
+		PublicNameCovered: got.PublicNameCovered, Reason: got.Reason,
+	}
+	return h, e
+}
+
+// echKey picks the ECH key a browser would offer: the one in the
+// best-priority service record that carries one, as a browser takes the
+// best endpoint it can use. Alias records (priority 0) name another record
+// and carry no key. here is false where that record points at another host
+// or another port: a browser goes there, and a handshake with this host
+// would answer for a server the record does not name.
+func echKey(records []dnsclient.HTTPS, host, port string) (key []byte, here bool) {
+	var offered *dnsclient.HTTPS
+	for i, r := range records {
+		if len(r.ECH) > 0 && r.Priority > 0 && (offered == nil || r.Priority < offered.Priority) {
+			offered = &records[i]
+		}
+	}
+	if offered == nil {
+		return nil, false
+	}
+	sameHost := offered.Target == "." || strings.EqualFold(offered.Target, strings.TrimSuffix(host, "."))
+	samePort := offered.Port == 0 || strconv.Itoa(int(offered.Port)) == port
+	return offered.ECH, sameHost && samePort
 }
 
 // checkIssuance asks a resolver which authorities may issue for the name.

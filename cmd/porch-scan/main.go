@@ -682,6 +682,14 @@ func printReport(w io.Writer, r result) {
 	if r.KeyExchangeLine != "" {
 		fmt.Fprintf(w, "\n  Key exchange  %s\n", wrap(r.KeyExchangeLine, 60, "                "))
 	}
+	// How a browser finds the name and whether the name it asks for travels
+	// encrypted. Both are the server's sentences (R16), and neither grades.
+	if r.HTTPSLine != "" {
+		fmt.Fprintf(w, "  HTTPS record  %s\n", wrap(r.HTTPSLine, 60, "                "))
+	}
+	if r.ECHLine != "" {
+		fmt.Fprintf(w, "  ECH           %s\n", wrap(r.ECHLine, 60, "                "))
+	}
 	if r.ExposureLine != "" {
 		fmt.Fprintf(w, "\n  Exposed       %s\n", wrap(r.ExposureLine, 60, "                "))
 		printChecked(w, "                ", r.ExposureChecked, true)

@@ -147,6 +147,17 @@ const EXPLAIN = Object.freeze({
     "what": "Whether the server applies its own order of preference when it chooses a suite, or follows the order the visitor's browser offered.",
     "good": "Either is fine when every accepted suite is strong."
   },
+  "HTTPS record": {
+    "about": "How a browser is told to reach the name",
+    "what": "The HTTPS record the name publishes in DNS: which protocols to speak (h2, h3), on which port, and the key for encrypting the ClientHello, where it carries one. Read through the resolver; reported, not graded.",
+    "src": ["RFC 9460", "https://www.rfc-editor.org/rfc/rfc9460"]
+  },
+  "Encrypted hello": {
+    "about": "Whether the name asked for travels encrypted",
+    "what": "Where the HTTPS record carries an ECH key, Porch makes the one handshake a browser makes with it and asks whether the server took it. Taken, the name a visitor asks for is hidden from whoever is on the path; the outer hello names only a public name.",
+    "good": "Accepted, or not offered. Declined means a second handshake for every browser that uses ECH, and declined behind a certificate that does not name the public name means those browsers cannot connect. Not graded: no document the rules follow requires it.",
+    "src": ["RFC 9849", "https://www.rfc-editor.org/rfc/rfc9849"]
+  },
   "Key exchange": {
     "about": "Whether the key resists a quantum computer",
     "what": "Whether the server accepts a post-quantum group to agree the key that encrypts the session. Porch offers X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024 and ML-KEM-1024 alone, and nothing else, in one extra handshake; the server takes one or declines.",
