@@ -366,6 +366,13 @@ type Hop struct {
 	// Headers holds only the headers this check grades. See recorded().
 	Headers map[string][]string `json:"headers,omitempty"`
 
+	// CSP is each Content-Security-Policy header as the server sent it,
+	// before recorded() marks what a terminal would act on. A browser parses
+	// the bytes that arrived, and a tab marked as U+FFFD would turn a
+	// directive it reads into a token it skips, so the rules that read what
+	// a policy allows read this. Never serialised and never printed.
+	CSP []string `json:"-"`
+
 	// Cookies are the Set-Cookie headers of this response, without values.
 	Cookies []Cookie `json:"cookies,omitempty"`
 
@@ -746,6 +753,7 @@ func (p *Prober) fetch(ctx context.Context, client *http.Client, target string) 
 	// fact and is graded nowhere.
 	hop.Protocol = resp.Proto
 	hop.Headers = recorded(resp.Header)
+	hop.CSP = append([]string(nil), resp.Header.Values("Content-Security-Policy")...)
 	hop.location = resp.Header.Get("Location")
 	hop.Cookies = cookies(resp.Header.Values("Set-Cookie"))
 	hop.Software = announce.FromHeaders(resp.Header)
