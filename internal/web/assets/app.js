@@ -1099,19 +1099,13 @@ const NOTE_SECTIONS = [
     title: "Observed",
     box: "notes-section",
 
-    // Folded, and this is safe because of what is in it.
-    //
-    // Every fact an observation describes is already on the face of the
-    // report: the key exchange line says the hybrid was declined, the
-    // revocation row says nothing was stapled, the issuance row says no CAA
-    // was found, the certificate rows carry the names and the timestamps.
-    // What folds is the reasoning behind them, which is the same on every
-    // report and is what made this block five paragraphs long.
-    //
-    // The count stays in the summary, so folding is not hiding. The
-    // coverage line under the verdict says how much of the picture the scan
-    // reached, which is the thing a reader would otherwise open this for.
-    open: false,
+    // Open, as everything a report measured is (the report redesign, phase
+    // 1). It was folded from 2026-11-20, asked for then, until the redesign
+    // that put what to fix first: with the findings on top, what was
+    // measured below them is read by whoever scrolls on, and a fold there
+    // only hid it. Still a fold a reader can close, with its count on the
+    // summary.
+    open: true,
     // Not "findings". The report uses that word for a rule that was broken
     // and says, three lines above this, that there were none — so "5 findings
     // not graded" asked a reader to hold two meanings of one word at once.
@@ -1122,12 +1116,11 @@ const NOTE_SECTIONS = [
     kind: "unsettled",
     title: "Not established for this host",
     box: "notes-section notes-limits",
-    // Folded, as everything a report folds is (asked for on 2026-11-20).
-    // What a scan could not establish is the half of a report a reader has
-    // to see to know what the rest is worth (R4), so it is never out of
-    // sight: its count is on the summary of the fold, the coverage line says
-    // how much was reached, and the cover counts it as "not established".
-    open: false,
+    // Open, for the same reason. What a scan could not establish is the
+    // half of a report a reader has to see to know what the rest is worth
+    // (R4); its count is on the summary too, and the cover counts it as
+    // "not established".
+    open: true,
     one: "1 limit",
     many: (n) => n + " limits",
   },
@@ -1174,9 +1167,9 @@ function notes(list, verdict, methodPage) {
     // an unstyled class is exactly what it exists to catch. The three sections
     // differ by their words and by which of them opens, not by their colour.
     const box = el("details", section.box);
-    // Folded, with the count on its summary; an ungraded report says why on
-    // its face, under the verdict (reportShow), so nothing has to be opened
-    // to learn that.
+    // Open, with the count on its summary; a reader may fold it. An
+    // ungraded report says why on its face, under the verdict (reportShow),
+    // whether or not this is open.
     box.open = section.open;
 
     const head = el("summary", "notes-head");
@@ -2915,41 +2908,20 @@ function reportFrame(container, target, names, chosen, opts) {
   tally.appendChild(frame.keys);
   cover.appendChild(tally);
 
-  // The five questions, when more than one check is asked. A report of one
-  // check is about that check, and five cards most of which it cannot answer
-  // would say less than its verdict does.
-  if (names.length > 1) {
-    frame.questions = el("ol", "report-questions");
-    frame.questions.setAttribute("aria-label", "What this report answers");
-    cover.appendChild(frame.questions);
-  }
-
-  // The post-quantum band, under the questions, wherever a check that
-  // measures a key exchange was chosen.
-  const pqChecks = PQ_CHECKS.filter((name) => chosen.includes(name));
-  if (pqChecks.length) {
-    frame.pq = pqBand(pqChecks);
-    cover.appendChild(frame.pq.box);
-  }
-
-  // The board: a row per check, its verdict at the right. A report of one
-  // check has its verdict a few lines down, beside the name it is a verdict
-  // on, and a board of one row would say it twice.
-  const board = el("ol", "report-board");
-  board.setAttribute("aria-label", "Checks in this report");
-  if (names.length > 1) {
-    const wrap = el("div", "report-boardwrap");
-    const head = el("div", "report-row report-row-head");
-    head.setAttribute("aria-hidden", "true");
-    for (const label of ["", "Check", "Graded by", "Found", "Verdict"]) head.appendChild(el("span", null, label));
-    wrap.appendChild(head);
-    wrap.appendChild(board);
-    cover.appendChild(wrap);
-  }
+  // Where the first thing to fix is, once the checks have said, as a link
+  // to it in the list below (reportTally).
+  frame.first = el("a", "report-first");
+  frame.first.href = "#report-finding-1";
+  frame.first.hidden = true;
+  tally.appendChild(frame.first);
   container.appendChild(cover);
 
+  // What to fix, straight under the cover: the report redesign's first
+  // change. The questions, the post-quantum band and the board of checks
+  // came first until then, and a reader had to pass all three to reach
+  // what needed doing.
   const findings = el("section", "report-findings");
-  const heading = el("h2", "report-heading", "Findings");
+  const heading = el("h2", "report-heading", "Fix first");
   frame.found = el("span", "report-heading-count");
   heading.appendChild(frame.found);
   findings.appendChild(heading);
@@ -2962,6 +2934,48 @@ function reportFrame(container, target, names, chosen, opts) {
   frame.todo = el("div", "report-todo");
   findings.appendChild(frame.todo);
   container.appendChild(findings);
+
+  // Then the answers: the five questions, the post-quantum band and the
+  // board of checks, in a card of their own under what to fix.
+  const answers = el("section", "report-answers");
+  // Not the questions' own label: a reader would hear it twice.
+  answers.setAttribute("aria-label", "The report at a glance");
+
+  // The five questions, when more than one check is asked. A report of one
+  // check is about that check, and five cards most of which it cannot answer
+  // would say less than its verdict does.
+  if (names.length > 1) {
+    frame.questions = el("ol", "report-questions");
+    frame.questions.setAttribute("aria-label", "What this report answers");
+    answers.appendChild(frame.questions);
+  }
+
+  // The post-quantum band, under the questions, wherever a check that
+  // measures a key exchange was chosen. Not graded, so it sits below what
+  // to fix rather than between the reader and it.
+  const pqChecks = PQ_CHECKS.filter((name) => chosen.includes(name));
+  if (pqChecks.length) {
+    frame.pq = pqBand(pqChecks);
+    answers.appendChild(frame.pq.box);
+  }
+
+  // The board: a row per check, its verdict at the right, and a row for
+  // each check that was not chosen, which only the board says. It leads
+  // into the cards below it. A report of one check has its verdict a few
+  // lines down, beside the name it is a verdict on, and a board of one row
+  // would say it twice.
+  const board = el("ol", "report-board");
+  board.setAttribute("aria-label", "Checks in this report");
+  if (names.length > 1) {
+    const wrap = el("div", "report-boardwrap");
+    const head = el("div", "report-row report-row-head");
+    head.setAttribute("aria-hidden", "true");
+    for (const label of ["", "Check", "Graded by", "Found", "Verdict"]) head.appendChild(el("span", null, label));
+    wrap.appendChild(head);
+    wrap.appendChild(board);
+    answers.appendChild(wrap);
+  }
+  if (answers.childElementCount) container.appendChild(answers);
 
   // More than one check chosen: every check is still on the page, one under
   // another, and a bar of them under the findings stays at the top of the
@@ -3373,6 +3387,13 @@ function reportTally(frame) {
   const items = frame.items.slice().sort(
     (a, b) => (VERDICT_ORDER[b.f.verdict] || 0) - (VERDICT_ORDER[a.f.verdict] || 0)
   );
+  // The first thing to fix, named on the cover once every check has said,
+  // and leading to it: the worst finding, which is the first in the list.
+  if (frame.first) {
+    const worst = done === total && items.length ? items[0].f : null;
+    frame.first.hidden = !worst;
+    frame.first.textContent = worst ? "First to fix: " + (worst.title || "the first finding") : "";
+  }
   // The first finding of each question, which is its worst: where its card
   // sends the reader.
   const firstOf = new Map();

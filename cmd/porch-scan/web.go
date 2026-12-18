@@ -194,9 +194,12 @@ func printWebReport(w io.Writer, r webResult) {
 	}
 	fmt.Fprintf(w, "  Policy    %s\n", r.Policy)
 
+	// What to fix, before what was measured, as the page orders it since
+	// the report redesign: the reader acts on the first screen.
+	printFindings(w, r.Findings, r.Host)
+
 	printDeclared(w, r)
 	printChains(w, r)
-	printFindings(w, r.Findings, r.Host)
 	printNotes(w, r.Notes, webMethodPage)
 
 	fmt.Fprintf(w, "\n  Completed in %s\n", r.Duration.Round(time.Millisecond))

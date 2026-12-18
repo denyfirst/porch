@@ -398,3 +398,46 @@ func TestAReportOfSeveralChecksKeepsThemAllWithABarToEach(t *testing.T) {
 		t.Error("the bar of checks is printed")
 	}
 }
+
+// A report opens on what to fix: the list of findings straight under the
+// cover, then the five questions, the post-quantum band and the board, and
+// the cards after them. The cover names the first thing to fix once every
+// check has said, as a link to it.
+func TestAReportOpensOnWhatToFix(t *testing.T) {
+	body := functionBody(t, script(t), "reportFrame")
+	order := []string{
+		`container.appendChild(cover);`,
+		`el("section", "report-findings")`,
+		`el("h2", "report-heading", "Fix first")`,
+		`const answers = el("section", "report-answers");`,
+		`answers.appendChild(frame.questions);`,
+		`answers.appendChild(frame.pq.box);`,
+		`answers.appendChild(wrap);`,
+		`names.forEach((name, i) => {`,
+	}
+	at := -1
+	for _, want := range order {
+		i := strings.Index(body, want)
+		if i < 0 {
+			t.Fatalf("the frame no longer contains %q", want)
+		}
+		if i < at {
+			t.Errorf("%q comes before what should precede it", want)
+		}
+		at = i
+	}
+	if strings.Contains(body, "cover.appendChild(frame.questions)") || strings.Contains(body, "cover.appendChild(wrap)") {
+		t.Error("the questions or the board are still on the cover, above what to fix")
+	}
+	if !strings.Contains(body, `frame.first.href = "#report-finding-1";`) {
+		t.Error("the cover does not lead to the first finding")
+	}
+	tally := functionBody(t, script(t), "reportTally")
+	if !strings.Contains(tally, `const worst = done === total && items.length ? items[0].f : null;`) ||
+		!strings.Contains(tally, `"First to fix: "`) {
+		t.Error("the cover does not name the first thing to fix once every check has said")
+	}
+	if !strings.Contains(stylesheet(t), ".report-answers {") {
+		t.Error("the answers card is not styled")
+	}
+}

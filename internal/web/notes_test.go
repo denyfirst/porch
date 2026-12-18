@@ -8,17 +8,17 @@ import (
 	"github.com/denyfirst/porch/internal/policy"
 )
 
-// Everything a report folds starts folded, the limits included (asked for on
-// 2026-11-20: "all of them closed; whoever wants to, reads them").
+// What a report measured starts open, Observed and Not established alike, and
+// each still says what it holds on a summary a reader may fold.
 //
-// The limits opened for an ungraded report, and before that opened always,
-// on the ground that what a scan could not establish is the half of a report
-// that says what the rest is worth (R4). Folded, it is still never out of
-// sight: the summary of the fold carries the count, the coverage line under
-// the verdict says how much was reached, the cover counts every limit as
-// "not established", and an ungraded report says on its face, in words, that
-// nothing could be graded and why. What folds is the list, not the fact.
-func TestEveryFoldStartsFoldedAndSaysWhatItHolds(t *testing.T) {
+// Folded from 2026-11-20, asked for then ("all of them closed; whoever wants
+// to, reads them"), until the report redesign put what to fix first: with the
+// findings on top, the measured notes below them are read by whoever scrolls
+// on, and a fold there only hid them. Open for every verdict alike: a fold
+// that opened for one verdict and not another said something about the
+// verdict that the verdict already says. And an ungraded report still says on
+// its face, in words, that nothing could be graded and why.
+func TestEveryMeasuredNoteStartsOpenAndSaysWhatItHolds(t *testing.T) {
 	script, err := assets.ReadFile("assets/app.js")
 	if err != nil {
 		t.Fatalf("reading the script: %v", err)
@@ -50,8 +50,8 @@ func TestEveryFoldStartsFoldedAndSaysWhatItHolds(t *testing.T) {
 		if end := strings.Index(section, "},"); end >= 0 {
 			section = section[:end]
 		}
-		if !strings.Contains(section, "open: false") {
-			t.Errorf("the %q section opens by default", kind)
+		if !strings.Contains(section, "open: true") {
+			t.Errorf("the %q section starts folded", kind)
 		}
 	}
 	// And an ungraded report says so on its face, without a fold opened.
