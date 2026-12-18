@@ -1,6 +1,11 @@
 // Package safedial provides a dialer that refuses to open connections to
 // private, loopback, link-local, or otherwise non-public IP addresses.
 //
+// Inside, in inside.go, is the one dialer here that reaches private
+// addresses: internal mode's, inside the ranges the operator listed, under
+// stricter rules of its own (N17), and refusing every dial in the
+// demonstration build. Dialer is unchanged by it.
+//
 // It exists because denyfirst runs user-supplied hostnames through
 // server-side network probes. Without this guard a visitor could aim the
 // scanner at 127.0.0.1, at an RFC 1918 range, or at the cloud metadata

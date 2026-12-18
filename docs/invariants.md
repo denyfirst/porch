@@ -31,6 +31,11 @@ is nil
 `TestDefaultDialerRefusesPrivateTargets`,
 `TestZeroScannerRefusesPrivateTargets`, `TestPrivateTargetsAreRefused`
 
+A second dialer, `safedial.Inside`, reaches private addresses for internal
+mode, under rules of its own (N17), and refuses every dial in the
+demonstration build (N6). Nothing in porchd reaches it yet: the option that would is the subject
+of N2, and until it exists N2 holds as written.
+
 ### N2 — The HTTP service cannot be configured to reach private addresses
 
 *Enforced by:* the absence of any option in `internal/httpapi`
@@ -111,9 +116,12 @@ handshakes), `internal/mailscan.readExchangerTLS` and
 *Enforced in:* `internal/demo` (`demo.go`, `demo_on.go`, `demo_off.go`),
 `internal/scan.Scanner.Scan`, `internal/webscan.Scanner.Scan`,
 `internal/httpapi.Server.handleScan`, `internal/httpapi` (`check`, `target`),
-`internal/web/assets/index.html`, `scripts/build.sh`, `docs/releasing.md`
+`internal/web/assets/index.html`, `scripts/build.sh`, `docs/releasing.md`,
+`internal/safedial.Inside.DialContext`, which refuses every dial when
+`demo.Enabled`
 
 *Guarded by:* `TestTheOrdinaryBuildIsNotADemonstration`,
+`TestTheDemonstrationHasNoInternalMode`,
 `TestTheWebScannerRefusesAHostThisProjectDoesNotOwn`,
 `TestARefusedHostIsNeverConnectedTo`,
 `TestTheOrdinaryWebScannerIsNotADemonstration`, `TestTheWebRefusalNamesNoHost`,
@@ -875,6 +883,28 @@ made only where there is a gate and no demonstration),
 `TestWatchWalksThroughSettingAChannelUpWithTheGuidesLines`,
 `TestARestartRemembersHowMuchARunCheckedAndNotWhatItFound`,
 `TestAfterARestartWatchSaysHowMuchItCheckedAndNotWhatItFound`
+
+### N17 — The never list is fixed in the binary and no setting reaches it
+
+Internal mode's dialer, `safedial.Inside`, refuses the never list whatever
+ranges it is given: this server itself, link-local addresses and the cloud
+metadata services (169.254.169.254, fd00:ec2::254, 100.100.100.200), and
+what is not a host. The list is compiled in, and Inside has no field that
+reaches it. Beyond it, Inside reaches only private addresses (RFC 1918,
+RFC 6598, RFC 4193), inside the operator's ranges, on a network this machine
+is directly connected to, never this machine's own address or a network's
+own or broadcast address, and only on the ports a check names. A name is
+answered by the operator's resolver or not at all; each address it resolves
+to is checked, and the checked address is what is dialled.
+
+*Enforced in:* `internal/safedial` (`inside.go`: `insideNever`, `admitInside`,
+`Inside.DialContext`)
+
+*Guarded by:* `TestTheNeverListIsRefusedWhateverTheRangesSay`,
+`TestInsideReachesOnlyItsRanges`,
+`TestInsideReachesOnlyDirectlyConnectedNetworks`,
+`TestInsideRefusesWhatItWasNotGiven`, `TestInsideDialsTheAddressItChecked`,
+`TestInsideNeverReachesThisServerOverTheNetwork`, `FuzzAdmitInside`
 
 ## Input
 

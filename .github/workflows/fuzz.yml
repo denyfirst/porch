@@ -92,6 +92,12 @@ jobs:
           # it is the only cryptographic parser this project owns.
           - package: ./internal/ocsp
             target: FuzzCheck
+          # Internal mode's rules for a private address. Every input is an
+          # address, a range or a network an operator could give, and the
+          # claim is that no choice of them admits the never list, a public
+          # address, or anything off this machine's networks.
+          - package: ./internal/safedial
+            target: FuzzAdmitInside
           # The reply to a hand-written hello. Every length in it is the
           # scanned server's choice, and the parser's whole claim is that no
           # choice of them makes it read further than an answer needs.
