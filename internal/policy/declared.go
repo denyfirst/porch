@@ -97,6 +97,11 @@ func Declarations(f HeaderFacts, content ContentFacts, cookies []CookieFacts, se
 	// places to look when changing it, and the value itself is longer than a
 	// row.
 	out = append(out, Declaration{Label: "Content-Security-Policy", Says: contentPolicyLine(f)})
+
+	// What that policy does about scripts, which is what it is for: a policy
+	// can be present and hold none of them, and a row that says "declared"
+	// alone reads the same for both.
+	out = append(out, Declaration{Label: "Scripts under it", Says: ScriptPolicyLine(f)})
 	out = append(out, Declaration{Label: "Cookies", Says: cookieLine(cookies)})
 	out = append(out, Declaration{Label: "The page", Says: pageLine(content)})
 

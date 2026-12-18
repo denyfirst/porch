@@ -159,6 +159,13 @@ type Facts struct {
 	MetaCSP           bool `json:"metaCSP,omitempty"`
 	MetaCSPReportOnly bool `json:"metaCSPReportOnly,omitempty"`
 
+	// MetaCSPPolicies is what each enforcing policy in the head said, for the
+	// rules that read what a policy allows; MetaCSPUnread is one seen and not
+	// kept, past the bounds below. Neither is serialised: what a report shows
+	// is the rules' sentence about them, not a page's text.
+	MetaCSPPolicies []string `json:"-"`
+	MetaCSPUnread   bool     `json:"-"`
+
 	// References holds what the page pulls in that some rule reads: anything
 	// over plaintext, and anything from an origin that is not the page's own.
 	// Deduplicated and bounded.
@@ -262,10 +269,35 @@ type page struct {
 	// already.
 	base    origin
 	baseSet bool
+
+	// inBody is set at the first start tag that cannot be in a head, which
+	// is where a browser opens the body. A <meta> policy after it is a
+	// child of the body, and HTML applies a policy only from a child of the
+	// head, so a browser ignores it.
+	inBody bool
 }
+
+// headContent are the start tags a browser places in the head, or that do
+// not end it. Any other starts the body.
+var headContent = map[string]bool{
+	"html": true, "head": true, "base": true, "basefont": true, "bgsound": true,
+	"link": true, "meta": true, "noframes": true, "noscript": true,
+	"script": true, "style": true, "template": true, "title": true,
+}
+
+const (
+	// maxMetaPolicies and maxMetaPolicyBytes bound what is kept of the
+	// policies a page declares. One past them is counted as unread, which
+	// the rules read as a policy that could narrow the others.
+	maxMetaPolicies    = 8
+	maxMetaPolicyBytes = 16 << 10
+)
 
 // examine turns one start tag into whatever it establishes.
 func (p *page) examine(t tag, facts *Facts, add func(Reference)) {
+	if !headContent[t.name] {
+		p.inBody = true
+	}
 	switch t.name {
 	case "base":
 		// The first one with an href, and only that one. A base pointing at
@@ -288,7 +320,20 @@ func (p *page) examine(t tag, facts *Facts, add func(Reference)) {
 		// policy no browser applies.
 		switch strings.ToLower(strings.TrimSpace(t.attr["http-equiv"])) {
 		case "content-security-policy":
+			// HTML applies one only from the head and only with a content
+			// attribute that is not empty; anywhere else a browser does
+			// nothing with it, and crediting it would report a policy no
+			// browser applies.
+			content := t.attr["content"]
+			if p.inBody || content == "" {
+				return
+			}
 			facts.MetaCSP = true
+			if len(facts.MetaCSPPolicies) >= maxMetaPolicies || len(content) > maxMetaPolicyBytes {
+				facts.MetaCSPUnread = true
+				return
+			}
+			facts.MetaCSPPolicies = append(facts.MetaCSPPolicies, content)
 		case "content-security-policy-report-only":
 			facts.MetaCSPReportOnly = true
 		}

@@ -677,6 +677,7 @@ func headerFacts(c *webprobe.Chain) policy.HeaderFacts {
 		out.ACAO = first(h.Headers["Access-Control-Allow-Origin"])
 		out.ACAC = first(h.Headers["Access-Control-Allow-Credentials"])
 		out.FrameAncestors = framesDeclared(h.Headers["Content-Security-Policy"])
+		out.CSPPolicies = h.CSP
 
 		// The markup of the same response, not of some other hop. A policy
 		// declared in a page applies to that page, so reading one response's
@@ -686,6 +687,8 @@ func headerFacts(c *webprobe.Chain) policy.HeaderFacts {
 			out.MarkupRead = h.Markup.Read
 			out.MetaCSP = h.Markup.MetaCSP
 			out.MetaCSPReportOnly = h.Markup.MetaCSPReportOnly
+			out.MetaCSPPolicies = h.Markup.MetaCSPPolicies
+			out.MetaCSPUnread = h.Markup.MetaCSPUnread
 		}
 		return out
 	}

@@ -58,6 +58,8 @@ jobs:
             target: FuzzGradeIssuer
           - package: ./internal/policy
             target: FuzzMaxValidityDays
+          - package: ./internal/policy
+            target: FuzzScriptPolicyLine
           - package: ./internal/certinfo
             target: FuzzAnalyse
           - package: ./internal/certinfo
