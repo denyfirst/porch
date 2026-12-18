@@ -21,7 +21,7 @@ Newest first.
 
 ## `porch-mail-v7` → `porch-mail-v8`
 
-Unreleased.
+Released in v0.47.0, 2026-12.
 
 - **Added `mail.exchanger-auth-in-clear`, weak.** An exchanger offers AUTH
   before the connection is encrypted with a mechanism that sends a credential
@@ -39,6 +39,8 @@ Unreleased.
 ---
 
 ## `porch-ssh-v1`
+
+Released in v0.47.0, 2026-12.
 
 New, with the SSH check. Nothing came before it, so nothing moved.
 
