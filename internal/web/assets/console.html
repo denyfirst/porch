@@ -12,10 +12,23 @@
   -->
   <div class="work-heading">
     <div>
+      {{if .Single}}
+      <h1>{{.Single.Label}}</h1>
+      <p>{{.Single.Says}}, on one of your domains, and nothing else. <a href="/">New check</a> runs every check at once.</p>
+      {{else}}
       <h1>New check</h1>
-      <p>Choose one of your domains and what to read on it. Every check is on until you untick it.</p>
+      <p>Choose one of your domains and what to read on it. Every check is on until you untick it, and each has a page of its own, under New check in the menu.</p>
+      {{end}}
     </div>
   </div>
+  {{if .Single}}
+  <!--
+    What this check reaches, before the button: one line, so whoever runs it
+    knows what it will ask of their servers and of anybody else. docs/checks.md
+    has the full list; the line is held to it by name in the tests.
+  -->
+  <p class="check-reaches" id="check-reaches"><strong>Reaches:</strong> {{.Reaches}}</p>
+  {{end}}
 
   <!--
     A newer signed release, when the last check under This installation found
@@ -119,8 +132,18 @@
       offers, so a box would have run two thirds of it and said the rest was
       never asked.
     -->
+    {{if .Single}}
+    <!--
+      A check's own page has one check to run, so it draws no list of one box
+      to tick: the check goes with the form unasked, and the button runs it.
+      Only the mail check has a field of its own, below.
+    -->
+    <input type="hidden" name="check" value="{{.Single.ID}}" data-label="{{.Single.Label}}">
+    {{end}}
+    {{if or (not .Single) (eq .Single.ID "mail")}}
     <fieldset class="composer-part checks" data-needs-domain>
-      <legend class="composer-step"><span class="composer-num">02</span>Checks</legend>
+      <legend class="composer-step"><span class="composer-num">02</span>{{if .Single}}DKIM{{else}}Checks{{end}}</legend>
+      {{if not .Single}}
       <div class="check-grid">
         {{range .Checks}}
         {{if .Page}}
@@ -140,6 +163,7 @@
         {{end}}
         {{end}}
       </div>
+      {{end}}
 
       <!--
         The one input a check needs and cannot discover.
@@ -178,15 +202,18 @@
         </p>
       </div>
     </fieldset>
+    {{end}}
 
     <!--
       The button counts what it will run, and the line beside it names the
       host it runs on, as the form now stands: both are drawn by app.js from
-      the boxes and the host field, and say "the checks" without it.
+      the boxes and the host field, and say "the checks" without it. On a
+      check's own page there is one check and nothing to count, and the
+      button says "the check".
     -->
     <div class="composer-run" data-needs-domain>
       <p id="console-run-says">Each check reports on its own, one after another.</p>
-      <button class="submit" type="submit" id="console-submit">Run the checks</button>
+      <button class="submit" type="submit" id="console-submit">{{if .Single}}Run the check{{else}}Run the checks{{end}}</button>
     </div>
   </form>
 
