@@ -38,8 +38,11 @@ authority for revocation. No service in between learns what is checked.
 
 **Sends:** TLS handshakes at each version and for each accepted cipher suite,
 each closed when the handshake ends, and one more at TLS 1.3 that offers only
-the four post-quantum groups ([post-quantum.md](post-quantum.md)). No HTTP
-request.
+the four post-quantum groups ([post-quantum.md](post-quantum.md)). On port 443,
+where the name's HTTPS record carries an ECH key, one more: the TLS 1.3
+handshake a browser makes with that key (RFC 9849). Where the server declines
+it, one more again, naming the key's public name, as a browser's outer hello
+does. No HTTP request.
 
 **Connects to:** twenty-one ports of services that should never face the
 internet — FTP, Telnet, NetBIOS, SMB, rsync, Microsoft SQL Server, Oracle,
@@ -67,9 +70,24 @@ the services above that answers is weak, unless every port on the list
 answers at that address: something there completes every connection, and
 which services are behind it is not established, so none is graded.
 
-**Reports, not graded:** whether the server accepts a post-quantum key
-exchange, and which group it took. No document the rules follow requires it
-yet.
+**Reports, not graded:**
+
+- whether the server accepts a post-quantum key exchange, and which group it
+  took;
+- on port 443, the name's HTTPS record (RFC 9460), read through the resolver:
+  the protocols it names, its port, and whether it carries an ECH key;
+- whether the server takes that key, which hides the name a visitor asks for
+  from whoever is on the path (RFC 9849).
+
+A declined key is said for what it costs. Declined with a key of the
+server's own, every browser that uses ECH makes a second handshake. Declined
+with none, the name travels in the clear. Declined behind a certificate that
+does not name the key's public name, a browser that uses ECH cannot connect
+at all (RFC 9848 §4); that is said only of a certificate that was read, and
+where the second handshake did not complete, the line says so instead. A key
+published for another host or port is not followed: a browser goes there,
+and a handshake here would answer for a server the record does not name. No
+document the rules follow requires either the record or the key.
 
 ### Obsolete suites
 

@@ -841,6 +841,14 @@ function ciphers(tls, report) {
   if (report && report.keyExchangeLine) {
     fact("Key exchange", report.keyExchangeLine);
   }
+  // How a browser finds the name, and whether the name it asks for travels
+  // encrypted: the server's sentences, so both faces read the same (R16).
+  if (report && report.httpsLine) {
+    fact("HTTPS record", report.httpsLine);
+  }
+  if (report && report.echLine) {
+    fact("Encrypted hello", report.echLine);
+  }
   // Services on the host that should not face the internet. Built by the
   // server, so both faces read the same line (R16).
   if (report && report.exposureLine) {
