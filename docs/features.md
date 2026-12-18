@@ -221,6 +221,12 @@ Each line names a test that holds it.
   `TestTheSetupCodeSetsTheFirstPasswordOnce` `TestASetupCodeExpires`
 - A newer release is believed only signed, in its version's namespace.
   `TestOnlyASignedListIsRead` `TestAListIsReadOnlyInItsVersionsNamespace`
+- The HTTPS record and Encrypted Client Hello, on port 443: the record read
+  through the resolver, and the handshake a browser makes with its key,
+  reported and not graded.
+  `TestTheHTTPSRecordIsAskedOnlyForPort443` `TestTheECHHandshakeTellsItsAnswersApart`
+  `TestTheECHLineSaysWhatABrowserDoes` `TestAnHTTPSRecordIsReadWhole`
+  `TestTheECHKeyIsTheOneABrowserWouldOffer` `TestAnUnreadPublicNameCertificateAccusesNobody`
 - The SSH check: one connection to port 22, closed before any login, graded
   by porch-ssh-v1, and not offered by the demonstration.
   `TestAServerIsReadWholeAndNothingIsSentPastTheExchange`

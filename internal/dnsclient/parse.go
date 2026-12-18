@@ -126,6 +126,7 @@ func parseReplyWith(raw []byte, id uint16, question []byte, qtype uint16, author
 	out.mx = found.mx
 	out.tlsa = found.tlsa
 	out.sshfp = found.sshfp
+	out.https = found.https
 	out.addresses = found.addresses
 	out.ns = found.ns
 	out.ptr = found.ptr
@@ -310,6 +311,12 @@ func parseAnswers(raw []byte, offset, count int, qtype uint16, wantName []byte) 
 				return answerSet{}, 0, err
 			}
 			out.sshfp = append(out.sshfp, record)
+		case TypeHTTPS:
+			record, err := parseHTTPS(rdata)
+			if err != nil {
+				return answerSet{}, 0, err
+			}
+			out.https = append(out.https, record)
 		case TypeA, TypeAAAA:
 			size := 4
 			if qtype == TypeAAAA {
@@ -393,6 +400,7 @@ type answerSet struct {
 	mx    []MX
 	tlsa  []TLSA
 	sshfp []SSHFP
+	https []HTTPS
 
 	// What a zone publishes about itself: the addresses a name resolves to,
 	// the servers it is delegated to, the record at the top of it, and the two
@@ -653,6 +661,123 @@ func parseSSHFP(rdata []byte) (SSHFP, error) {
 		FingerprintType: rdata[1],
 		Fingerprint:     bytes.Clone(rdata[2:]),
 	}, nil
+}
+
+// Bounds on what one HTTPS record may carry. A record is whatever the zone
+// published, and N5 treats it as hostile.
+const (
+	maxHTTPSParams = 32
+	maxALPN        = 16
+	maxHints       = 16
+	maxECHList     = 8192
+)
+
+var errBadHTTPS = errors.New("dnsclient: an HTTPS record does not parse")
+
+// parseHTTPS reads one HTTPS record (RFC 9460 §2.2): a priority, a target
+// name that MUST NOT be compressed and so is read from the record alone, and
+// parameters in strictly increasing key order.
+func parseHTTPS(rdata []byte) (HTTPS, error) {
+	if len(rdata) < 3 {
+		return HTTPS{}, errBadHTTPS
+	}
+	out := HTTPS{Priority: binary.BigEndian.Uint16(rdata)}
+	rest := rdata[2:]
+
+	// The target, label by label, inside the record: never compressed
+	// (RFC 9460 §2.2), so it is read from these bytes alone.
+	name := rest
+	for labels := 0; ; labels++ {
+		if len(rest) == 0 {
+			return HTTPS{}, errBadHTTPS
+		}
+		n := int(rest[0])
+		rest = rest[1:]
+		if n == 0 {
+			break
+		}
+		if n > 63 || n > len(rest) || labels >= 127 {
+			return HTTPS{}, errBadHTTPS
+		}
+		rest = rest[n:]
+	}
+	out.Target = nameText(name[:len(name)-len(rest)])
+
+	last := -1
+	for count := 0; len(rest) > 0; count++ {
+		if count >= maxHTTPSParams || len(rest) < 4 {
+			return HTTPS{}, errBadHTTPS
+		}
+		key := int(binary.BigEndian.Uint16(rest))
+		size := int(binary.BigEndian.Uint16(rest[2:]))
+		rest = rest[4:]
+		if key <= last || size > len(rest) {
+			return HTTPS{}, errBadHTTPS
+		}
+		last = key
+		value := rest[:size]
+		rest = rest[size:]
+
+		switch key {
+		case 1: // alpn: length-prefixed protocol ids
+			for v := value; len(v) > 0; {
+				n := int(v[0])
+				if n == 0 || n+1 > len(v) || len(out.ALPN) >= maxALPN {
+					return HTTPS{}, errBadHTTPS
+				}
+				id := string(v[1 : 1+n])
+				if !printableID(id) {
+					return HTTPS{}, errBadHTTPS
+				}
+				out.ALPN = append(out.ALPN, id)
+				v = v[1+n:]
+			}
+		case 2: // no-default-alpn
+			if size != 0 {
+				return HTTPS{}, errBadHTTPS
+			}
+			out.NoDefaultALPN = true
+		case 3: // port
+			if size != 2 {
+				return HTTPS{}, errBadHTTPS
+			}
+			out.Port = binary.BigEndian.Uint16(value)
+		case 4, 6: // ipv4hint, ipv6hint
+			width := 4
+			if key == 6 {
+				width = 16
+			}
+			if size == 0 || size%width != 0 || size/width > maxHints {
+				return HTTPS{}, errBadHTTPS
+			}
+			for i := 0; i < size; i += width {
+				addr, _ := netip.AddrFromSlice(value[i : i+width])
+				if key == 4 {
+					out.IPv4Hint = append(out.IPv4Hint, addr)
+				} else {
+					out.IPv6Hint = append(out.IPv6Hint, addr)
+				}
+			}
+		case 5: // ech (RFC 9848 §3)
+			if size == 0 || size > maxECHList {
+				return HTTPS{}, errBadHTTPS
+			}
+			out.ECH = bytes.Clone(value)
+		default:
+			out.Unread++
+		}
+	}
+	return out, nil
+}
+
+// printableID is an ALPN protocol id a report can print: visible ASCII.
+func printableID(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if s[i] <= 0x20 || s[i] >= 0x7f {
+			return false
+		}
+	}
+	return true
 }
 
 // nameText turns a name in wire form into text a report can carry.

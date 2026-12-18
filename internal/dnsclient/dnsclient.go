@@ -65,6 +65,11 @@ const (
 	// fingerprint of an SSH server's host key in DNS.
 	TypeSSHFP = 44
 
+	// TypeHTTPS is the record type from RFC 9460 that tells a browser how to
+	// reach a name over HTTPS, and where RFC 9848 puts the key its encrypted
+	// ClientHello is made with.
+	TypeHTTPS = 65
+
 	// TypeA and TypeAAAA are the addresses a name resolves to, from RFC 1035
 	// and RFC 3596.
 	TypeA    = 1
@@ -647,6 +652,7 @@ type reply struct {
 	mx    []MX
 	tlsa  []TLSA
 	sshfp []SSHFP
+	https []HTTPS
 
 	// What a zone says about itself, filled by the lookups below for the same
 	// reason the fields above are separate: a caller switching on which one is
@@ -1135,6 +1141,56 @@ func (c *Client) LookupSSHFP(ctx context.Context, name string) (SSHFPAnswer, err
 		return SSHFPAnswer{Existed: reply.existed, Validated: reply.validated}, err
 	}
 	return SSHFPAnswer{Records: reply.sshfp, Existed: reply.existed, Validated: reply.validated}, nil
+}
+
+// HTTPS is one HTTPS record (RFC 9460 §9): its priority, where it points,
+// and the parameters this program reads. Priority 0 is an alias to Target
+// and carries no parameters; any other is a service endpoint. Parameters this
+// program does not read are counted in Unread rather than dropped silently.
+type HTTPS struct {
+	Priority uint16 `json:"priority"`
+
+	// Target is the name the record points at; "." means the name itself.
+	Target string `json:"target"`
+
+	ALPN          []string     `json:"alpn,omitempty"`
+	NoDefaultALPN bool         `json:"noDefaultAlpn,omitempty"`
+	Port          uint16       `json:"port,omitempty"`
+	IPv4Hint      []netip.Addr `json:"ipv4hint,omitempty"`
+	IPv6Hint      []netip.Addr `json:"ipv6hint,omitempty"`
+
+	// ECH is the ECHConfigList the record carries for encrypting the
+	// ClientHello (RFC 9848 §3), kept for the handshake and not printed.
+	ECH []byte `json:"-"`
+
+	Unread int `json:"unread,omitempty"`
+}
+
+// HTTPSAnswer is what asking for HTTPS records found.
+type HTTPSAnswer struct {
+	Records []HTTPS
+	Existed bool
+
+	// Validated is the resolver's AD bit: its claim, not this program's.
+	Validated bool
+}
+
+// LookupHTTPS reads the HTTPS records at one name.
+//
+// The name is the caller's to build: RFC 9460 §9.1 puts the record for port
+// 443 at the host itself and the record for any other port under
+// _<port>._https.
+func (c *Client) LookupHTTPS(ctx context.Context, name string) (HTTPSAnswer, error) {
+	servers, err := c.servers()
+	if err != nil {
+		return HTTPSAnswer{}, err
+	}
+
+	reply, err := c.ask(ctx, &resolverSet{servers: servers}, name, TypeHTTPS)
+	if err != nil {
+		return HTTPSAnswer{Existed: reply.existed, Validated: reply.validated}, err
+	}
+	return HTTPSAnswer{Records: reply.https, Existed: reply.existed, Validated: reply.validated}, nil
 }
 
 // TLSAAnswer is what asking for a DANE binding found.
