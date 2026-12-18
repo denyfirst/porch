@@ -122,3 +122,21 @@ func TestACheckPageDrawsOnlyItsOwnCheck(t *testing.T) {
 		}
 	}
 }
+
+// A check's own page sends its one check without a box, and its button runs
+// it without counting: "Run 1 check" over a list of one asked for a choice
+// there was none of (2026-12-18).
+func TestACheckPageRunsItsCheckWithoutABox(t *testing.T) {
+	src := script(t)
+	for _, want := range []string{
+		`.filter(box => (box.type === "hidden" || box.checked) && CHECKS[box.value]);`,
+		`const chosen = new Set(chosenBoxes().map(box => box.value));`,
+		`const single = boxes.length === 1 && boxes[0].type === "hidden";`,
+		`consoleButton.textContent = single ? "Run the check" :`,
+		`if (box.dataset.label) return box.dataset.label;`,
+	} {
+		if !strings.Contains(src, want) {
+			t.Errorf("app.js does not carry %s", want)
+		}
+	}
+}

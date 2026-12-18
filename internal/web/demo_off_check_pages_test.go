@@ -20,7 +20,10 @@ func served(t *testing.T, path string) string {
 	return rec.Body.String()
 }
 
-var checkBox = regexp.MustCompile(`<input type="checkbox" name="check" value="([a-z]+)" checked>`)
+var (
+	checkBox   = regexp.MustCompile(`<input type="checkbox" name="check" value="([a-z]+)" checked>`)
+	checkField = regexp.MustCompile(`<input type="hidden" name="check" value="([a-z]+)" data-label="([A-Za-z]+)">`)
+)
 
 // Each check New check offers has a page of its own, and only those do: the
 // name inventory, which New check opens rather than runs, already has /names.
@@ -52,19 +55,29 @@ func TestEveryCheckHasItsOwnPage(t *testing.T) {
 	}
 }
 
-// A check's page offers that check and no other, names it, says what it
-// reaches before the button, and asks for DKIM selectors only where the mail
-// check would use them. New check keeps every box: running all of them is
-// still one press.
+// A check's page runs that check and no other, names it, says what it reaches
+// before the button, and asks for DKIM selectors only where the mail check
+// would use them. It draws no Checks section and no box to tick: with one
+// check there is no choice, and the button runs it (asked for on 2026-12-18).
+// New check keeps every box: running all of them is still one press.
 func TestACheckPageRunsThatCheckAlone(t *testing.T) {
 	for _, c := range consoleChecks() {
 		if c.Page != "" {
 			continue
 		}
 		body := served(t, "/check/"+c.ID)
-		boxes := checkBox.FindAllStringSubmatch(body, -1)
-		if len(boxes) != 1 || boxes[0][1] != c.ID {
-			t.Errorf("/check/%s offers %v, want the %s box alone", c.ID, boxes, c.ID)
+		if boxes := checkBox.FindAllStringSubmatch(body, -1); len(boxes) != 0 {
+			t.Errorf("/check/%s draws boxes to tick: %v", c.ID, boxes)
+		}
+		fields := checkField.FindAllStringSubmatch(body, -1)
+		if len(fields) != 1 || fields[0][1] != c.ID || fields[0][2] != c.Label {
+			t.Errorf("/check/%s sends %v, want the %s check alone", c.ID, fields, c.ID)
+		}
+		if strings.Contains(body, `<span class="composer-num">02</span>Checks</legend>`) {
+			t.Errorf("/check/%s still draws a Checks section", c.ID)
+		}
+		if !strings.Contains(body, `id="console-submit">Run the check</button>`) {
+			t.Errorf("/check/%s does not offer to run the check", c.ID)
 		}
 		if !strings.Contains(body, "<h1>"+c.Label+"</h1>") {
 			t.Errorf("/check/%s is not headed %s", c.ID, c.Label)
@@ -94,6 +107,10 @@ func TestACheckPageRunsThatCheckAlone(t *testing.T) {
 	}
 	if strings.Contains(all, `id="check-reaches"`) || !strings.Contains(all, `id="selectors"`) {
 		t.Error("New check lost the selectors field or gained a single check's reach line")
+	}
+	if checkField.MatchString(all) || !strings.Contains(all, `<span class="composer-num">02</span>Checks</legend>`) ||
+		!strings.Contains(all, `id="console-submit">Run the checks</button>`) {
+		t.Error("New check lost its Checks section, or sends a check nobody ticked")
 	}
 }
 

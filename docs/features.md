@@ -219,9 +219,11 @@ Each line names a test that holds it.
   `TestTheSetupCodeSetsTheFirstPasswordOnce` `TestASetupCodeExpires`
 - A newer release is believed only signed, in its version's namespace.
   `TestOnlyASignedListIsRead` `TestAListIsReadOnlyInItsVersionsNamespace`
-- Each check has a page of its own that runs that check alone, says what it
-  reaches, and is listed under New check; New check still runs all four.
+- Each check has a page of its own that runs that check alone, with no box
+  to tick, says what it reaches, and is listed under New check; New check
+  still runs all four.
   `TestEveryCheckHasItsOwnPage` `TestACheckPageRunsThatCheckAlone`
+  `TestACheckPageRunsItsCheckWithoutABox`
   `TestTheRailListsEachCheckUnderNewCheck`
   `TestACheckPageDrawsOnlyItsOwnCheck`
 - New check shows the update commands for a newer release.

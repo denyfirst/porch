@@ -3464,13 +3464,17 @@ const consoleResults = document.getElementById("console-results");
 const consoleOffered = CHECK_ORDER.filter((name) =>
   consoleForm && consoleForm.querySelector("input[name='check'][value='" + name + "']"));
 
+// chosenBoxes are the check inputs that will run: the ticked boxes on New
+// check, and on a check's own page its one hidden field, which has nothing to
+// tick and is always sent.
+function chosenBoxes() {
+  return Array.from(document.querySelectorAll("input[name='check']"))
+    .filter(box => (box.type === "hidden" || box.checked) && CHECKS[box.value]);
+}
+
 // selectedChecks reads the boxes, in the order the console draws them.
 function selectedChecks() {
-  const boxes = document.querySelectorAll("input[name='check']");
-  const chosen = new Set();
-  boxes.forEach(box => {
-    if (box.checked && CHECKS[box.value]) chosen.add(box.value);
-  });
+  const chosen = new Set(chosenBoxes().map(box => box.value));
   return CHECK_ORDER.filter(name => chosen.has(name));
 }
 
@@ -3994,9 +3998,12 @@ const consoleHost = document.getElementById("console-host");
 // button says so instead, and this leaves it alone.
 function consoleRunSays() {
   if (!consoleButton || consoleButton.disabled) return;
-  const boxes = Array.from(document.querySelectorAll("input[name='check']")).filter(box => box.checked && CHECKS[box.value]);
+  const boxes = chosenBoxes();
   const count = boxes.length;
-  consoleButton.textContent = count === 1 ? "Run 1 check" : count === 0 ? "Choose a check" : "Run " + count + " checks";
+  // A check's own page runs its one check; there is nothing to count.
+  const single = boxes.length === 1 && boxes[0].type === "hidden";
+  consoleButton.textContent = single ? "Run the check" :
+    count === 1 ? "Run 1 check" : count === 0 ? "Choose a check" : "Run " + count + " checks";
   const line = document.getElementById("console-run-says");
   if (!line) return;
   clear(line);
@@ -4010,6 +4017,7 @@ function consoleRunSays() {
     return;
   }
   const labels = boxes.map(box => {
+    if (box.dataset.label) return box.dataset.label;
     const label = box.closest("label");
     const named = label && label.querySelector(".check-name");
     return named ? named.textContent.trim() : box.value;
@@ -4157,7 +4165,7 @@ if (consoleForm) {
     consoleRun = run;
     consoleLock(true);
     consoleButton.textContent = "Stop";
-    consoleButton.setAttribute("aria-label", "Stop the checks");
+    consoleButton.setAttribute("aria-label", chosen.length === 1 ? "Stop the check" : "Stop the checks");
 
     clear(consoleResults);
     consoleResults.hidden = false;
