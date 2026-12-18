@@ -1256,8 +1256,8 @@ func trustStoreUsable(pool *x509.CertPool, err error) error {
 // -version never said so, so a reader holding a DNS report could not learn from
 // the binary which rules had produced it.
 func versionLines(reach string) string {
-	return fmt.Sprintf("porchd %s\npolicy %s\npolicy %s\npolicy %s\npolicy %s\n%s\n",
-		version, policy.TLSVersion, policy.WebVersion, policy.MailVersion, policy.DNSVersion, reach)
+	return fmt.Sprintf("porchd %s\npolicy %s\npolicy %s\npolicy %s\npolicy %s\npolicy %s\n%s\n",
+		version, policy.TLSVersion, policy.WebVersion, policy.MailVersion, policy.DNSVersion, policy.SSHVersion, reach)
 }
 
 // reach says which hosts this binary will connect to.

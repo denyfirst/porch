@@ -156,7 +156,140 @@ type SSHFacts struct {
 	SSHFP          []SSHFPRecord `json:"sshfp,omitempty"`
 	SSHFPValidated bool          `json:"sshfpValidated,omitempty"`
 
+	// Rows are what the server showed, as both faces print it (R16): built
+	// here once from the fields above, so the page and the command line cannot
+	// word the same fact two ways.
+	Rows []SSHRow `json:"rows,omitempty"`
+
 	Policy string `json:"policy"`
+}
+
+// SSHRow is one labelled line of what the server showed.
+type SSHRow struct {
+	Label string `json:"label"`
+	Value string `json:"value"`
+}
+
+// SSHRows says what the server showed, a line for each thing, in the order a
+// reader asks: whether it answered and what it is, what it offers, and the
+// key it presented.
+func SSHRows(f SSHFacts) []SSHRow {
+	var out []SSHRow
+	row := func(label, value string) { out = append(out, SSHRow{label, value}) }
+	port := "Port " + strconv.Itoa(f.Port)
+
+	switch {
+	case !f.Reached:
+		reason := f.Reason
+		if reason == "" {
+			reason = "no connection opened"
+		}
+		row(port, "no answer from here: "+reason)
+		return out
+	case f.Address != "":
+		row(port, "answered at "+f.Address)
+	default:
+		row(port, "answered")
+	}
+	switch {
+	case f.NotSSH:
+		row("Protocol", "not SSH")
+		return out
+	case f.ProtocolVersion == "2.0":
+		row("Protocol", "SSH 2")
+	case f.ProtocolVersion == "1.99":
+		row("Protocol", "SSH 2, and SSH 1 (1.99)")
+	case f.ProtocolVersion != "":
+		row("Protocol", "SSH 1 only ("+f.ProtocolVersion+")")
+	}
+	if len(f.Software) == 0 {
+		row("Software", "none this check knows")
+	}
+	for _, s := range f.Software {
+		value := s.Name
+		if s.Versioned {
+			value += ", with its version"
+		}
+		row("Software", value)
+	}
+
+	if !f.AlgorithmsRead {
+		if f.AlgorithmsReason != "" {
+			row("Offers", "not read: "+f.AlgorithmsReason)
+		}
+		return out
+	}
+	row("Key exchanges", listOrNone(f.KeyExchange))
+	row("Host key types", listOrNone(f.HostKeyTypes))
+	row("Ciphers", directions(f.CiphersToServer, f.CiphersToClient))
+	row("MACs", directions(f.MACsToServer, f.MACsToClient))
+	row("Compression", listOrNone(f.Compression))
+
+	if k := f.HostKey; k != nil {
+		value := k.Type
+		if k.Type != "ssh-ed25519" && k.Bits > 0 {
+			value += ", " + strconv.Itoa(k.Bits) + " bits"
+		}
+		value += ", " + k.Fingerprint
+		if !k.Verified {
+			value += " (its signature was not checked)"
+		}
+		row("Host key", value)
+		row("Read with", f.KeyExchangeUsed+" and "+k.Signature)
+	} else {
+		reason := f.HostKeyReason
+		if reason == "" {
+			reason = "no key exchange finished"
+		}
+		row("Host key", "not read: "+reason)
+	}
+
+	switch {
+	case !f.SSHFPRead:
+		reason := f.SSHFPReason
+		if reason == "" {
+			reason = "it was not asked"
+		}
+		row("Fingerprint (SSHFP)", "not read: "+reason)
+	case len(f.SSHFP) == 0:
+		row("Fingerprint (SSHFP)", "none published")
+	default:
+		matched := 0
+		for _, r := range f.SSHFP {
+			if r.Matches {
+				matched++
+			}
+		}
+		value := strconv.Itoa(len(f.SSHFP)) + " published, "
+		if matched == 0 {
+			value += "none of them this key's"
+		} else {
+			value += strconv.Itoa(matched) + " of them this key's"
+		}
+		if f.SSHFPValidated {
+			value += "; validated"
+		} else {
+			value += "; not validated"
+		}
+		row("Fingerprint (SSHFP)", value)
+	}
+	return out
+}
+
+// directions is one list where both directions offer the same, and both
+// where they do not.
+func directions(toServer, toClient []string) string {
+	if strings.Join(toServer, ",") == strings.Join(toClient, ",") {
+		return listOrNone(toServer)
+	}
+	return "to the server: " + listOrNone(toServer) + "; to the client: " + listOrNone(toClient)
+}
+
+func listOrNone(names []string) string {
+	if len(names) == 0 {
+		return "none"
+	}
+	return strings.Join(names, ", ")
 }
 
 // Offered is every cipher, or every MAC, the server lists in either

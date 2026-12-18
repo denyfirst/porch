@@ -6,7 +6,7 @@
 </h1>
 
 **Porch** checks what your servers show the outside world — TLS, the website,
-mail and DNS — and grades it against published standards. It is open source,
+mail, DNS and SSH — and grades it against published standards. It is open source,
 runs on your own server, and keeps nothing it was not told to keep.
 
 Made by [denyfirst](https://denyfirst.dev), an independent security and

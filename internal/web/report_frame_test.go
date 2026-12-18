@@ -27,7 +27,7 @@ func TestEachCheckHasARowAndAStateOfItsOwn(t *testing.T) {
 		// The console (all four on New check, one on a check's own page), the
 		// demonstration, a demonstration check's own page and History.
 		`const frame = reportFrame(consoleResults, target, consoleOffered, chosen);`,
-		`const frame = reportFrame(porchResults, target, CHECK_ORDER, chosen);`,
+		`const frame = reportFrame(porchResults, target, DEMO_ORDER, chosen);`,
 		`const frame = reportFrame(result, domainOnly(target), [CHECK_NAME], [CHECK_NAME]);`,
 		`frame = reportFrame(historyReport, entry.target, [record.check], [record.check], { when: record.date });`,
 		`await reportRun(frame, entry, () => check(target, entry.spec));`,

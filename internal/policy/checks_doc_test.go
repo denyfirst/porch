@@ -14,7 +14,7 @@ func TestEveryStandingLimitIsInTheChecksDocument(t *testing.T) {
 		t.Fatal(err)
 	}
 	doc := strings.Join(strings.Fields(string(raw)), " ")
-	for _, set := range [][]StandingLimit{StandingLimits(), WebStandingLimits(), MailStandingLimits(), DNSStandingLimits()} {
+	for _, set := range [][]StandingLimit{StandingLimits(), WebStandingLimits(), MailStandingLimits(), DNSStandingLimits(), SSHStandingLimits()} {
 		for _, l := range set {
 			if want := "**" + l.Title + ".** " + l.Text; !strings.Contains(doc, want) {
 				t.Errorf("docs/checks.md does not carry the limit %s as the program states it", l.ID)

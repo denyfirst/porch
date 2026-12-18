@@ -77,7 +77,11 @@ func TestTheDemonstrationTellsAnAssistantWhatItIs(t *testing.T) {
 
 	porch := getOn(t, http.MethodGet, porchHost, "/llms.txt").Body.String()
 	for _, c := range consoleChecks() {
-		if !strings.Contains(porch, "- "+c.Label+": "+c.Says+"\n") {
+		line := "- " + c.Label + ": " + c.Says
+		if c.InstallationOnly {
+			line += " (on your own copy only)"
+		}
+		if !strings.Contains(porch, line+"\n") {
 			t.Errorf("Porch's llms.txt does not list the %s check as the console offers it", c.Label)
 		}
 	}

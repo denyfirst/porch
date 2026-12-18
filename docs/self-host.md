@@ -459,7 +459,8 @@ beside it; turning the switch off and on again lists it under `denyfirst`.
 Under **Watch**, turn on **Every day** and choose the hour, in UTC. Once a
 day, a few minutes past it, the installation runs Transport, Reach, Mail and
 DNS on what is turned on under **What it checks**, and sends a message when
-something new needs looking at.
+something new needs looking at. SSH is not among them: it runs only when you
+ask, from **New check** or its own page.
 
 - **What it checks** is chosen name by name: each proven domain, and under
   it each name a check of which is kept in History. A domain proven before
