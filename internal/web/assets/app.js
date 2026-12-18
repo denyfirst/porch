@@ -3457,6 +3457,13 @@ const consoleTarget = document.getElementById("console-target");
 const consoleButton = document.getElementById("console-submit");
 const consoleResults = document.getElementById("console-results");
 
+// consoleOffered is the checks this page offers, in the order they run: all
+// four on New check, one on a check's own page. A report drawn here names
+// these and no others, so a check's own page draws no board of four with
+// three never offered, as the demonstration's one-check pages draw none.
+const consoleOffered = CHECK_ORDER.filter((name) =>
+  consoleForm && consoleForm.querySelector("input[name='check'][value='" + name + "']"));
+
 // selectedChecks reads the boxes, in the order the console draws them.
 function selectedChecks() {
   const boxes = document.querySelectorAll("input[name='check']");
@@ -4165,7 +4172,7 @@ if (consoleForm) {
       await sessionLast([]);
 
       // Awaited one at a time on purpose. See the note above.
-      const frame = reportFrame(consoleResults, target, CHECK_ORDER, chosen);
+      const frame = reportFrame(consoleResults, target, consoleOffered, chosen);
       // To the report as it starts, as the demonstration's form does: the
       // button is at the foot of a long form, and the report below it
       // filled in out of sight, so nothing said a check had started
@@ -4276,12 +4283,14 @@ async function consoleLast() {
     return;
   }
   const ids = ((last && last.ids) || []).filter((id) => typeof id === "string");
+  // The run is the session's, wherever it was started; a check's own page
+  // offers one check, and draws that check's part of the run and nothing else.
   const records = [];
   for (const id of ids) {
     if (!idle()) return;
     try {
       const record = await historyRequest("GET", "/api/v1/history/" + encodeURIComponent(id));
-      if (record && record.report && typeof record.report === "object" && CHECKS[record.check]) records.push(record);
+      if (record && record.report && typeof record.report === "object" && CHECKS[record.check] && consoleOffered.includes(record.check)) records.push(record);
     } catch {
       // Deleted under History, or unreadable: left out, and the rest drawn.
     }
@@ -4289,8 +4298,8 @@ async function consoleLast() {
   if (!records.length || !idle()) return;
   const target = records[0].target;
   const run = records.filter((r) => r.target === target);
-  const checks = CHECK_ORDER.filter((name) => run.some((r) => r.check === name));
-  const frame = reportFrame(consoleResults, target, CHECK_ORDER, checks, { when: run[0].date, last: true });
+  const checks = consoleOffered.filter((name) => run.some((r) => r.check === name));
+  const frame = reportFrame(consoleResults, target, consoleOffered, checks, { when: run[0].date, last: true });
   for (const entry of frame.entries) {
     const record = run.find((r) => r.check === entry.name);
     if (record) reportShow(frame, entry, record.report);

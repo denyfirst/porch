@@ -29,6 +29,10 @@ the `demo` tag; *self-hosted* is an installation behind its password.
 - `/tls` — the transport check on its own page (demonstration).
 - `/web` — the reach check on its own page (demonstration).
 - `/names` — the names under a domain.
+- `/check/tls` — the transport check on its own page (self-hosted).
+- `/check/web` — the reach check on its own page (self-hosted).
+- `/check/mail` — the mail check on its own page (self-hosted).
+- `/check/dns` — the DNS check on its own page (self-hosted).
 - `/overview` — the latest result for every domain (self-hosted).
 - `/domains` — the domains this installation may check, and their proof
   (self-hosted).
@@ -43,6 +47,7 @@ the `demo` tag; *self-hosted* is an installation behind its password.
 - `/privacy` — what is kept, what a check sends, and how to stop one.
 - `/terms` — the terms of use.
 - `/.well-known/security.txt` — how to report a vulnerability (RFC 9116).
+- `/pgp-key.txt` — the key a report can be encrypted to (demonstration).
 - `/llms.txt` — the product described for language models.
 - `/robots.txt` — what crawlers may read.
 - `/sitemap.xml` — the pages crawlers are pointed at.
@@ -214,6 +219,11 @@ Each line names a test that holds it.
   `TestTheSetupCodeSetsTheFirstPasswordOnce` `TestASetupCodeExpires`
 - A newer release is believed only signed, in its version's namespace.
   `TestOnlyASignedListIsRead` `TestAListIsReadOnlyInItsVersionsNamespace`
+- Each check has a page of its own that runs that check alone, says what it
+  reaches, and is listed under New check; New check still runs all four.
+  `TestEveryCheckHasItsOwnPage` `TestACheckPageRunsThatCheckAlone`
+  `TestTheRailListsEachCheckUnderNewCheck`
+  `TestACheckPageDrawsOnlyItsOwnCheck`
 - New check shows the update commands for a newer release.
   `TestTheUpdateCommandsVerifyInTheReleasesNamespace`
 - The demonstration does not watch and does not check for updates.

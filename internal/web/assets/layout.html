@@ -65,6 +65,12 @@
     <nav class="rail-nav" aria-labelledby="rail-workspace">
       <a class="rail-item" href="/overview"{{if eq .Section "overview"}} aria-current="page"{{end}}><svg class="rail-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/></svg><span class="rail-label">Overview</span></a>
       <a class="rail-item" href="/"{{if eq .Section "check"}} aria-current="page"{{end}}><svg class="rail-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.4-4.4"/></svg><span class="rail-label">New check</span></a>
+      <!-- One page per check, under New check, which runs them all. Hidden
+           when the rail is narrowed: four rows of dots with no names would
+           say nothing. -->
+      <div class="rail-sub" role="group" aria-label="Checks">
+        {{range .RailChecks}}<a class="rail-item rail-subitem" href="/check/{{.ID}}"{{if eq $.Section (printf "check-%s" .ID)}} aria-current="page"{{end}}><span class="rail-label">{{.Label}}</span></a>
+        {{end}}</div>
       <a class="rail-item" href="/domains"{{if eq .Section "domains"}} aria-current="page"{{end}}><svg class="rail-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.6 2.4 3.8 5.2 3.8 8.5s-1.2 6.1-3.8 8.5c-2.6-2.4-3.8-5.2-3.8-8.5s1.2-6.1 3.8-8.5z"/></svg><span class="rail-label">Domains</span></a>
       <a class="rail-item" href="/names"{{if eq .Section "names"}} aria-current="page"{{end}}><svg class="rail-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="5.5" cy="6" r="1.6"/><circle cx="5.5" cy="12" r="1.6"/><circle cx="5.5" cy="18" r="1.6"/><path d="M10 6h9.5M10 12h9.5M10 18h6.5"/></svg><span class="rail-label">Names</span></a>
       <a class="rail-item" href="/history"{{if eq .Section "history"}} aria-current="page"{{end}}><svg class="rail-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4.5v3.8h3.8M12 8v4.3l3 1.8"/></svg><span class="rail-label">History</span></a>

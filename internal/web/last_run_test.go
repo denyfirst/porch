@@ -99,3 +99,26 @@ func TestTheLastRunIsTheSessionsAndNotHistorysNewest(t *testing.T) {
 		}
 	}
 }
+
+// A check's own page draws its own check's part of the last run, and no other.
+//
+// The session holds one last run, wherever it was started. Drawn whole on
+// /check/tls, a run of all four checks from New check would put Mail and DNS
+// reports under a heading that says the page runs Transport and nothing else;
+// and a board of all four would list three checks the page never offered.
+func TestACheckPageDrawsOnlyItsOwnCheck(t *testing.T) {
+	src := script(t)
+	for _, want := range []string{
+		"const consoleOffered = CHECK_ORDER.filter((name) =>\n  consoleForm && consoleForm.querySelector(\"input[name='check'][value='\" + name + \"']\"));",
+		`CHECKS[record.check] && consoleOffered.includes(record.check)) records.push(record);`,
+		`const checks = consoleOffered.filter((name) => run.some((r) => r.check === name));`,
+		// And the report names only the checks the page offers: no board of
+		// four where one was offered, on a run or on the last run.
+		`reportFrame(consoleResults, target, consoleOffered, chosen);`,
+		`reportFrame(consoleResults, target, consoleOffered, checks, { when: run[0].date, last: true });`,
+	} {
+		if !strings.Contains(src, want) {
+			t.Errorf("app.js does not carry %s", want)
+		}
+	}
+}

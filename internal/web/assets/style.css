@@ -4526,6 +4526,36 @@ main > .band:last-child { border-bottom: 0; }
 
 .rail-item[aria-current="page"] .rail-glyph { color: var(--tool); }
 
+/* One page per check, under New check: indented on a thin rule, no glyph of
+   their own, so they read as parts of the row above rather than rows beside
+   it. */
+.rail-sub {
+  display: grid;
+  gap: 0.125rem;
+  margin: 0.125rem 0 0.25rem 1.5rem;
+  padding-left: 0.5rem;
+  border-left: 1px solid var(--line-strong);
+}
+
+.rail-subitem {
+  min-height: 2rem;
+  font-size: 0.8125rem;
+}
+
+/* A check's own page says what it reaches, before the button. */
+.check-reaches {
+  max-width: var(--measure);
+  margin: 0 0 1.25rem;
+  padding: 0.7rem 0.9rem;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--ink-soft);
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius);
+}
+
+.check-reaches strong { color: var(--ink); }
+
 /* Docs leaves the installation for GitHub, and says so with a small arrow
    at the end of its row. */
 .rail-out {
@@ -4595,6 +4625,7 @@ main > .band:last-child { border-bottom: 0; }
     background: var(--line-strong);
   }
   :root[data-rail="narrow"] .rail-item { justify-content: center; gap: 0; padding: 0; }
+  :root[data-rail="narrow"] .rail-sub { display: none; }
   :root[data-rail="narrow"] .rail-label,
   :root[data-rail="narrow"] .rail-out {
     position: absolute;
