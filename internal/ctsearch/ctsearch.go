@@ -38,6 +38,7 @@ import (
 	"context"
 	"crypto/tls"
 	"crypto/x509"
+	"math/big"
 	"net"
 	"net/http"
 	"strings"
@@ -119,6 +120,19 @@ type Result struct {
 	// Checked is when the monitor gave this answer, where that was not just
 	// now: an answer kept for a while and handed out again says how old it is.
 	Checked time.Time `json:"checked,omitzero"`
+}
+
+// SerialKey writes a serial a monitor gave as hexadecimal the one way two
+// reports can compare: lowercase, without leading zeros. A monitor writes
+// leading zeros, and the same number with and without one is one
+// certificate. Text that is not hexadecimal is kept lowercased, so it still
+// compares with itself.
+func SerialKey(hexSerial string) string {
+	text := strings.ToLower(strings.TrimSpace(hexSerial))
+	if n, ok := new(big.Int).SetString(text, 16); ok {
+		return n.Text(16)
+	}
+	return text
 }
 
 // Searcher answers which certificates a log has recorded for a name.

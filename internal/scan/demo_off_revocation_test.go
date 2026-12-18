@@ -133,4 +133,10 @@ func TestTheCertificatesTheLoggedLineCountsAreListed(t *testing.T) {
 		!strings.HasSuffix(got, "; "+out.LoggedResemblance[0]) {
 		t.Errorf("the comparison does not match the list: %v beside %v", out.LoggedResemblance, out.LoggedUnaccounted)
 	}
+
+	// And by serial, for Watch to compare from one report to the next,
+	// written without the leading zero the monitor wrote.
+	if len(out.LoggedUnseen) != 1 || out.LoggedUnseen[0] != "badc0de" {
+		t.Errorf("the serials Watch compares are %q, want the stranger's alone", out.LoggedUnseen)
+	}
 }

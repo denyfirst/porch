@@ -153,6 +153,51 @@ func transportPQ(measured, offered bool) string {
 		measured, offered)
 }
 
+// transportLogs is a strong Transport report whose search of the public
+// logs answered with the serials listed, or failed where reason is set, and
+// found unseen valid and not presented.
+func transportLogs(reason string, listed, unseen []string) string {
+	entries := make([]map[string]string, 0, len(listed))
+	for _, s := range listed {
+		entries = append(entries, map[string]string{"serial": s})
+	}
+	logged := map[string]any{"entries": entries, "distinct": len(listed)}
+	if reason != "" {
+		logged = map[string]any{"reason": reason, "distinct": 0}
+	}
+	b, _ := json.Marshal(map[string]any{"verdict": "strong", "policy": "p", "findings": []any{},
+		"logged": logged, "loggedUnseen": unseen})
+	return string(b)
+}
+
+// A certificate issued for the name since the report before, valid, and not
+// the one the server presents is something to look at: no rule grades it, so
+// no finding would say so. A renewal that was put in place is not, nor is the
+// certificate it replaced, which the logs listed already; and a search that
+// did not answer, either time, compares nothing.
+func TestANewCertificateInTheLogsIsSomethingToLookAt(t *testing.T) {
+	before := func(r string) *reading { x := read([]byte(r)); return &x }
+	for _, c := range []struct {
+		name   string
+		before *reading
+		now    string
+		want   int
+	}{
+		{"issued and not in use", before(transportLogs("", []string{"aa"}, nil)), transportLogs("", []string{"bb", "aa"}, []string{"bb"}), 1},
+		{"two issued", before(transportLogs("", []string{"aa"}, nil)), transportLogs("", []string{"cc", "bb", "aa"}, []string{"cc", "bb"}), 2},
+		{"renewed and put in place", before(transportLogs("", []string{"aa"}, nil)), transportLogs("", []string{"bb", "aa"}, []string{"aa"}), 0},
+		{"the same as before", before(transportLogs("", []string{"bb", "aa"}, []string{"bb"})), transportLogs("", []string{"bb", "aa"}, []string{"bb"}), 0},
+		{"a leading zero is the same serial", before(transportLogs("", []string{"0BB"}, nil)), transportLogs("", []string{"bb"}, []string{"bb"}), 0},
+		{"the search failed before", before(transportLogs("the monitor did not answer", nil, nil)), transportLogs("", []string{"bb"}, []string{"bb"}), 0},
+		{"the search failed now", before(transportLogs("", []string{"aa"}, nil)), transportLogs("the monitor did not answer", nil, nil), 0},
+		{"kept before the serials were recorded", before(report("strong")), transportLogs("", []string{"bb"}, []string{"bb"}), 0},
+	} {
+		if got := newThings(c.before, read([]byte(c.now))); got != c.want {
+			t.Errorf("%s: %d new, want %d", c.name, got, c.want)
+		}
+	}
+}
+
 // mailPQ is a strong Mail report whose exchangers chose a post-quantum group,
 // chosen of measured.
 func mailPQ(measured, chosen int) string {
