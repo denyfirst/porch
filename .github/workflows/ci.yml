@@ -126,7 +126,7 @@ jobs:
         run: |
           go build -trimpath -tags demo ./...
           go vet -tags demo ./...
-          go test -race -shuffle=on -tags demo ./internal/demo/ ./internal/scan/ ./internal/webscan/ ./internal/mailscan/ ./internal/web/
+          go test -race -shuffle=on -tags demo ./internal/demo/ ./internal/scan/ ./internal/webscan/ ./internal/mailscan/ ./internal/web/ ./internal/sshscan/
           go test -race -shuffle=on -tags demo -run Demonstration -v ./internal/httpapi/ \
             | tee /tmp/demo-api.log
           grep -q 'PASS: TestTheDemonstrationRefusalIsAnsweredAndCounted' /tmp/demo-api.log

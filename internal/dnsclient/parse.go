@@ -125,6 +125,7 @@ func parseReplyWith(raw []byte, id uint16, question []byte, qtype uint16, author
 	out.txt = found.txt
 	out.mx = found.mx
 	out.tlsa = found.tlsa
+	out.sshfp = found.sshfp
 	out.addresses = found.addresses
 	out.ns = found.ns
 	out.ptr = found.ptr
@@ -303,6 +304,12 @@ func parseAnswers(raw []byte, offset, count int, qtype uint16, wantName []byte) 
 				return answerSet{}, 0, err
 			}
 			out.tlsa = append(out.tlsa, record)
+		case TypeSSHFP:
+			record, err := parseSSHFP(rdata)
+			if err != nil {
+				return answerSet{}, 0, err
+			}
+			out.sshfp = append(out.sshfp, record)
 		case TypeA, TypeAAAA:
 			size := 4
 			if qtype == TypeAAAA {
@@ -381,10 +388,11 @@ func parseAnswers(raw []byte, offset, count int, qtype uint16, wantName []byte) 
 // would have made every call site read a signature to find out which position
 // meant what.
 type answerSet struct {
-	caa  []CAA
-	txt  []string
-	mx   []MX
-	tlsa []TLSA
+	caa   []CAA
+	txt   []string
+	mx    []MX
+	tlsa  []TLSA
+	sshfp []SSHFP
 
 	// What a zone publishes about itself: the addresses a name resolves to,
 	// the servers it is delegated to, the record at the top of it, and the two
@@ -629,6 +637,21 @@ func parseTLSA(rdata []byte) (TLSA, error) {
 		Selector: rdata[1],
 		Matching: rdata[2],
 		Data:     bytes.Clone(rdata[3:]),
+	}, nil
+}
+
+// parseSSHFP reads one fingerprint record: two octets and the digest (RFC
+// 4255 §3.1). A record with no digest at all is refused rather than kept as
+// one that matches nothing, because it is not a record anybody could publish
+// on purpose.
+func parseSSHFP(rdata []byte) (SSHFP, error) {
+	if len(rdata) < 3 {
+		return SSHFP{}, errors.New("dnsclient: an SSHFP record is shorter than its own header")
+	}
+	return SSHFP{
+		Algorithm:       rdata[0],
+		FingerprintType: rdata[1],
+		Fingerprint:     bytes.Clone(rdata[2:]),
 	}, nil
 }
 

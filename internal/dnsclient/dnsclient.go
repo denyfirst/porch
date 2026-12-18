@@ -61,6 +61,10 @@ const (
 	// certificate to a name.
 	TypeTLSA = 52
 
+	// TypeSSHFP is the record type from RFC 4255, which publishes the
+	// fingerprint of an SSH server's host key in DNS.
+	TypeSSHFP = 44
+
 	// TypeA and TypeAAAA are the addresses a name resolves to, from RFC 1035
 	// and RFC 3596.
 	TypeA    = 1
@@ -640,8 +644,9 @@ type reply struct {
 	// mx and tlsa hold what an MX or TLSA query found, for the same reason txt
 	// is separate from records: a caller switching on which field was filled
 	// would be reading the query type back out of the answer.
-	mx   []MX
-	tlsa []TLSA
+	mx    []MX
+	tlsa  []TLSA
+	sshfp []SSHFP
 
 	// What a zone says about itself, filled by the lookups below for the same
 	// reason the fields above are separate: a caller switching on which one is
@@ -1092,6 +1097,44 @@ func (c *Client) LookupMX(ctx context.Context, name string) (MXAnswer, error) {
 		return MXAnswer{Existed: reply.existed}, err
 	}
 	return MXAnswer{Records: reply.mx, Existed: reply.existed}, nil
+}
+
+// SSHFP is one SSH host key fingerprint record (RFC 4255 §3.1): the kind of
+// key it is for, the digest it was made with, and the digest.
+//
+// Algorithm is 1 RSA and 2 DSA (RFC 4255), 3 ECDSA (RFC 6594), 4 Ed25519
+// (RFC 7479) and 6 Ed448 (RFC 8709); FingerprintType is 1 SHA-1 (RFC 4255)
+// and 2 SHA-256 (RFC 6594). Kept as numbers: a record with a number this
+// program does not know is still a record, and the comparison is by number.
+type SSHFP struct {
+	Algorithm       uint8  `json:"algorithm"`
+	FingerprintType uint8  `json:"fingerprintType"`
+	Fingerprint     []byte `json:"-"`
+}
+
+// SSHFPAnswer is what asking for SSH host key fingerprints found.
+type SSHFPAnswer struct {
+	Records []SSHFP
+	Existed bool
+
+	// Validated is the AD bit the resolver set: its claim to have verified the
+	// DNSSEC chain, not this program's. RFC 4255 §2.4 has a client trust a
+	// fingerprint only where it was, so a report has to say which it was told.
+	Validated bool
+}
+
+// LookupSSHFP reads the SSH host key fingerprints published at one name.
+func (c *Client) LookupSSHFP(ctx context.Context, name string) (SSHFPAnswer, error) {
+	servers, err := c.servers()
+	if err != nil {
+		return SSHFPAnswer{}, err
+	}
+
+	reply, err := c.ask(ctx, &resolverSet{servers: servers}, name, TypeSSHFP)
+	if err != nil {
+		return SSHFPAnswer{Existed: reply.existed, Validated: reply.validated}, err
+	}
+	return SSHFPAnswer{Records: reply.sshfp, Existed: reply.existed, Validated: reply.validated}, nil
 }
 
 // TLSAAnswer is what asking for a DANE binding found.
