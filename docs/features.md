@@ -221,6 +221,9 @@ Each line names a test that holds it.
   `TestTheSetupCodeSetsTheFirstPasswordOnce` `TestASetupCodeExpires`
 - A newer release is believed only signed, in its version's namespace.
   `TestOnlyASignedListIsRead` `TestAListIsReadOnlyInItsVersionsNamespace`
+- Check again, under a finding: the check it came from runs again, alone, and
+  the report says whether the finding is still there.
+  `TestAFindingCanBeCheckedAgainByItsOwnCheck`
 - Post-quantum readiness on the Overview: each name at the website, the mail
   servers and SSH, from the reports already kept, not graded.
   `TestTheOverviewSaysPostQuantumReadinessForEachPlace`
