@@ -25,7 +25,8 @@ privacy team. Try it on our own domain at
 
 Every finding links the RFC or guideline it rests on, and every report says
 what it could not measure. [`docs/checks.md`](docs/checks.md) lists every
-connection a scan makes.
+connection a scan makes, and [`docs/features.md`](docs/features.md) every page,
+API path and flag, held to the code by a test.
 
 ## Principles
 

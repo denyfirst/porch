@@ -1,0 +1,220 @@
+# Features
+
+Everything Porch does today, in one list, so that no change loses a feature
+without saying so.
+
+The pages are about to be reorganised: one page per check where today one
+report holds them all. A reorganisation is where a feature goes missing
+quietly, because nothing fails when a page simply stops linking to it. Two
+tests hold this file to the code:
+
+- `TestEveryRouteAndFlagIsListed` reads every page, API path and command-line
+  flag the code registers and compares them with the lists below, both ways.
+  A path or flag added without a line here fails it, and so does a line left
+  here for one that is gone.
+- `TestEveryFeatureNamesATestThatExists` requires each line under
+  *What the pages and checks do* to name a test that exists, so the feature is
+  held by something that runs.
+
+Removing a feature is allowed. It takes removing its line in the same change,
+where a reviewer sees it.
+
+## Pages
+
+Served by `internal/web`. *Demonstration* is porch.denyfirst.dev, built with
+the `demo` tag; *self-hosted* is an installation behind its password.
+
+- `/` — the demonstration's page and its checks; on a self-hosted
+  installation, New check.
+- `/tls` — the transport check on its own page (demonstration).
+- `/web` — the reach check on its own page (demonstration).
+- `/names` — the names under a domain.
+- `/overview` — the latest result for every domain (self-hosted).
+- `/domains` — the domains this installation may check, and their proof
+  (self-hosted).
+- `/history` — the reports kept, newest first, and what changed (self-hosted).
+- `/watch` — scheduled checks and their messages (self-hosted).
+- `/security` — the password and the second factor (self-hosted).
+- `/installation` — this installation: version, updates, settings
+  (self-hosted).
+- `/login` — signing in.
+- `/setup` — choosing the first password with the setup code.
+- `/confirm` — confirming a change to how the installation is signed into.
+- `/privacy` — what is kept, what a check sends, and how to stop one.
+- `/terms` — the terms of use.
+- `/.well-known/security.txt` — how to report a vulnerability (RFC 9116).
+- `/llms.txt` — the product described for language models.
+- `/robots.txt` — what crawlers may read.
+- `/sitemap.xml` — the pages crawlers are pointed at.
+- `/security.txt` — moved to `/.well-known/security.txt`.
+- `/porch` — moved to `/` (the demonstration's page was here until v0.37.0).
+- `/about` — moved to `/privacy`.
+- `/scanning` — moved to `/privacy#scans`.
+- `/undertakings` — moved to `/privacy#promises`.
+- `/docs` — moved to the documentation on GitHub.
+- `/method` — moved to the TLS section of docs/checks.md.
+- `/tls/method` — moved to docs/checks.md, TLS.
+- `/web/method` — moved to docs/checks.md, web.
+- `/mail/method` — moved to docs/checks.md, mail.
+- `/dns/method` — moved to docs/checks.md, DNS.
+- `/names/method` — moved to docs/checks.md, names.
+- `/style.css` — the stylesheet.
+- `/app.js` — the pages' script: checks, reports, the workspace.
+- `/explain.js` — what each label in a report means, with its source.
+- `/theme.js` — the light and dark choice.
+- `/session.js` — signing out, and the session's end.
+- `/schibsted-grotesk.woff2` — the typeface, served from here.
+- `/porch-icon.svg` — the icon.
+- `/icon-porch.svg` — the icon, at the name the sign-in page uses.
+- `/favicon.ico` — the icon for browsers that ask for it.
+- `/apple-touch-icon.png` — the icon for a phone's home screen.
+- `/og-porch.png` — the card a link preview shows.
+
+## API
+
+Served by `internal/httpapi`, `internal/access`, `internal/watch`,
+`internal/updates`, `internal/vault` and `cmd/porchd`.
+
+- `/api/v1/` — the prefix every API path is matched under.
+- `/api/v1/scan` — the transport check (the path before the checks had names).
+- `/api/v1/tls/scan` — the transport check.
+- `/api/v1/web/scan` — the reach check.
+- `/api/v1/mail/scan` — the mail check.
+- `/api/v1/dns/scan` — the DNS check.
+- `/api/v1/names/scan` — the names under a domain.
+- `/api/v1/verify` — whether a domain's proof is published.
+- `/api/v1/stats` — the counts the demonstration publishes.
+- `/healthz` — whether the service answers, and which rule set it serves.
+- `/api/v1/domains` — the domain list.
+- `/api/v1/domains/` — one domain on the list.
+- `/api/v1/history` — the reports kept.
+- `/api/v1/history/` — one report kept.
+- `/api/v1/watch` — Watch's state.
+- `/api/v1/watch/` — the prefix of Watch's paths.
+- `/api/v1/watch/settings` — what Watch checks, and where it says so.
+- `/api/v1/watch/names` — which domains Watch checks.
+- `/api/v1/watch/run` — a run now.
+- `/api/v1/watch/test` — a test message to every channel.
+- `/api/v1/updates` — whether a newer signed release exists.
+- `/api/v1/updates/` — the prefix of the update paths.
+- `/api/v1/updates/check` — asking GitHub now.
+- `/api/v1/updates/daily` — the daily check on or off.
+- `/api/v1/setup` — the first password, with the setup code.
+- `/api/v1/session` — signing in and out.
+- `/api/v1/session/confirm` — confirming it is you before a change.
+- `/api/v1/session/last` — the last report this session ran.
+- `/api/v1/password` — changing the password.
+- `/api/v1/factor` — the second factor's state.
+- `/api/v1/factor/setup` — starting the second factor.
+- `/api/v1/factor/on` — turning the second factor on.
+- `/api/v1/factor/off` — turning it off.
+- `/api/v1/factor/recovery` — recovery codes.
+
+## porchd flags
+
+- `-listen` — the address the service listens on.
+- `-tls-cert` — the certificate for serving HTTPS itself.
+- `-tls-key` — its key.
+- `-access-file` — the installation's access file: when set, nothing is served
+  without signing in, and what is kept is sealed under a key the password opens.
+- `-stats-file` — where the published counts are kept.
+- `-resolver` — the DNS resolver the checks use.
+- `-helo` — the name the mail check greets mail servers with.
+- `-request-timeout` — the budget for one scan.
+- `-max-concurrent` — scans running at the same time.
+- `-max-connections` — connections open at once, before any request exists.
+- `-max-tracked-clients` — clients the rate limit remembers.
+- `-burst` — scans one client may run back to back.
+- `-refill` — how long one rate-limit token takes to return.
+- `-verification-token` — prints what a domain must publish to be proven.
+- `-verification-secret-file` — where the proof's secret is kept.
+- `-verification-requires-dnssec` — a proof only from the zone's own servers,
+  validated by DNSSEC, and no challenge file.
+- `-names-passive` — a passive DNS register the names check asks as well.
+- `-names-passive-url` — its address.
+- `-names-read-certificates` — ask each name that answers for its certificate.
+- `-names-read-zone` — ask the domain's name servers to hand over the zone.
+- `-names-walk-proofs` — follow the zone's DNSSEC absence proofs to list names.
+- `-version` — the version, the rule sets, and what this build may reach.
+
+## porch-scan flags
+
+- `-check` — which check: tls, web, mail, dns or names.
+- `-json` — the report as JSON.
+- `-timeout` — the budget for one target.
+- `-allow-private` — permit private, loopback and link-local addresses.
+- `-resolver` — the resolver to ask.
+- `-helo` — with `-check mail`, the name given to each mail server with EHLO.
+- `-dkim-selector` — DKIM selectors to look for keys under.
+- `-dkim-common` — look under the selectors mail providers document.
+- `-limits` — print the limits of the method, then exit.
+- `-names` — names you already have, for the names check.
+- `-names-file` — the same, from a file.
+- `-ranges` — address ranges you own, read for their reverse DNS names.
+- `-passive` — a passive DNS register the names check asks as well.
+- `-passive-url` — its address.
+- `-read-certificates` — ask each name that answers for its certificate.
+- `-read-zone` — ask the domain's name servers to hand over the zone.
+- `-walk-proofs` — follow the zone's DNSSEC absence proofs to list names.
+- `-verification-token` — prints the TXT records that prove a domain, then exits.
+- `-verification-secret-file` — where the proof's secret is kept.
+- `-version` — the version and the rule sets.
+
+## What the pages and checks do
+
+Each line names a test that holds it.
+
+- The five questions atop every report, answered from the rules.
+  `TestThePageAsksTheQuestionsTheRulesAnswer`
+- The post-quantum band, reported and not graded.
+  `TestThePostQuantumBandIsNotGraded`
+- Every label in a report explained, with its source.
+  `TestEveryReportLabelIsExplained`
+- The report and the command line show the same facts.
+  `TestBothFacesOfTheReportShowTheSameFacts`
+- A report says what it measured and where it reached.
+  `TestTheCoverageLineSaysWhatWasReached`
+- Files that should never be served, recognised by what they are.
+  `TestEachFileIsRecognisedByWhatItIs`
+- Services that should never face the internet, asked once and sent nothing.
+  `TestAnOpenServiceIsReportedAndSentNothing`
+- A domain's registration read over RDAP.
+  `TestTheRegistrationIsReadAndOnlyTheDomainIsNamed`
+- Route signatures (RPKI) for each address.
+  `TestEachAddressGetsItsRoutesState`
+- DANE records checked against the mail server's certificate.
+  `TestAnEndEntityRecordMatchesTheLeafWhateverItsNameAndDates`
+- Where DMARC reports go, and whether the destination agreed.
+  `TestAnExternalDestinationIsAskedWhetherItAgreed`
+- The Overview: the latest result for every domain, asking nothing new.
+  `TestTheOverviewAsksNothingNew`
+- What changed between two reports, compared only where it means something.
+  `TestAReportIsComparedOnlyWhereTheComparisonMeansSomething`
+- The history, sealed, newest first and bounded.
+  `TestTheHistoryIsNewestFirstAndBounded` `TestNothingOnDiskIsReadable`
+- The domain list and its proof.
+  `TestTheDomainListAddsListsAndRemoves` `TestDomainsOffersAProof`
+- Watch: only what was chosen, on its schedule.
+  `TestWatchChecksOnlyWhatWasChosen` `TestWhenTheScheduleLooks`
+- Watch's messages by Telegram, never naming the token.
+  `TestTelegramSendsAndNeverSaysItsToken`
+- Watch's messages by mail, over TLS only.
+  `TestMailGoesOnlyOverTLS`
+- A quiet week is said once a week.
+  `TestAQuietWeekIsSaidOnceAWeek`
+- Nothing is reachable without signing in.
+  `TestNothingIsReachableWithoutSigningIn`
+- Guessing the password is limited.
+  `TestGuessingIsLimited`
+- The second factor: TOTP, and guarding its own changes.
+  `TestTOTPIsRFC6238` `TestTheSecondFactorGuardsItsOwnChanges`
+- The password opens the key, and neither is on disk.
+  `TestThePasswordAndTheKeyAreNotOnDisk`
+- The setup code sets the first password once, and expires.
+  `TestTheSetupCodeSetsTheFirstPasswordOnce` `TestASetupCodeExpires`
+- A newer release is believed only signed, in its version's namespace.
+  `TestOnlyASignedListIsRead` `TestAListIsReadOnlyInItsVersionsNamespace`
+- New check shows the update commands for a newer release.
+  `TestTheUpdateCommandsVerifyInTheReleasesNamespace`
+- The demonstration does not watch and does not check for updates.
+  `TestTheDemonstrationDoesNotWatch` `TestTheDemonstrationDoesNotCheck`
