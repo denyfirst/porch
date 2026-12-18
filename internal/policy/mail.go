@@ -64,7 +64,7 @@ import (
 // 2 and 6), to the top-level domain and from no more than seven labels, so a
 // name with duplicates under a parent at p=reject is graded under p=reject;
 // mail.dmarc-duplicate still says the duplicates are there.
-const MailVersion = "porch-mail-v7"
+const MailVersion = "porch-mail-v8"
 
 var (
 	rfc7208 = Reference{
@@ -495,6 +495,19 @@ type ExchangerTLS struct {
 	// where no greeting was read.
 	Software     []Software `json:"software,omitempty"`
 	SoftwareLine string     `json:"softwareLine,omitempty"`
+
+	// ClearAuthOffered is the EHLO reply sent before encryption listing
+	// AUTH, ClearAuthMechanisms the mechanisms it named that the probe
+	// knows, and ClearAuthOthers how many more it named. ClearAuthPlaintext
+	// is one of them sending a credential readable on the path, which is
+	// what mail.exchanger-auth-in-clear grades, and ClearAuthLine says it all
+	// in the words both faces print (R16). Empty in a report from before
+	// porch-mail-v8.
+	ClearAuthOffered    bool     `json:"clearAuthOffered,omitempty"`
+	ClearAuthMechanisms []string `json:"clearAuthMechanisms,omitempty"`
+	ClearAuthOthers     int      `json:"clearAuthOthers,omitempty"`
+	ClearAuthPlaintext  bool     `json:"clearAuthPlaintext,omitempty"`
+	ClearAuthLine       string   `json:"clearAuthLine,omitempty"`
 }
 
 // legacyVersion is a version RFC 8996 retired, or older, by the name
@@ -916,6 +929,40 @@ func GradeMail(f MailFacts) MailFinding {
 		}
 	}
 
+	// An exchanger offering to take a password before the connection is
+	// encrypted (mailauth.go says why this is graded, and why weak).
+	var clearAuth []string
+	tokens := false
+	for _, x := range f.Exchangers {
+		clear := ClearCredentials(x)
+		if !x.Measured || !x.ClearAuthOffered || len(clear) == 0 {
+			continue
+		}
+		clearAuth = append(clearAuth, x.Host+" ("+strings.Join(clear, ", ")+")")
+		for _, m := range clear {
+			tokens = tokens || slices.Contains(tokenMechanisms, m)
+		}
+	}
+	if len(clearAuth) > 0 {
+		verb := "offers"
+		if len(clearAuth) > 1 {
+			verb = "offer"
+		}
+		refs := []Reference{rfc4954}
+		if tokens {
+			refs = append(refs, rfc7628)
+		}
+		add("mail.exchanger-auth-in-clear", Weak,
+			"A mail exchanger offers a password sign-in before encryption",
+			strings.Join(clearAuth, ", ")+" "+verb+" AUTH before the connection is encrypted, with a "+
+				"mechanism that sends the password, or a token as good as one, as it is. A client that "+
+				"takes the offer signs in where anyone on the path can read it; AUTH PLAIN carries the "+
+				"password in the command itself, before the server can refuse. RFC 4954 says a server "+
+				"should not permit a plaintext password mechanism on a connection not protected from "+
+				"snooping. No sign-in was attempted.",
+			refs...)
+	}
+
 	// Exchangers still speaking TLS 1.0 or 1.1, which RFC 8996 retired.
 	//
 	// Two cases, graded apart. One that offered nothing newer to a client
@@ -1000,7 +1047,8 @@ var (
 	dmarcRules     = []string{"mail.dmarc-absent", "mail.dmarc-duplicate", "mail.dmarc-no-policy", "mail.dmarc-not-enforcing"}
 	mtaSTSRules    = []string{"mail.mta-sts-policy-invalid", "mail.mta-sts-uncovered-exchanger", "mail.mta-sts-exchanger-fails-policy"}
 	exchangerRules = []string{"mail.exchanger-no-starttls", "mail.exchanger-legacy-tls", "mail.exchanger-only-legacy-tls",
-		"mail.open-relay", "mail.mta-sts-exchanger-fails-policy", "mail.dane-exchanger-fails-binding"}
+		"mail.open-relay", "mail.mta-sts-exchanger-fails-policy", "mail.dane-exchanger-fails-binding",
+		"mail.exchanger-auth-in-clear"}
 )
 
 // mailUnanswered is which questions the rules left silent by what was not

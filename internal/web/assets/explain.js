@@ -511,6 +511,12 @@ const EXPLAIN = Object.freeze({
     "good": "Refuses TLS 1.1 and older.",
     "src": ["RFC 8996", "https://www.rfc-editor.org/rfc/rfc8996"]
   },
+  "AUTH": {
+    "about": "Whether it takes a password unencrypted",
+    "what": "Whether a mail server, before the connection is encrypted, offers to let a client sign in, and with which mechanisms. Read from the server's own list of what it accepts; Porch never signs in.",
+    "good": "No sign-in offered before STARTTLS. PLAIN and LOGIN send the password as it is, so they belong after encryption only, and on port 25 most servers need no sign-in at all.",
+    "src": ["RFC 4954", "https://www.rfc-editor.org/rfc/rfc4954#section-4"]
+  },
   "SOFTWARE": {
     "about": "What each mail server says it runs",
     "what": "The software a mail server names in its greeting. Porch shows the name and never the version.",

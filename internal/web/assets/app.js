@@ -2075,6 +2075,11 @@ function zone(facts) {
         if (!x.legacyAsked && !x.legacyReason) continue;
         row("LEGACY", x.host + ": " + legacySays(x), x.legacyAccepted ? "weak" : null);
       }
+      // Built by the server, so both faces read the same line (R16), and
+      // only where the reply sent before encryption was read.
+      for (const x of facts.exchangers || []) {
+        if (x.clearAuthLine) row("AUTH", x.host + ": " + x.clearAuthLine, x.clearAuthPlaintext ? "weak" : null);
+      }
       for (const b of facts.daneBindings || []) {
         row("DANE", b.host + ": " + daneSays(b));
       }

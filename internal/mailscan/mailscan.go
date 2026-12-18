@@ -1158,11 +1158,17 @@ func (s *Scanner) readExchangerTLS(ctx context.Context, domain string, facts *po
 			LegacyAccepted:    legacy[i].Accepted,
 			LegacyVersion:     legacy[i].Version,
 			LegacyReason:      legacy[i].Reason,
+
+			ClearAuthOffered:    r.ClearAuthOffered,
+			ClearAuthMechanisms: r.ClearAuthMechanisms,
+			ClearAuthOthers:     r.ClearAuthOthers,
 		}
 		for _, sw := range r.Software {
 			x.Software = append(x.Software, policy.Software{Name: sw.Name, Where: sw.Where, Versioned: sw.Versioned})
 		}
 		x.SoftwareLine = policy.MailSoftwareLine(x)
+		x.ClearAuthPlaintext = x.ClearAuthOffered && len(policy.ClearCredentials(x)) > 0
+		x.ClearAuthLine = policy.ExchangerClearAuthLine(x)
 		x.KeyExchangeLine = policy.ExchangerKeyExchangeLine(x)
 		facts.Exchangers = append(facts.Exchangers, x)
 	}

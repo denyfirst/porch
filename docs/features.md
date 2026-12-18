@@ -221,6 +221,11 @@ Each line names a test that holds it.
   `TestTheSetupCodeSetsTheFirstPasswordOnce` `TestASetupCodeExpires`
 - A newer release is believed only signed, in its version's namespace.
   `TestOnlyASignedListIsRead` `TestAListIsReadOnlyInItsVersionsNamespace`
+- A mail server that offers a password sign-in before encryption, read from
+  the EHLO reply already sent, graded weak, and never signed in to.
+  `TestAPasswordSignInBeforeEncryptionIsGradedWeak` `TestTheSignInOfferIsSaidAsItIs`
+  `TestTheSignInOfferedBeforeEncryptionIsReadAndNeverTaken`
+  `TestASignInOfferedBeforeEncryptionReachesTheReport`
 - What the Content-Security-Policy leaves open for scripts, read as a browser
   applies every policy in the headers and the page's head, reported and not
   graded.

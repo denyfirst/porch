@@ -252,3 +252,55 @@ func TestAnExchangerBehindAnAliasIsNotAskedAboutRelay(t *testing.T) {
 		}
 	}
 }
+
+// authExchangers offer PLAIN before encryption on one host and nothing on
+// the other.
+type authExchangers struct{}
+
+func (a *authExchangers) Probe(_ context.Context, host string) smtptls.Result {
+	r := smtptls.Result{Host: host, Connected: true, Measured: true, Offered: true}
+	if host == "mail.example.com" {
+		r.ClearAuthOffered, r.ClearAuthMechanisms = true, []string{"PLAIN"}
+	}
+	return r
+}
+
+func (a *authExchangers) ProbeRelay(ctx context.Context, host string) smtptls.Result {
+	return a.Probe(ctx, host)
+}
+
+// What an exchanger offered before encryption reaches the report: the row
+// both faces print, the grade, and nothing for an exchanger offering none.
+func TestASignInOfferedBeforeEncryptionReachesTheReport(t *testing.T) {
+	skipUnderDemo(t)
+
+	z := stsZone("mail.example.com", "aspmx.provider.net")
+	got, err := (&Scanner{Resolver: z, ReadExchangers: true, Exchangers: &authExchangers{}}).Scan(context.Background(), "example.com")
+	if err != nil {
+		t.Fatalf("Scan: %v", err)
+	}
+	if !hasFinding(got.Findings, "mail.exchanger-auth-in-clear") {
+		t.Errorf("not graded: %v", got.Findings)
+	}
+	for _, x := range got.Observed.Exchangers {
+		switch x.Host {
+		case "mail.example.com":
+			if !x.ClearAuthPlaintext || !strings.HasPrefix(x.ClearAuthLine, "offers PLAIN before encryption") {
+				t.Errorf("%s: %v %q", x.Host, x.ClearAuthPlaintext, x.ClearAuthLine)
+			}
+		default:
+			if x.ClearAuthPlaintext || x.ClearAuthLine != "no sign-in offered before encryption" {
+				t.Errorf("%s: %v %q", x.Host, x.ClearAuthPlaintext, x.ClearAuthLine)
+			}
+		}
+	}
+}
+
+func hasFinding(findings []policy.Finding, id string) bool {
+	for _, f := range findings {
+		if f.RuleID == id {
+			return true
+		}
+	}
+	return false
+}
