@@ -66,6 +66,7 @@ import (
 	"net"
 	"net/netip"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -196,6 +197,69 @@ type Result struct {
 	// Software is which mail server the greeting named, from a fixed list,
 	// and whether a version came with it. Never the version itself.
 	Software []announce.Software
+
+	// ClearAuthOffered is the EHLO reply sent before encryption listing
+	// AUTH (RFC 4954), and ClearAuthMechanisms the mechanisms it named that
+	// are on knownMechanisms, in that list's order; ClearAuthOthers counts
+	// the rest. Read from the reply the conversation already has: nothing
+	// is asked for it, and no AUTH command is ever sent.
+	ClearAuthOffered    bool
+	ClearAuthMechanisms []string
+	ClearAuthOthers     int
+}
+
+// knownMechanisms are the SASL mechanisms a report names, by the names they
+// are registered or used under. A mechanism off this list is counted and
+// not named: the name is the server's text, and a report's words are this
+// program's.
+var knownMechanisms = []string{
+	"PLAIN", "LOGIN", "XOAUTH2", "OAUTHBEARER",
+	"CRAM-MD5", "DIGEST-MD5", "NTLM", "GSSAPI", "GSS-SPNEGO",
+	"SCRAM-SHA-1", "SCRAM-SHA-1-PLUS", "SCRAM-SHA-256", "SCRAM-SHA-256-PLUS",
+	"EXTERNAL", "ANONYMOUS",
+}
+
+// authOffer reads the AUTH keyword from an EHLO reply: "AUTH PLAIN LOGIN",
+// as RFC 4954 §3 writes it, and "AUTH=PLAIN LOGIN", the form servers still
+// send beside it for clients that predate the RFC. The first line is the
+// server's greeting and is not a keyword.
+func authOffer(lines []string) (offered bool, known []string, others int) {
+	seen := map[string]bool{}
+	for i, line := range lines {
+		if i == 0 {
+			continue
+		}
+		fields := strings.Fields(line)
+		if len(fields) == 0 {
+			continue
+		}
+		var names []string
+		switch keyword := strings.ToUpper(fields[0]); {
+		case keyword == "AUTH":
+			names = fields[1:]
+		case strings.HasPrefix(keyword, "AUTH="):
+			names = append([]string{keyword[len("AUTH="):]}, fields[1:]...)
+		default:
+			continue
+		}
+		offered = true
+		for _, n := range names {
+			n = strings.ToUpper(n)
+			if n == "" || seen[n] {
+				continue
+			}
+			seen[n] = true
+			if !slices.Contains(knownMechanisms, n) {
+				others++
+			}
+		}
+	}
+	for _, m := range knownMechanisms {
+		if seen[m] {
+			known = append(known, m)
+		}
+	}
+	return offered, known, others
 }
 
 // Prober asks exchangers. The zero value is usable.
@@ -320,6 +384,7 @@ func (p *Prober) Probe(ctx context.Context, host string) Result {
 
 	out.Measured = true
 	out.Offered = offersSTARTTLS(lines)
+	out.ClearAuthOffered, out.ClearAuthMechanisms, out.ClearAuthOthers = authOffer(lines)
 	if !out.Offered {
 		if p.CheckRelay {
 			askRelay(conn, r, &out)
