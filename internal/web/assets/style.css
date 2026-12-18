@@ -1515,6 +1515,16 @@ a.report-row-title:hover { color: var(--link); }
 .report-item-check { font-weight: 700; text-decoration: none; }
 .report-item-check:hover { text-decoration: underline; }
 
+/* Where the report shows what settles a finding: the rows its rule names,
+   each a link to its row in the card below. */
+.report-item-seen {
+  max-width: 44rem;
+  margin: 0.35rem 0 0;
+  color: var(--ink-soft);
+  font-size: 0.86rem;
+}
+.report-item-seen-row { font-weight: 600; }
+
 /* Checking one finding again: a quiet button under it that names the check
    it runs, and one line above the list that says what it found. Neither is
    on paper, where nothing can be pressed. */
@@ -6092,6 +6102,16 @@ main > .band:last-child { border-bottom: 0; }
 .report-navved .report-check:focus { outline: none; }
 .report-navved .report-check:focus-visible { outline: 2px solid var(--tool); outline-offset: 4px; }
 
+/* A row reached from a finding's "Seen in" lands clear of the bar, and is
+   marked while it is the one the address names. */
+.report-check :is(h2.section-title, th, dt)[id] { scroll-margin-top: 1rem; }
+.report-navved .report-check :is(h2.section-title, th, dt)[id] { scroll-margin-top: 5rem; }
+.report-check :is(h2.section-title, th, dt):target {
+  outline: 2px solid var(--tool);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
 /* Where New check goes to its report as it starts, the report lands clear of
    the window's edge, and on a phone clear of the bar held there: under the
    bar, its first lines were hidden (2026-12-03). */
@@ -6104,6 +6124,7 @@ main > .band:last-child { border-bottom: 0; }
   .workspace .result { scroll-margin-top: calc(3.5rem + 1px + 1rem); }
   .workspace .report-nav { top: calc(3.5rem + 1px); }
   .workspace .report-navved .report-check { scroll-margin-top: 8rem; }
+  .workspace .report-navved .report-check :is(h2.section-title, th, dt)[id] { scroll-margin-top: 8rem; }
   .report-nav-label, .report-nav-num { display: none; }
   .report-nav-item { gap: 0.5rem; min-height: 2.5rem; padding: 0 0.75rem; }
   .report-nav-name { font-size: 0.875rem; }

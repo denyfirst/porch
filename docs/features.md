@@ -171,7 +171,8 @@ Served by `internal/httpapi`, `internal/access`, `internal/watch`,
 
 Each line names a test that holds it.
 
-- The five questions atop every report, answered from the rules.
+- The five questions on every report of more than one check, under what to
+  fix, answered from the rules.
   `TestThePageAsksTheQuestionsTheRulesAnswer`
 - The post-quantum band, reported and not graded.
   `TestThePostQuantumBandIsNotGraded`
@@ -224,6 +225,16 @@ Each line names a test that holds it.
 - Check again, under a finding: the check it came from runs again, alone, and
   the report says whether the finding is still there.
   `TestAFindingCanBeCheckedAgainByItsOwnCheck`
+- A report opens on what to fix: the findings, worst first, under its head,
+  with a link to the first; the questions, the post-quantum band and the board
+  of checks under them; what was measured open. The command line prints the
+  same order.
+  `TestAReportOpensOnWhatToFix` `TestTheCommandLineOpensOnWhatToFix`
+  `TestEveryMeasuredNoteStartsOpenAndSaysWhatItHolds`
+- Each finding says where it was seen: the rows of its check's card that
+  settle it, each a link to its row, in the words the command line prints.
+  `TestEveryRuleSaysWhereItWasSeen` `TestEveryRowAFindingNamesIsOneItsCheckDraws`
+  `TestAFindingLinksToTheRowsThatSettleIt` `TestTheTerminalSaysWhereAFindingWasSeen`
 - Post-quantum readiness on the Overview: each name at the website, the mail
   servers and SSH, from the reports already kept, not graded.
   `TestTheOverviewSaysPostQuantumReadinessForEachPlace`

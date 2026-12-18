@@ -909,6 +909,11 @@ func printFindings(w io.Writer, findings []policy.Finding, target string) {
 	for _, f := range findings {
 		fmt.Fprintf(w, "\n    [%s] %s  (%s)\n", f.Verdict, f.Title, f.RuleID)
 		fmt.Fprintf(w, "      %s\n", wrap(f.Rationale, 72, "      "))
+		// The rows below that settle it, in the words the page links them
+		// by (internal/policy/evidence.go).
+		if rows := f.SeenIn(); len(rows) > 0 {
+			fmt.Fprintf(w, "      Seen in: %s\n", wrap(strings.Join(rows, ", "), 72, "               "))
+		}
 		if _, fix := f.Advice(); fix != nil {
 			printFix(w, fix, hostOf(target))
 		}
