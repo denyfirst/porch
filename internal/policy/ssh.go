@@ -156,6 +156,14 @@ type SSHFacts struct {
 	SSHFP          []SSHFPRecord `json:"sshfp,omitempty"`
 	SSHFPValidated bool          `json:"sshfpValidated,omitempty"`
 
+	// PostQuantum is the post-quantum key exchanges the server offers, and
+	// PostQuantumLine says whether it offers one, in the words the report's
+	// band and the Overview show (R16). Both empty where the algorithms were
+	// not read, and in a report kept from before they were recorded, which
+	// is no answer either way (R4). Reported, not graded.
+	PostQuantum     []string `json:"postQuantum,omitempty"`
+	PostQuantumLine string   `json:"postQuantumLine,omitempty"`
+
 	// Rows are what the server showed, as both faces print it (R16): built
 	// here once from the fields above, so the page and the command line cannot
 	// word the same fact two ways.
@@ -356,6 +364,18 @@ var sshPostQuantum = []string{
 
 // SSHPostQuantum is whether a key exchange method name is one of them.
 func SSHPostQuantum(name string) bool { return inList(sshPostQuantum, name) }
+
+// SSHPostQuantumOffer is which post-quantum key exchanges the server offers,
+// and the line that says so. Nothing where its algorithms were not read.
+func SSHPostQuantumOffer(f SSHFacts) ([]string, string) {
+	if !f.AlgorithmsRead {
+		return nil, ""
+	}
+	if pq := pick(f.KeyExchange, SSHPostQuantum); len(pq) > 0 {
+		return pq, "offered: " + strings.Join(pq, ", ")
+	}
+	return nil, "not offered: the server lists no post-quantum key exchange"
+}
 
 // The ciphers, each name as RFC 4253 §6.3, RFC 4344 and the implementations
 // that added their own spell it.

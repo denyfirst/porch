@@ -42,15 +42,24 @@ servers send X25519. A server that
 negotiates TLS 1.2 chose none. A server that was not reached, or did not
 encrypt, is not measured, and is counted apart.
 
+**SSH**, on an installation: no extra connection. The server's key exchange
+list, read in the one connection the SSH check makes, is asked whether it names
+one of RFC 9941's or RFC 10042's methods, such as `mlkem768x25519-sha256` or
+`sntrup761x25519-sha512`, and the report names those it does. A server whose
+list was not read is not measured.
+
 ## Where it shows
 
-- **In every report** that ran Transport or Mail, a band under the five
+- **In every report** that ran Transport, Mail or SSH, a band under the five
   questions: *Yes*, *Partly*, *No* or *Not measured* for each, with the
   sentence the check wrote.
 - **In Transport**, the *Key exchange* row. **In Mail**, the *PQ* row, and the
   group beside each server's *STARTTLS* row.
 - **On the Overview**, under each name: *Post-quantum*, *Post-quantum in part*
-  or *Not post-quantum*. Nothing, where no report measured it.
+  or *Not post-quantum*. Nothing, where no report measured it. Under the table,
+  **Post-quantum readiness** gives each name a column for each place: Transport,
+  Mail and SSH, in the band's words, from the same newest reports, and *Not
+  checked* where no report is kept. Nothing is asked to draw it.
 - **In History and on the Overview**, a comparison says when the answer moved
   between two reports that both measured it.
 - **Watch** counts a key exchange that resists a quantum computer less than it

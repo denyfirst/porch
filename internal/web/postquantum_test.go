@@ -125,3 +125,78 @@ func TestAPostQuantumAnswerThatMovedIsCompared(t *testing.T) {
 		t.Error("the Overview no longer lists a name whose key exchange moved")
 	}
 }
+
+// The Overview's readiness table answers for each name at each place a key is
+// agreed, from the reports the table above it read, in the band's words; it
+// is not graded and wears no verdict's colour, and an absence never reads as
+// a No (R4).
+func TestTheOverviewSaysPostQuantumReadinessForEachPlace(t *testing.T) {
+	src := script(t)
+	if !strings.Contains(src, `const PQ_CHECKS = ["tls", "mail", "ssh"];`) {
+		t.Error("the places a key is agreed are not the website, the mail servers and SSH")
+	}
+	ready := functionBody(t, src, "overviewReadiness")
+	for _, want := range []string{
+		"for (const check of PQ_CHECKS)",
+		"pqOf(check, kept.r.report)",
+		`{ tone: "open", word: "Not checked", line: "no kept report" }`,
+		`if (said.tone !== "open") answered = true;`,
+		"section.hidden = !answered;",
+	} {
+		if !strings.Contains(ready, want) {
+			t.Errorf("overviewReadiness no longer contains %s", want)
+		}
+	}
+	if strings.Contains(ready, "verdictClass") || strings.Contains(ready, "VERDICT") {
+		t.Errorf("the readiness table is drawn as a verdict:\n%s", ready)
+	}
+	if !strings.Contains(src, "overviewReadiness(drawn.flatMap((d) => d.rows));") {
+		t.Error("the readiness table is not drawn from the table's own rows")
+	}
+
+	raw, err := assets.ReadFile("assets/overview.html")
+	if err != nil {
+		t.Fatalf("reading the Overview page: %v", err)
+	}
+	page := string(raw)
+	if !strings.Contains(page, `Post-quantum readiness <span class="report-pq-tag">not graded</span>`) {
+		t.Error("the readiness section does not say it is not graded")
+	}
+
+	sheet := stylesheet(t)
+	if rule := cssRule(t, sheet, ".overview-ready-yes .overview-ready-word"); !strings.Contains(rule, "var(--link)") {
+		t.Errorf("a Yes is not in the accent: %s", rule)
+	}
+	for _, selector := range []string{".overview-ready-word", ".overview-ready-yes .overview-ready-word", ".overview-ready-open .overview-ready-word"} {
+		rule := cssRule(t, sheet, selector)
+		for _, verdict := range []string{"var(--strong)", "var(--weak)", "var(--insecure)"} {
+			if strings.Contains(rule, verdict) {
+				t.Errorf("%s wears %s, a verdict's colour", selector, verdict)
+			}
+		}
+	}
+}
+
+// SSH's answer is the line the server built, and a report kept before it was
+// recorded, or one that read nothing, is not read as a server offering none.
+func TestTheSSHPostQuantumAnswerIsTheServersLine(t *testing.T) {
+	src := script(t)
+	ssh := functionBody(t, src, "pqOfSSH")
+	for _, want := range []string{"o.postQuantumLine", "o.postQuantum", "o.algorithmsRead", "kept before Porch recorded it"} {
+		if !strings.Contains(ssh, want) {
+			t.Errorf("pqOfSSH no longer reads %s", want)
+		}
+	}
+	if !strings.Contains(functionBody(t, src, "pqOfReport"), `startsWith("porch-ssh-")) return pqOfSSH(report);`) {
+		t.Error("a kept SSH report is not read as SSH")
+	}
+	raw, err := json.Marshal(policy.SSHFacts{PostQuantum: []string{"mlkem768x25519-sha256"}, PostQuantumLine: "x", AlgorithmsRead: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, field := range []string{"postQuantum", "postQuantumLine", "algorithmsRead"} {
+		if !strings.Contains(string(raw), `"`+field+`"`) {
+			t.Errorf("the service no longer sends %s: %s", field, raw)
+		}
+	}
+}

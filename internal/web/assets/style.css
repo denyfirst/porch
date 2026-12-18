@@ -6400,6 +6400,80 @@ button.overview-name:focus-visible { outline: 2px solid var(--tool); outline-off
   }
 }
 
+/* Post-quantum readiness: each name, and its answer at each place a key is
+   agreed, from the same reports as the table above. Not graded, so no
+   verdict's colour: a Yes in the accent, as the report's band draws it, a No
+   in ink, and what was not measured faint. A row becomes a card where the
+   page is narrow, as the table above does. */
+.overview-ready[hidden] { display: none; }
+.overview-ready .work-section { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 0.65rem; }
+.overview-ready-why {
+  max-width: 65ch;
+  margin: 0 0 0.875rem;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--ink-soft);
+  text-wrap: pretty;
+}
+.overview-ready-table {
+  table-layout: fixed;
+  width: 100%;
+  font-family: var(--sans);
+  font-size: 0.875rem;
+}
+.overview-ready-table thead th {
+  padding: 0 0.75rem 0.625rem 0;
+  font-family: var(--sans);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink-soft);
+  vertical-align: bottom;
+}
+.overview-ready-table th.overview-ready-col-name { width: auto; }
+.overview-ready-table th.overview-ready-col { width: clamp(6rem, 16cqi, 9rem); }
+.overview-ready-table tbody th,
+.overview-ready-table td {
+  padding: 0.6rem 0.75rem 0.6rem 0;
+  vertical-align: baseline;
+  border-bottom: 1px solid var(--rule);
+}
+.overview-ready-table tbody th { font-family: var(--sans); font-size: inherit; letter-spacing: 0; text-transform: none; text-align: left; }
+.overview-ready-table tbody tr:last-child > * { border-bottom: 0; }
+.overview-ready-row-sub .overview-ready-name { padding-left: 1.5rem; }
+.overview-ready-row-sub .overview-name { font-weight: 500; }
+.overview-ready-word { font-weight: 650; color: var(--ink); }
+.overview-ready-yes .overview-ready-word { color: var(--link); }
+.overview-ready-open .overview-ready-word { font-weight: 500; color: var(--ink-faint); }
+
+@container workspace (max-width: 44rem) {
+  .overview-ready-table,
+  .overview-ready-table tbody,
+  .overview-ready-table tr,
+  .overview-ready-table tbody th,
+  .overview-ready-table td { display: block; width: auto; }
+  .overview-ready-table thead { display: none; }
+  .overview-ready-table tr { padding: 0.875rem 0; border-bottom: 1px solid var(--rule); }
+  .overview-ready-table tbody tr:first-child { padding-top: 0; }
+  .overview-ready-table tbody tr:last-child { padding-bottom: 0; border-bottom: 0; }
+  .overview-ready-table tbody th,
+  .overview-ready-table td { padding: 0; border-bottom: 0; }
+  .overview-ready-table tbody th { padding-bottom: 0.4rem; }
+  .overview-ready-table td.overview-ready-cell {
+    display: grid;
+    grid-template-columns: 10.5rem minmax(0, 1fr);
+    align-items: baseline;
+    padding: 0.2rem 0;
+  }
+  .overview-ready-cell::before {
+    padding-right: 0.75rem;
+    content: attr(data-label);
+    font-size: 0.8125rem;
+    color: var(--ink-soft);
+  }
+}
+
 /* What changed since the report before, a check on a name each, in
    History's words. */
 .overview-changes-say { margin: 0; color: var(--ink-soft); }
