@@ -372,6 +372,14 @@ var advised = map[string]advice{
 	"mail.exchanger-is-an-alias": {Breaks, &Fix{
 		Steps: "Point the MX record at the exchanger's own name, the one with the A or AAAA record, not at an alias of it.",
 	}},
+	"mail.exchanger-auth-in-clear": {InTransit, &Fix{
+		Steps: "Offer sign-in only after STARTTLS, or not on port 25 at all: your users submit mail on 587 or 465, and servers that deliver to you do not sign in.",
+		Examples: []Example{
+			{"Postfix", "smtpd_tls_auth_only = yes"},
+			{"Exim", "# in each plaintext authenticator (PLAIN, LOGIN)\nserver_advertise_condition = ${if def:tls_in_cipher}"},
+			{"Exchange", "Set-ReceiveConnector -Identity \"<server>\\Default <server>\" -AuthMechanism Tls,BasicAuth,BasicAuthRequireTLS"},
+		},
+	}},
 	"mail.open-relay": {OpenToStrangers, &Fix{
 		Steps: "Accept mail for other domains only from your own users after they sign in. An open relay is found within hours and used to send spam in your name.",
 		Examples: []Example{

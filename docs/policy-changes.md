@@ -1,7 +1,7 @@
 # Rule set changes
 
 Every verdict names the rule set that graded it. The ones in force are
-`porch-tls-v10`, `porch-web-v6`, `porch-mail-v7`, `porch-dns-v6` and
+`porch-tls-v10`, `porch-web-v6`, `porch-mail-v8`, `porch-dns-v6` and
 `porch-ssh-v1`. Reports
 from two rule sets are not comparable: a server graded `strong` under one and
 `weak` under the next may not have changed at all. This page says what moved,
@@ -19,7 +19,28 @@ Newest first.
 
 ---
 
+## `porch-mail-v7` → `porch-mail-v8`
+
+Released in v0.47.0, 2026-12.
+
+- **Added `mail.exchanger-auth-in-clear`, weak.** An exchanger offers AUTH
+  before the connection is encrypted with a mechanism that sends a credential
+  as it is: PLAIN or LOGIN, or XOAUTH2 or OAUTHBEARER, which carry a bearer
+  token. RFC 4954 §4 says a server site SHOULD NOT permit a plaintext password
+  mechanism on a connection not protected from snooping, and RFC 7628 §3 says
+  TLS MUST protect an OAUTHBEARER token. It is read from the EHLO reply the
+  STARTTLS conversation already has; nothing more is asked, and no sign-in is
+  ever attempted. Weak, as a SHOULD NOT is graded everywhere here. It falls
+  silent, like every exchanger rule, for an exchanger that was not measured.
+- **Reported, not graded:** the other mechanisms an exchanger offers before
+  encryption, such as CRAM-MD5 or SCRAM, which send no password as written,
+  and an exchanger that offers no sign-in before encryption.
+
+---
+
 ## `porch-ssh-v1`
+
+Released in v0.47.0, 2026-12.
 
 New, with the SSH check. Nothing came before it, so nothing moved.
 

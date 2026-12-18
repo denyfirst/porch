@@ -50,6 +50,14 @@ func printExchangers(w io.Writer, f *policy.MailFacts) {
 		}
 		fmt.Fprintf(w, "    LEGACY     %s: %s\n", x.Host, oldVersionLine(x))
 	}
+	for _, x := range f.Exchangers {
+		// Built by the rules, so both faces print the same line (R16), and
+		// only where the reply sent before encryption was read.
+		if x.ClearAuthLine == "" {
+			continue
+		}
+		fmt.Fprintf(w, "    AUTH       %s: %s\n", x.Host, x.ClearAuthLine)
+	}
 	for _, b := range f.DANEBindings {
 		fmt.Fprintf(w, "    DANE       %s: %s\n", b.Host, daneLine(b))
 	}

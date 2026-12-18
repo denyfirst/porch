@@ -1489,6 +1489,42 @@ a.report-row-title:hover { color: var(--link); }
 .report-item-check { font-weight: 700; text-decoration: none; }
 .report-item-check:hover { text-decoration: underline; }
 
+/* Checking one finding again: a quiet button under it that names the check
+   it runs, and one line above the list that says what it found. Neither is
+   on paper, where nothing can be pressed. */
+.report-item-again { margin: 0.6rem 0 0; }
+.report-again {
+  padding: 0.3rem 0.75rem;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--tool);
+  background: var(--card);
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  cursor: pointer;
+}
+.report-again:hover:not(:disabled) { border-color: currentColor; }
+.report-again:focus-visible { outline: 2px solid var(--tool); outline-offset: 2px; }
+.report-again:disabled { color: var(--ink-faint); cursor: default; }
+.report-again-say {
+  margin: 0 0 0.85rem;
+  padding: 0.6rem 0.85rem;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--ink);
+  background: var(--card);
+  border: 1px solid var(--rule);
+  border-left: 3px solid var(--tool);
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+}
+.report-again-say[hidden] { display: none; }
+@media print {
+  .report-item-again, .report-again-say { display: none !important; }
+}
+
 /* The five questions a report answers first, a card each: the question, its
    answer in the verdict's colour, and one line of why. The edge along the
    top is the verdict's colour too; a question still waiting, or that nothing
@@ -6396,6 +6432,80 @@ button.overview-name:focus-visible { outline: 2px solid var(--tool); outline-off
     content: attr(data-label);
     font-size: 0.8125rem;
     font-weight: 400;
+    color: var(--ink-soft);
+  }
+}
+
+/* Post-quantum readiness: each name, and its answer at each place a key is
+   agreed, from the same reports as the table above. Not graded, so no
+   verdict's colour: a Yes in the accent, as the report's band draws it, a No
+   in ink, and what was not measured faint. A row becomes a card where the
+   page is narrow, as the table above does. */
+.overview-ready[hidden] { display: none; }
+.overview-ready .work-section { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 0.65rem; }
+.overview-ready-why {
+  max-width: 65ch;
+  margin: 0 0 0.875rem;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--ink-soft);
+  text-wrap: pretty;
+}
+.overview-ready-table {
+  table-layout: fixed;
+  width: 100%;
+  font-family: var(--sans);
+  font-size: 0.875rem;
+}
+.overview-ready-table thead th {
+  padding: 0 0.75rem 0.625rem 0;
+  font-family: var(--sans);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink-soft);
+  vertical-align: bottom;
+}
+.overview-ready-table th.overview-ready-col-name { width: auto; }
+.overview-ready-table th.overview-ready-col { width: clamp(6rem, 16cqi, 9rem); }
+.overview-ready-table tbody th,
+.overview-ready-table td {
+  padding: 0.6rem 0.75rem 0.6rem 0;
+  vertical-align: baseline;
+  border-bottom: 1px solid var(--rule);
+}
+.overview-ready-table tbody th { font-family: var(--sans); font-size: inherit; letter-spacing: 0; text-transform: none; text-align: left; }
+.overview-ready-table tbody tr:last-child > * { border-bottom: 0; }
+.overview-ready-row-sub .overview-ready-name { padding-left: 1.5rem; }
+.overview-ready-row-sub .overview-name { font-weight: 500; }
+.overview-ready-word { font-weight: 650; color: var(--ink); }
+.overview-ready-yes .overview-ready-word { color: var(--link); }
+.overview-ready-open .overview-ready-word { font-weight: 500; color: var(--ink-faint); }
+
+@container workspace (max-width: 44rem) {
+  .overview-ready-table,
+  .overview-ready-table tbody,
+  .overview-ready-table tr,
+  .overview-ready-table tbody th,
+  .overview-ready-table td { display: block; width: auto; }
+  .overview-ready-table thead { display: none; }
+  .overview-ready-table tr { padding: 0.875rem 0; border-bottom: 1px solid var(--rule); }
+  .overview-ready-table tbody tr:first-child { padding-top: 0; }
+  .overview-ready-table tbody tr:last-child { padding-bottom: 0; border-bottom: 0; }
+  .overview-ready-table tbody th,
+  .overview-ready-table td { padding: 0; border-bottom: 0; }
+  .overview-ready-table tbody th { padding-bottom: 0.4rem; }
+  .overview-ready-table td.overview-ready-cell {
+    display: grid;
+    grid-template-columns: 10.5rem minmax(0, 1fr);
+    align-items: baseline;
+    padding: 0.2rem 0;
+  }
+  .overview-ready-cell::before {
+    padding-right: 0.75rem;
+    content: attr(data-label);
+    font-size: 0.8125rem;
     color: var(--ink-soft);
   }
 }

@@ -2075,6 +2075,11 @@ function zone(facts) {
         if (!x.legacyAsked && !x.legacyReason) continue;
         row("LEGACY", x.host + ": " + legacySays(x), x.legacyAccepted ? "weak" : null);
       }
+      // Built by the server, so both faces read the same line (R16), and
+      // only where the reply sent before encryption was read.
+      for (const x of facts.exchangers || []) {
+        if (x.clearAuthLine) row("AUTH", x.host + ": " + x.clearAuthLine, x.clearAuthPlaintext ? "weak" : null);
+      }
       for (const b of facts.daneBindings || []) {
         row("DANE", b.host + ": " + daneSays(b));
       }
@@ -2714,7 +2719,7 @@ function questionsSay(frame, firstOf) {
   sentence beside each answer is the server's, the one the check's own card
   and the terminal print (R16).
 */
-const PQ_CHECKS = ["tls", "mail"];
+const PQ_CHECKS = ["tls", "mail", "ssh"];
 const PQ_DOC = "https://github.com/denyfirst/porch/blob/main/docs/post-quantum.md";
 
 // pqBand draws the band with a row per check, each waiting.
@@ -2757,7 +2762,7 @@ function pqSay(frame) {
     if (!entry || !entry.done) continue;
     const said = !entry.data
       ? { tone: "open", word: "Not measured", line: "the check did not finish" }
-      : name === "tls" ? pqOfTransport(entry.data) : pqOfMail(entry.data);
+      : pqOf(name, entry.data);
     row.row.className = "report-pq-row report-pq-" + said.tone;
     row.word.textContent = said.word;
     row.line.textContent = said.line;
@@ -2769,6 +2774,32 @@ function pqSay(frame) {
 function pqReason(line, fallback) {
   const text = String(line || "").replace(/^not measured:\s*/, "");
   return text || fallback;
+}
+
+// pqOf is one check's answer, from the report that check made.
+function pqOf(name, data) {
+  if (name === "tls") return pqOfTransport(data);
+  if (name === "ssh") return pqOfSSH(data);
+  return pqOfMail(data);
+}
+
+// pqOfSSH is the SSH server's answer: whether the key exchanges it lists
+// include a post-quantum one, in the line the server built (R16). A report
+// kept before the line was recorded says so, rather than reading as a server
+// that offers none (R4).
+function pqOfSSH(data) {
+  const o = data && data.observed;
+  if (!o) return { tone: "open", word: "Not measured", line: "the SSH check did not run" };
+  if (!o.reached) return { tone: "open", word: "Not measured", line: o.reason || "no connection opened" };
+  if (o.notSSH) return { tone: "open", word: "Not measured", line: "what answered on the port is not SSH" };
+  if (!o.algorithmsRead) {
+    return { tone: "open", word: "Not measured", line: o.algorithmsReason || "what it offers was not read" };
+  }
+  if (!o.postQuantumLine) {
+    return { tone: "open", word: "Not measured", line: "this report was kept before Porch recorded it" };
+  }
+  if (Array.isArray(o.postQuantum) && o.postQuantum.length) return { tone: "yes", word: "Yes", line: o.postQuantumLine };
+  return { tone: "no", word: "No", line: o.postQuantumLine };
 }
 
 // pqOfTransport is the website's answer: the one extra handshake that offers
@@ -2922,6 +2953,12 @@ function reportFrame(container, target, names, chosen, opts) {
   frame.found = el("span", "report-heading-count");
   heading.appendChild(frame.found);
   findings.appendChild(heading);
+  // What checking one finding again found, said where the list is, and
+  // read out as it changes.
+  frame.againSay = el("p", "report-again-say");
+  frame.againSay.setAttribute("role", "status");
+  frame.againSay.hidden = true;
+  findings.appendChild(frame.againSay);
   frame.todo = el("div", "report-todo");
   findings.appendChild(frame.todo);
   container.appendChild(findings);
@@ -3179,6 +3216,9 @@ function reportProof() {
 // deployment has not been shown control of are each an answer about one check,
 // and letting one end the others would turn a refusal into a blank page.
 async function reportRun(frame, entry, run) {
+  // How to ask this check again for one finding, where the caller gave no
+  // other way: the same request, for the same name.
+  if (!entry.again) entry.again = run;
   try {
     reportShow(frame, entry, await run());
   } catch (err) {
@@ -3245,6 +3285,8 @@ function reportShow(frame, entry, data) {
   // lists them: the same on every report, they are not a finding about this
   // host, and as the last line of the evidence they read as one. What could
   // not be established for this host stays open in the card above (R4).
+  const drawn = entry.section.querySelector(":scope > .report-check-foot");
+  if (drawn) drawn.remove();
   const foot = el("div", "report-check-foot");
   foot.appendChild(link(entry.spec.methodPage, "How this check works"));
   const standing = entry.body.querySelector(".notes-method");
@@ -3345,7 +3387,7 @@ function reportTally(frame) {
     return;
   }
   items.forEach((item, i) => {
-    const node = reportItem(item.f, item.entry, frame.target);
+    const node = reportItem(item.f, item.entry, frame.target, frame);
     node.id = "report-finding-" + (i + 1);
     if (item.f.concern && !firstOf.has(item.f.concern)) firstOf.set(item.f.concern, node.id);
     frame.todo.appendChild(node);
@@ -3357,7 +3399,7 @@ function reportTally(frame) {
 // reportItem is one broken rule, in the list of what needs doing: its
 // severity, what the rule says, which check found it and the documents it
 // rests on.
-function reportItem(f, entry, target) {
+function reportItem(f, entry, target, frame) {
   const item = el("article", "report-item " + verdictClass("report-item", f.verdict));
   item.appendChild(el("span", "stamp stamp-small " + verdictClass("stamp", f.verdict), f.verdict || "finding"));
 
@@ -3376,8 +3418,101 @@ function reportItem(f, entry, target) {
   }
   main.appendChild(from);
 
+  // Checking it again: the check it came from, and only that one, for the
+  // same name. One rule cannot be asked on its own, and the button says
+  // which check it runs rather than promising less than it does. Only on a
+  // report this page ran, never a kept one, and not while anything runs.
+  if (frame && entry.again) {
+    const again = el("button", "report-again", "Check " + entry.spec.label + " again");
+    again.type = "button";
+    again.title = "Runs the " + entry.spec.label + " check again, and nothing else, then says whether this is still found.";
+    again.disabled = Boolean(frame.againBusy) || frame.entries.some((e) => !e.done);
+    again.addEventListener("click", () => reportAgain(frame, entry, f));
+    const row = el("div", "report-item-again");
+    row.appendChild(again);
+    main.appendChild(row);
+  }
+
   item.appendChild(main);
   return item;
+}
+
+// reportAgain runs again the one check a finding came from, redraws its
+// card and the list, and says whether the finding is still there, matched by
+// its rule. One at a time, as every run here is: each spends from the host's
+// budget. Behind the password the new report is kept, as any check's is,
+// the comparison under the card is made against the one before it, and a
+// run New check remembers for the session points at the new report.
+async function reportAgain(frame, entry, f) {
+  if (frame.againBusy || !entry.again || frame.entries.some((e) => !e.done)) return;
+  frame.againBusy = true;
+  const label = entry.spec.label;
+  const title = "\u201c" + (f.title || "this finding") + "\u201d";
+  const say = (text) => {
+    frame.againSay.textContent = text;
+    frame.againSay.hidden = false;
+  };
+  say("Checking " + label + " again, for " + title + "…");
+
+  const before = frame.remembers ? await historyNewest() : null;
+  const stale = entry.top.nextElementSibling;
+  if (stale && stale.classList.contains("history-changes")) stale.remove();
+  frame.items = frame.items.filter((i) => i.entry !== entry);
+  entry.data = null;
+  entry.done = false;
+  entry.open = 0;
+  entry.verdict = null;
+  entry.section.className = "report-check report-check-pending";
+  entry.mark.textContent = "running";
+  entry.mark.className = "stamp stamp-pending";
+  entry.state.textContent = "running";
+  entry.state.className = "stamp stamp-small stamp-pending";
+  entry.count.textContent = "checking again";
+  reportNavSays(entry);
+  clear(entry.top);
+  clear(entry.body);
+  entry.body.appendChild(el("p", "working", entry.spec.working));
+  reportTally(frame);
+
+  await reportRun(frame, entry, entry.again);
+
+  frame.againBusy = false;
+  if (!entry.data) {
+    say(label + " could not be checked again; its card says why. " + title + " is not known to be gone.");
+  } else {
+    const found = Array.isArray(entry.data.findings) ? entry.data.findings : [];
+    const same = (x) => x && (f.ruleId ? x.ruleId === f.ruleId : x.title === f.title);
+    say(found.some(same)
+      ? "Checked " + label + " again just now: " + title + " is still found."
+      : "Checked " + label + " again just now: " + title + " is no longer found.");
+  }
+  reportTally(frame);
+  if (entry.data) {
+    await reportSince(entry, frame.target);
+    if (frame.remembers && before !== null) await sessionReplace(frame.target, entry.name, before);
+  }
+}
+
+// sessionReplace points the run New check remembers for this sign-in at the
+// report checking again kept, in place of the one it replaces, and leaves
+// the rest of the run as it was.
+async function sessionReplace(target, check, before) {
+  if (DEMO_SITE) return;
+  try {
+    const list = await historyRequest("GET", "/api/v1/history");
+    const entries = (list && list.entries) || [];
+    const kept = entries.filter((e) => e && typeof e.id === "string" && Number(e.seq) > before &&
+      e.check === check && String(e.target).toLowerCase() === String(target).toLowerCase())
+      .sort((a, b) => b.seq - a.seq)[0];
+    if (!kept) return;
+    const last = await historyRequest("GET", "/api/v1/session/last");
+    const ids = ((last && last.ids) || []).filter((id) => typeof id === "string");
+    const checkOf = new Map(entries.map((e) => [e && e.id, e && e.check]));
+    const others = ids.filter((id) => checkOf.get(id) !== check);
+    await sessionLast(others.concat(kept.id));
+  } catch {
+    // Not remembered for the session: the report is still in History.
+  }
 }
 
 // ── The names report ────────────────────────────────────────────────────
@@ -4256,6 +4391,7 @@ if (consoleForm) {
 
       // Awaited one at a time on purpose. See the note above.
       const frame = reportFrame(consoleResults, target, consoleOffered, chosen);
+      frame.remembers = true;
       // To the report as it starts, as the demonstration's form does: the
       // button is at the foot of a long form, and the report below it
       // filled in out of sight, so nothing said a check had started
@@ -4276,6 +4412,7 @@ if (consoleForm) {
           says.appendChild(el("strong", null, target));
           says.appendChild(document.createTextNode(", " + (i + 1) + " of " + frame.entries.length + "."));
         }
+        entry.again = () => check(target, entry.spec, selectorsAsked(entry.name));
         await reportRun(frame, entry, () => check(target, entry.spec, selectorsAsked(entry.name), run.signal));
         if (!run.signal.aborted) await reportSince(entry, target);
         if (entry.data) await consoleRemember(frame, target, before);
@@ -4383,8 +4520,10 @@ async function consoleLast() {
   const run = records.filter((r) => r.target === target);
   const checks = consoleOffered.filter((name) => run.some((r) => r.check === name));
   const frame = reportFrame(consoleResults, target, consoleOffered, checks, { when: run[0].date, last: true });
+  frame.remembers = true;
   for (const entry of frame.entries) {
     const record = run.find((r) => r.check === entry.name);
+    entry.again = () => check(target, entry.spec, selectorsAsked(entry.name));
     if (record) reportShow(frame, entry, record.report);
   }
 }
@@ -4560,6 +4699,7 @@ function reportChanges(now, before) {
 // two checks that measure it wrote it, and null from any other.
 function pqOfReport(report) {
   if (report && report.tls) return pqOfTransport(report);
+  if (report && String(report.policy || "").startsWith("porch-ssh-")) return pqOfSSH(report);
   if (report && report.observed) return pqOfMail(report);
   return null;
 }
@@ -4978,7 +5118,7 @@ function overviewRow(name, under, newest, unopened, watched) {
   const count = el("td", "overview-todo", newest.length ? String(todo) : "—");
   count.dataset.label = "To do";
   row.appendChild(count);
-  return { row, answers, todo };
+  return { row, answers, todo, name, under, newest };
 }
 
 // overviewPQ is one name's post-quantum answer, from the newest Transport and
@@ -4990,7 +5130,7 @@ function overviewPQ(newest) {
   for (const name of PQ_CHECKS) {
     const kept = newest.find(({ e }) => e.check === name);
     if (!kept) continue;
-    const a = name === "tls" ? pqOfTransport(kept.r.report) : pqOfMail(kept.r.report);
+    const a = pqOf(name, kept.r.report);
     said.push({ name, a });
   }
   const measured = said.filter(({ a }) => a.tone !== "open");
@@ -5000,6 +5140,52 @@ function overviewPQ(newest) {
   if (measured.every(({ a }) => a.tone === "yes")) return { tone: "yes", text: "Post-quantum", title };
   if (measured.every(({ a }) => a.tone === "no")) return { tone: "no", text: "Not post-quantum", title };
   return { tone: "partly", text: "Post-quantum in part", title };
+}
+
+// overviewReadiness is the post-quantum answer of each name, a column for
+// each place a key is agreed, in the rows' order above it: the same newest
+// reports and the same words as each report's band (R16). Not graded, and
+// drawn in no verdict's colour. A check with no kept report on a name says
+// Not checked, and one that could not measure says why, so an absence never
+// reads as a No (R4). Shown only where some name has an answer.
+function overviewReadiness(rows) {
+  const section = document.getElementById("overview-ready");
+  const head = document.getElementById("overview-ready-head");
+  const body = document.getElementById("overview-ready-rows");
+  clear(head);
+  clear(body);
+  const headRow = el("tr");
+  const first = el("th", "overview-ready-col-name", "Name");
+  first.scope = "col";
+  headRow.appendChild(first);
+  for (const check of PQ_CHECKS) {
+    const th = el("th", "overview-ready-col", CHECKS[check].label);
+    th.scope = "col";
+    headRow.appendChild(th);
+  }
+  head.appendChild(headRow);
+
+  let answered = false;
+  for (const { name, under, newest } of rows) {
+    const tr = el("tr", under ? "overview-ready-row overview-ready-row-sub" : "overview-ready-row");
+    const th = el("th", "overview-ready-name");
+    th.scope = "row";
+    th.appendChild(overviewName("span", name));
+    tr.appendChild(th);
+    for (const check of PQ_CHECKS) {
+      const kept = newest.find(({ e }) => e.check === check);
+      const said = kept ? pqOf(check, kept.r.report) : { tone: "open", word: "Not checked", line: "no kept report" };
+      if (said.tone !== "open") answered = true;
+      const td = el("td", "overview-ready-cell overview-ready-" + said.tone);
+      td.dataset.label = CHECKS[check].label;
+      if (said.line) td.title = said.line;
+      td.appendChild(el("span", "overview-ready-word", said.word));
+      if (said.line) td.appendChild(el("span", "visually-hidden", ": " + said.line));
+      tr.appendChild(td);
+    }
+    body.appendChild(tr);
+  }
+  section.hidden = !answered;
 }
 
 // overviewChange is one check on one name whose newest report differs from
@@ -5146,6 +5332,7 @@ async function overviewLoad() {
   clear(body);
   for (const d of drawn) for (const r of d.rows) body.appendChild(r.row);
   document.getElementById("overview-board").hidden = false;
+  overviewReadiness(drawn.flatMap((d) => d.rows));
 
   dates.sort();
   let lead = (proven.length === 1 ? "1 proven domain." : proven.length + " proven domains.");

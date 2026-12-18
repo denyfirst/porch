@@ -313,3 +313,20 @@ func TestAnSSHSentenceIsTrueOfWhatWasOffered(t *testing.T) {
 		t.Errorf("a refusal is described as a drop: %q", text)
 	}
 }
+
+// Whether an SSH server offers a post-quantum key exchange is said from the
+// list it sent, and nothing is said where the list was not read (R4).
+func TestTheSSHPostQuantumOfferIsReadFromTheList(t *testing.T) {
+	pq, line := SSHPostQuantumOffer(SSHFacts{AlgorithmsRead: true,
+		KeyExchange: []string{"mlkem768x25519-sha256", "curve25519-sha256", "sntrup761x25519-sha512@openssh.com"}})
+	if len(pq) != 2 || line != "offered: mlkem768x25519-sha256, sntrup761x25519-sha512@openssh.com" {
+		t.Errorf("offered: %q %q", pq, line)
+	}
+	if pq, line := SSHPostQuantumOffer(SSHFacts{AlgorithmsRead: true, KeyExchange: []string{"curve25519-sha256"}}); pq != nil ||
+		line != "not offered: the server lists no post-quantum key exchange" {
+		t.Errorf("none offered: %q %q", pq, line)
+	}
+	if pq, line := SSHPostQuantumOffer(SSHFacts{KeyExchange: []string{"mlkem768x25519-sha256"}}); pq != nil || line != "" {
+		t.Errorf("not read: %q %q", pq, line)
+	}
+}

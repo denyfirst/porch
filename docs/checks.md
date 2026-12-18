@@ -26,6 +26,13 @@ authority for revocation. No service in between learns what is checked.
   never writes it to your clipboard: select it and copy it yourself.
 - **Findings** are graded. Each names a rule and the standard behind it. The
   worst finding sets the verdict.
+- **Check again**, under a finding on a report the page just made, runs the
+  check that finding came from again, and only that check, for the same name,
+  then says whether the finding is still there. A rule cannot be asked on its
+  own, so the button names the check it runs. It sends what that check always
+  sends, and spends from the same budget; on an installation the new report
+  is kept, as any is. A kept report, in History or on the Overview, has no
+  such button: New check runs a check again there.
 - **Observed** facts are not graded, because no standard sets a line.
 - **Not established** is what this scan could not settle. It never means
   "nothing was there".
@@ -204,7 +211,9 @@ version came with it are kept; the greeting itself is not. The group each
 encrypted connection's key was agreed over is kept too: the conversation offers
 the hybrid post-quantum groups first, as a modern sender does, so it shows
 whether the server takes one. Reported, not graded
-([post-quantum.md](post-quantum.md)).
+([post-quantum.md](post-quantum.md)). From the reply to EHLO, which comes
+before encryption, which sign-in mechanisms the server offers at that point:
+nothing more is asked for it, and no sign-in is ever attempted.
 
 **Grades** what a standard calls an error or a published guide says to do:
 two SPF records, more than ten SPF lookups, `+all`, two DMARC records, no DMARC
@@ -214,12 +223,18 @@ whose `p=` names no policy but whose `rua=` names an address reports can go to),
 unusable MTA-STS policy, a mail server that offers no STARTTLS (weak), and a
 mail server still speaking TLS 1.0 or 1.1, which RFC 8996 retired (weak where it
 also speaks TLS 1.2 or 1.3, because a sender refused there falls back to plain
-text; insecure where it speaks nothing newer). A name with no DMARC record of
+text; insecure where it speaks nothing newer), and a mail server that offers a
+password sign-in before encryption (weak: PLAIN or LOGIN, or XOAUTH2 or
+OAUTHBEARER, which carry a token, offered with AUTH before STARTTLS; RFC 4954
+says a server should not permit a plaintext password mechanism on a connection
+not protected from snooping). A name with no DMARC record of
 its own is read under the nearest one above it, up to the top-level domain, as
 receivers read it; so is a name with more than one, whose records receivers
 discard (RFC 9989), and the duplicates are still graded. A domain
 whose mail servers were not all reached is not graded strong. `~all` and the
-choice of MTA-STS or DANE are observed, not graded.
+choice of MTA-STS or DANE are observed, not graded, and so are the other
+mechanisms a server offers before encryption, such as CRAM-MD5 or SCRAM, which
+send no password as written.
 
 Many mail servers refuse an address with no reverse DNS name. Give yours one
 and pass it with `-helo`. A blocked outbound port 25 is reported as such.
