@@ -42,7 +42,10 @@ is nil
 *Enforced in:* `internal/scan`, in `Scanner.Scan`, unless `AllowAnyPort`;
 `internal/scan.Scanner.prober`, passed to `internal/safedial.Dialer`;
 `internal/exposure.Services` and `internal/exposure.Prober.Probe`, which dial
-only those ports, through safedial, at two addresses at most, and send nothing
+only those ports, through safedial, at two addresses at most, and send nothing;
+`internal/sshscan.Scanner.dialer`, which dials port 22 alone, through safedial,
+and sends nothing past the first half of one key exchange: no user name, no
+authentication request, nothing encrypted
 
 *Lifted by:* the command line only
 
@@ -70,7 +73,10 @@ only those ports, through safedial, at two addresses at most, and send nothing
 `TestOneAddressOfEachFamilyIsAsked`, `TestThePrivateNetworkIsNeverAsked`,
 `TestNoAddressIsNotAnAnswer`, `TestTheListIsFixedAndEachEntrySaysWhy`,
 `TestAScanSaysWhichRiskyServicesAnswer`,
-`TestTheExposureLineNamesWhatAnswered`
+`TestTheExposureLineNamesWhatAnswered`,
+`TestTheDefaultDiallerReachesOnlyPort22OnPublicAddresses`,
+`TestAServerIsReadWholeAndNothingIsSentPastTheExchange`,
+`TestNoListIsSentThatTheServerCannotMatch`
 
 ### N4 — Every network operation is bounded
 
@@ -117,6 +123,7 @@ handshakes), `internal/mailscan.readExchangerTLS` and
 `TestTheDemonstrationListMatchesAtLabelBoundaries`,
 `TestABlankEntryAdmitsNothing`, `TestTheBuildTagTouchesNothingElse`,
 `TestTheDemonstrationBuildRefusesAHostItDoesNotOwn`,
+`TestTheDemonstrationSSHCheckRefusesAHostItDoesNotOwn`,
 `TestTheDemonstrationRefusalNamesNoHost`, `TestTheDemonstrationListIsNotEmpty`,
 `TestTheTagIsWhatSwitchesIt`, `TestEveryHostOfferedIsOneTheScannerWillReach`,
 `TestTheDemonstrationPageOffersWhatItCanScan`,
