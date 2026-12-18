@@ -107,6 +107,10 @@ func printSSH(w io.Writer, r sshResult) {
 	}
 	fmt.Fprintf(w, "  Policy    %s\n", r.Policy)
 
+	// What to fix, before what was measured, as the page orders it since
+	// the report redesign: the reader acts on the first screen.
+	printFindings(w, r.Findings, r.Host)
+
 	if f := r.Observed; f != nil {
 		fmt.Fprintf(w, "\n  What the server shows\n")
 		// The rows the page draws, read from the report rather than rebuilt,
@@ -121,6 +125,5 @@ func printSSH(w io.Writer, r sshResult) {
 		}
 	}
 
-	printFindings(w, r.Findings, r.Host)
 	printNotes(w, r.Notes, sshMethodPage)
 }
