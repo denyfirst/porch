@@ -11,7 +11,7 @@ authority for revocation. No service in between learns what is checked.
 
 ## Reading a report
 
-- **Five questions** open a report of more than one check: can someone send
+- **Five questions** follow what to fix on a report of more than one check: can someone send
   mail as you, can someone pass for you, is anything broken or about to
   break, is what travels to and from you protected, and can strangers reach
   what they should not. Every rule answers one of them; the answer is the
@@ -24,7 +24,10 @@ authority for revocation. No service in between learns what is checked.
 - **How to fix** is under every finding: what to do, and configuration for
   the servers and records it applies to, with your domain in it. The page
   never writes it to your clipboard: select it and copy it yourself.
-- **Findings** are graded. Each names a rule and the standard behind it. The
+- **Fix first** is the findings, graded, worst first, straight under the
+  report's head, with a link to the first. Each names a rule and the standard
+  behind it, and says where it was seen: the rows of the report that settle
+  it, each a link to its row, in the same words the command line prints. The
   worst finding sets the verdict.
 - **Check again**, under a finding on a report the page just made, runs the
   check that finding came from again, and only that check, for the same name,

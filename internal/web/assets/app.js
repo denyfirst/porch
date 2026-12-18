@@ -2390,6 +2390,11 @@ function reportLists(root) {
 const EXPLAINED = typeof EXPLAIN === "object" && EXPLAIN !== null ? EXPLAIN : {};
 const EXPLAIN_IN = " \u203a ";
 
+// Where a report draws a label: a section's title, a row's heading in a
+// grid, a fact's term. Read here and by reportRow, which links a finding to
+// the row that settles it, so the two cannot look in different places.
+const REPORT_LABELS = "h2.section-title, table.grid > tbody > tr > th, dl dt";
+
 function explainEntry(section, label) {
   return EXPLAINED[section + EXPLAIN_IN + label] || EXPLAINED[label] || null;
 }
@@ -2406,7 +2411,7 @@ function explainReport(root) {
   if (!root) return;
   let section = "";
   const done = new Set();
-  for (const node of root.querySelectorAll("h2.section-title, table.grid > tbody > tr > th, dl dt")) {
+  for (const node of root.querySelectorAll(REPORT_LABELS)) {
     if (node.querySelector(".explain-open")) continue;
     const label = node.textContent.trim();
     if (!label) continue;
@@ -3427,6 +3432,8 @@ function reportItem(f, entry, target, frame) {
   const main = el("div", "report-item-main");
   main.appendChild(el("h3", "report-item-title", f.title || "Untitled finding"));
   if (f.rationale) main.appendChild(el("p", "report-item-body", f.rationale));
+  const seen = reportSeenIn(f, entry);
+  if (seen) main.appendChild(seen);
   if (f.fix && f.fix.steps) main.appendChild(reportFix(f.fix, target));
 
   const from = el("p", "report-item-from");
@@ -3456,6 +3463,56 @@ function reportItem(f, entry, target, frame) {
 
   item.appendChild(main);
   return item;
+}
+
+// The rows of the check's card that settle a finding, as its rule names
+// them (internal/policy/evidence.go): "Seen in: Strict-Transport-Security",
+// each label a link to its row. The card is drawn before the list, so the
+// row is there to point at. A label the card does not draw this time is
+// said as text and not linked: the words stay the command line's (R16), and
+// a link that goes nowhere would be worse than none.
+function reportSeenIn(f, entry) {
+  const labels = Array.isArray(f.seenIn) ? f.seenIn.filter((label) => typeof label === "string" && label) : [];
+  if (!labels.length) return null;
+  const line = el("p", "report-item-seen", "Seen in: ");
+  labels.forEach((label, i) => {
+    if (i) line.appendChild(document.createTextNode(", "));
+    const row = reportRow(entry, label);
+    if (!row) {
+      line.appendChild(el("span", null, label));
+      return;
+    }
+    const to = el("a", "report-item-seen-row", label);
+    to.href = "#" + row.id;
+    line.appendChild(to);
+  });
+  return line;
+}
+
+// reportRow is the first place in a check's card drawn under a label, given
+// an id to be linked to. A label drawn once for each mail server links to
+// the first; the finding names the server.
+function reportRow(entry, label) {
+  if (!entry.body) return null;
+  const nodes = entry.body.querySelectorAll(REPORT_LABELS);
+  for (let i = 0; i < nodes.length; i++) {
+    if (drawnLabel(nodes[i]) !== label) continue;
+    if (!nodes[i].id) nodes[i].id = "report-" + entry.name + "-row-" + (i + 1);
+    return nodes[i];
+  }
+  return null;
+}
+
+// drawnLabel is a label as it was written, without the button and the line
+// explainReport adds to it.
+function drawnLabel(node) {
+  let text = "";
+  for (const child of node.childNodes) {
+    if (child.nodeType === Node.ELEMENT_NODE &&
+        (child.classList.contains("explain-open") || child.classList.contains("explain-about"))) continue;
+    text += child.textContent;
+  }
+  return text.trim();
 }
 
 // reportAgain runs again the one check a finding came from, redraws its
