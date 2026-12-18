@@ -14,7 +14,7 @@ import (
 // by hand beside them is the list that misses the next one.
 func ruleIDsInSource(t *testing.T) map[string]bool {
 	t.Helper()
-	quoted := regexp.MustCompile(`"((?:version|cipher|cert|chain|reach|hsts|headers|cookie|content|exposure|mail|dns)\.[a-z0-9][a-z0-9-]*)"`)
+	quoted := regexp.MustCompile(`"((?:version|cipher|cert|chain|reach|hsts|headers|cookie|content|exposure|mail|dns|ssh)\.[a-z0-9][a-z0-9-]*)"`)
 	files, err := filepath.Glob("*.go")
 	if err != nil {
 		t.Fatal(err)

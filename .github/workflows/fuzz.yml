@@ -64,6 +64,14 @@ jobs:
             target: FuzzParseSCTList
           - package: ./internal/dnsclient
             target: FuzzParseReply
+          - package: ./internal/sshscan
+            target: FuzzParseKexInit
+          - package: ./internal/sshscan
+            target: FuzzReadIdentification
+          - package: ./internal/sshscan
+            target: FuzzReadPacket
+          - package: ./internal/sshscan
+            target: FuzzParseHostKey
           - package: ./internal/dnsclient
             target: FuzzSkipName
           # A signature record is bytes a resolver chose; what is kept of it

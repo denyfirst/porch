@@ -414,4 +414,77 @@ var advised = map[string]advice{
 			{"BIND", "options {\n    recursion no;\n    allow-query-cache { none; };\n};"},
 		},
 	}},
+
+	// SSH. Every OpenSSH example removes names with a leading "-" rather than
+	// listing what to keep: sshd refuses to start over a list naming a method
+	// it does not know, and a removal list may name one (both checked with
+	// sshd -t on OpenSSH 9.6). An operator who copies a list of their own
+	// from somewhere and reloads is one typo from locking themselves out, so
+	// each fix also says to test the file and keep a session open.
+	"ssh.kex-disallowed": {InTransit, fixSSHKex},
+	"ssh.kex-deprecated": {InTransit, fixSSHKex},
+	"ssh.cipher-none": {InTransit, &Fix{
+		Steps: "Stop accepting the cipher called none. Stock OpenSSH has never offered it; the HPN patches do, behind a setting. " + sshTestFirst,
+		Examples: []Example{
+			{"HPN-SSH, /etc/ssh/sshd_config", "NoneEnabled no"},
+		},
+	}},
+	"ssh.mac-none": {InTransit, &Fix{
+		Steps: "Stop accepting the MAC called none, in the server's MAC setting. Stock OpenSSH has never offered it. " + sshTestFirst,
+	}},
+	"ssh.cipher-rc4":  {InTransit, fixSSHCiphers},
+	"ssh.cipher-3des": {InTransit, fixSSHCiphers},
+	"ssh.cipher-des":  {InTransit, fixSSHCiphers},
+	"ssh.cipher-cbc":  {InTransit, fixSSHCiphers},
+	"ssh.terrapin": {InTransit, &Fix{
+		Steps: "Update the SSH server: OpenSSH 9.6 and later, and current releases of the others, offer strict key exchange, which closes this. Until then, stop offering ChaCha20-Poly1305 and the CBC ciphers. " + sshTestFirst,
+		Examples: []Example{
+			{"OpenSSH, /etc/ssh/sshd_config", "Ciphers -chacha20-poly1305@openssh.com,*-cbc"},
+		},
+	}},
+	"ssh.hostkey-sha1": {PassForYou, &Fix{
+		Steps: "Stop signing with ssh-rsa. The same RSA key goes on signing with rsa-sha2-256 and rsa-sha2-512, which every client released since 2018 speaks; OpenSSH stopped offering ssh-rsa in 8.8. " + sshTestFirst,
+		Examples: []Example{
+			{"OpenSSH, /etc/ssh/sshd_config", "HostKeyAlgorithms -ssh-rsa"},
+		},
+	}},
+	"ssh.hostkey-dsa": {PassForYou, &Fix{
+		Steps: "Remove the DSA host key: delete its HostKey line and stop offering ssh-dss. Clients that already know the server go on using its other keys. " + sshTestFirst,
+		Examples: []Example{
+			{"OpenSSH, /etc/ssh/sshd_config", "# delete: HostKey /etc/ssh/ssh_host_dsa_key\nHostKeyAlgorithms -ssh-dss"},
+		},
+	}},
+	"ssh.hostkey-short-rsa": {PassForYou, &Fix{
+		Steps: "Give the server an Ed25519 host key and take the short RSA key out of service. Clients that knew the old key will warn once; tell them the new fingerprint, or publish it in DNS with an SSHFP record. " + sshTestFirst,
+		Examples: []Example{
+			{"OpenSSH", "sudo ssh-keygen -t ed25519 -N '' -f /etc/ssh/ssh_host_ed25519_key\n# then in /etc/ssh/sshd_config:\nHostKey /etc/ssh/ssh_host_ed25519_key"},
+		},
+	}},
+	"ssh.sshfp-mismatch": {PassForYou, &Fix{
+		Steps: "Publish the fingerprints of the keys the server holds now, and remove the old records. Run the command below on the SSH server; it prints one record per key and digest, ready for the zone.",
+		Examples: []Example{
+			{"OpenSSH, on the server", "ssh-keygen -r {domain}"},
+		},
+	}},
 }
+
+// sshTestFirst ends every SSH fix: a wrong line in sshd_config stops the
+// server from starting, and the session the change was made in is then the
+// only one left.
+const sshTestFirst = "Check the file with sudo sshd -t before reloading, and keep the session you are working in open until a new one connects."
+
+// Fixes shared by the SSH rules.
+var (
+	fixSSHKex = &Fix{
+		Steps: "Stop offering the key exchanges RFC 9142 deprecates. Current OpenSSH offers none of them; on an older one, remove them from the list. " + sshTestFirst,
+		Examples: []Example{
+			{"OpenSSH, /etc/ssh/sshd_config", "KexAlgorithms -diffie-hellman-group1-sha1,diffie-hellman-group-exchange-sha1"},
+		},
+	}
+	fixSSHCiphers = &Fix{
+		Steps: "Stop offering RC4, DES, triple DES and every CBC cipher; the CTR modes, AES-GCM and ChaCha20-Poly1305 remain, and every client in use speaks them. " + sshTestFirst,
+		Examples: []Example{
+			{"OpenSSH, /etc/ssh/sshd_config", "Ciphers -*-cbc,arcfour*"},
+		},
+	}
+)
