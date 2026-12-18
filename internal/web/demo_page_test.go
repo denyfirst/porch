@@ -105,7 +105,14 @@ func TestThePorchPageRunsEveryCheckOnTheHostsItOffers(t *testing.T) {
 	if strings.Contains(page, `type="text"`) {
 		t.Error("the Porch page offers a free-text field the deployment cannot answer")
 	}
+	// And nothing only an installation runs: the demonstration's service
+	// refuses it, and a box for it would be a check that always fails.
 	for _, c := range consoleChecks() {
+		if c.InstallationOnly && strings.Contains(page, `value="`+c.ID+`"`) {
+			t.Errorf("the Porch page offers the %s check, which only an installation runs", c.Label)
+		}
+	}
+	for _, c := range demonstratedChecks() {
 		// A row that opens a page of its own is drawn as that link rather than
 		// as a box: the name inventory takes inputs this form does not have,
 		// and a ticked box that ran two thirds of it is what the link replaced.

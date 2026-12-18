@@ -40,8 +40,8 @@ a `TXT` record at `_porch-challenge.<domain>`, or a file at
   remembered proof would outlive it. Deleting the record is the revocation.
 - **The two proofs grant different things.** A `TXT` record proves the zone. A
   file proves one host's HTTP surface: it authorises that hostname only, never
-  the zone, and never a check that does not read HTTP. The mail and DNS checks
-  need the zone.
+  the zone, and never a check that does not read HTTP. The mail, DNS and SSH
+  checks need the zone.
 - **The record is read from the zone's own servers**, walked from the root,
   with no walk up the tree. A record at `example.com` does not prove a name
   delegated to somebody else.
@@ -106,6 +106,13 @@ already reach, one connection each, closed the moment it opens, nothing sent
 over it. Exposed services like these are how small organisations are most
 often broken into, and whoever looks finds them; this is the owner looking
 first. The list is in `internal/exposure`, and no flag widens it.
+
+The SSH check is one more connection, to port 22, and it is not a login. It
+sends what every SSH client sends first — an identification line, a list of
+methods, and its half of one key exchange — and leaves once the server has
+answered with its host key. No user name, no authentication request and
+nothing encrypted is sent, so no password and no key is ever tried
+(`internal/sshscan`).
 
 - A tool that sends broken input is a weapon in whoever's hands it ends up
   in. This one is installed by a company to check itself, and the worst a

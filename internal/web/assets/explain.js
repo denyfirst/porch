@@ -283,6 +283,10 @@ const EXPLAIN = Object.freeze({
     "src": ["RFC 9110", "https://www.rfc-editor.org/rfc/rfc9110"]
   },
 
+  "What the server shows": {
+    "what": "What the SSH server on port 22 says to anybody who connects, before a login: the protocol it speaks, the methods it offers in each list, and the host key it presents, read on one connection that sends no user name.",
+    "src": ["RFC 4253", "https://www.rfc-editor.org/rfc/rfc4253"]
+  },
   "What the name publishes": {
     "what": "The DNS records this name answers with today, read from the internet as any visitor would read them.",
     "src": ["RFC 1035", "https://www.rfc-editor.org/rfc/rfc1035"]

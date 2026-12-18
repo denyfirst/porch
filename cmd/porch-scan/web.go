@@ -24,6 +24,7 @@ const (
 	checkWeb  = "web"
 	checkMail = "mail"
 	checkDNS  = "dns"
+	checkSSH  = "ssh"
 
 	// Not a check: an inventory read out of a public register and graded
 	// against nothing. It is named here because it is what somebody types
@@ -39,11 +40,11 @@ const (
 // believes it is testing something it has never tested.
 func checkKnown(name string) error {
 	switch name {
-	case checkTLS, checkWeb, checkMail, checkDNS, checkNames:
+	case checkTLS, checkWeb, checkMail, checkDNS, checkSSH, checkNames:
 		return nil
 	}
-	return fmt.Errorf("unknown check %q: it is %s, %s, %s, %s or %s",
-		name, checkTLS, checkWeb, checkMail, checkDNS, checkNames)
+	return fmt.Errorf("unknown check %q: it is %s, %s, %s, %s, %s or %s",
+		name, checkTLS, checkWeb, checkMail, checkDNS, checkSSH, checkNames)
 }
 
 // limitsFor selects the limits of the check being run, and the page that
@@ -61,6 +62,8 @@ func limitsFor(check string) ([]policy.StandingLimit, string) {
 		return policy.MailStandingLimits(), mailMethodPage
 	case checkDNS:
 		return policy.DNSStandingLimits(), dnsMethodPage
+	case checkSSH:
+		return policy.SSHStandingLimits(), sshMethodPage
 	}
 	return policy.StandingLimits(), tlsMethodPage
 }

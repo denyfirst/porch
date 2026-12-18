@@ -33,6 +33,7 @@ the `demo` tag; *self-hosted* is an installation behind its password.
 - `/check/web` — the reach check on its own page (self-hosted).
 - `/check/mail` — the mail check on its own page (self-hosted).
 - `/check/dns` — the DNS check on its own page (self-hosted).
+- `/check/ssh` — the SSH check on its own page (self-hosted).
 - `/overview` — the latest result for every domain (self-hosted).
 - `/domains` — the domains this installation may check, and their proof
   (self-hosted).
@@ -86,6 +87,7 @@ Served by `internal/httpapi`, `internal/access`, `internal/watch`,
 - `/api/v1/web/scan` — the reach check.
 - `/api/v1/mail/scan` — the mail check.
 - `/api/v1/dns/scan` — the DNS check.
+- `/api/v1/ssh/scan` — the SSH check; the demonstration refuses it.
 - `/api/v1/names/scan` — the names under a domain.
 - `/api/v1/verify` — whether a domain's proof is published.
 - `/api/v1/stats` — the counts the demonstration publishes.
@@ -219,6 +221,11 @@ Each line names a test that holds it.
   `TestTheSetupCodeSetsTheFirstPasswordOnce` `TestASetupCodeExpires`
 - A newer release is believed only signed, in its version's namespace.
   `TestOnlyASignedListIsRead` `TestAListIsReadOnlyInItsVersionsNamespace`
+- The SSH check: one connection to port 22, closed before any login, graded
+  by porch-ssh-v1, and not offered by the demonstration.
+  `TestAServerIsReadWholeAndNothingIsSentPastTheExchange`
+  `TestEachSSHRuleIsRaisedByItsOwnCondition`
+  `TestTheSSHEndpointTakesAHostName` `TestTheDemonstrationDoesNotReadSSHServers`
 - Each check has a page of its own that runs that check alone, with no box
   to tick, says what it reaches, and is listed under New check; New check
   still runs all four.

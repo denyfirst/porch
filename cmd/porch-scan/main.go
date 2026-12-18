@@ -172,7 +172,8 @@ func run() int {
 			"which check to run: `tls` for the transport and its certificates,\n"+
 				"\tweb for how the site is reached over HTTP, mail for what the\n"+
 				"\tdomain's DNS says about its mail policy, dns for how the domain\n"+
-				"\titself is served, or names to list the names under a domain that\n"+
+				"\titself is served, ssh for what its SSH server on port 22 offers\n"+
+				"\tbefore any login, or names to list the names under a domain that\n"+
 				"\tappear in publicly logged certificates and in the domain's own\n"+
 				"\trecords, each saying which of them named it. names grades\n"+
 				"\tnothing, and asks a monitor this project does not run (N12)")
@@ -445,6 +446,8 @@ func run() int {
 			selectorsFrom(*dkimSelectors, *dkimCommon), *heloName)
 	case checkDNS:
 		return runDNS(ctx, scope, targets, *timeout, *resolver, *asJSON)
+	case checkSSH:
+		return runSSH(ctx, scope, targets, *timeout, *resolver, *allowPrivate, *asJSON)
 	case checkNames:
 		// Not stored. The others keep a verdict per target so that a history
 		// can say when a grade moved; this produces no verdict, and filing an
@@ -563,8 +566,8 @@ func outcomes(results []result) []outcome {
 // what a binary says it is happens to be the one thing an operator holding it
 // has to be able to check.
 func versionLine() string {
-	return fmt.Sprintf("porch-scan %s\npolicy %s\npolicy %s\npolicy %s\npolicy %s\n%s\n",
-		version, policy.TLSVersion, policy.WebVersion, policy.MailVersion, policy.DNSVersion, reach())
+	return fmt.Sprintf("porch-scan %s\npolicy %s\npolicy %s\npolicy %s\npolicy %s\npolicy %s\n%s\n",
+		version, policy.TLSVersion, policy.WebVersion, policy.MailVersion, policy.DNSVersion, policy.SSHVersion, reach())
 }
 
 // reach says which hosts this binary will connect to.
@@ -957,6 +960,7 @@ const (
 
 	mailMethodPage = checksDoc + "#mail"
 	dnsMethodPage  = checksDoc + "#dns"
+	sshMethodPage  = checksDoc + "#ssh"
 )
 
 func printNotes(w io.Writer, notes []policy.Note, page string) {

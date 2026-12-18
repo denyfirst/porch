@@ -175,6 +175,7 @@ func TestEveryCountedCheckCanOccur(t *testing.T) {
 	postWeb(t, s, `{"target":"two.test"}`)
 	postMail(t, s, `{"target":"three.test"}`)
 	postDNS(t, s, `{"target":"four.test"}`)
+	postSSH(t, s, `{"target":"five.test"}`)
 
 	produced := s.Stats().Checks
 	for _, name := range checkNames {

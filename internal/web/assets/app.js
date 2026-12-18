@@ -95,6 +95,18 @@ const CHECKS = {
     working: "Reading the sender policy, the DMARC record, the mail exchangers and what protects them.",
     build: (data) => buildMail(data),
   },
+  // An installation's alone: the demonstration's SSH server is the machine it
+  // runs on, and its service refuses the check (internal/httpapi).
+  ssh: {
+    label: "SSH",
+    says: "key exchange, ciphers and the host key, before any login",
+
+    endpoint: "/api/v1/ssh/scan",
+    methodPage: CHECKS_DOC + "#ssh",
+    working: "Reading what the SSH server offers and the key it presents, on one connection closed before any login.",
+    build: (data) => buildSSH(data),
+    installationOnly: true,
+  },
 };
 
 // The order the console runs and draws them in.
@@ -102,7 +114,11 @@ const CHECKS = {
 // Fixed rather than taken from the object, because a report whose sections
 // move between two scans of an unchanged estate is a diff a reader has to work
 // out is not a change.
-const CHECK_ORDER = ["tls", "web", "mail", "dns"];
+const CHECK_ORDER = ["tls", "web", "mail", "dns", "ssh"];
+
+// DEMO_ORDER is the order the demonstration's form draws, without what only an
+// installation runs.
+const DEMO_ORDER = CHECK_ORDER.filter((name) => !CHECKS[name].installationOnly);
 
 // The demonstration says so on its body. A few things an installation offers
 // its operator mean nothing there: a download of a report about our own
@@ -1427,6 +1443,57 @@ function buildDNS(data) {
   return frag;
 }
 
+// buildSSH draws what an SSH server showed before anybody logged in.
+//
+// The rows are written by the program in Go and printed as they come (R16):
+// the command line prints the same ones, and a fact worded twice drifts. The
+// method names in them are the server's, held to the characters SSH allows
+// for a name before they reached the report.
+function buildSSH(data) {
+  const verdict = verdictOf(data);
+  const frag = document.createDocumentFragment();
+  frag.appendChild(sshShows(data.observed));
+  frag.appendChild(notes(data.notes, verdict, CHECKS.ssh.methodPage));
+  return frag;
+}
+
+function sshShows(facts) {
+  const frag = document.createDocumentFragment();
+  if (!facts || !Array.isArray(facts.rows) || facts.rows.length === 0) return frag;
+
+  frag.appendChild(sectionTitle("What the server shows"));
+  const table = el("table", "grid");
+  const body = el("tbody");
+  for (const r of facts.rows) {
+    if (!r || typeof r.label !== "string" || typeof r.value !== "string") continue;
+    const tr = el("tr");
+    tr.appendChild(el("th", null, r.label));
+    tr.appendChild(sshValue(r.value));
+    body.appendChild(tr);
+  }
+  table.appendChild(body);
+  frag.appendChild(table);
+  return frag;
+}
+
+// sshValue is a row's value with each method name kept on one line. A
+// browser breaks a line at a hyphen, and SSH spells its methods with them:
+// "diffie-" at the end of one line and "hellman-group14-sha256" at the start
+// of the next is a name nobody can read or copy. A name longer than a phone
+// line, such as a fingerprint, may still break.
+function sshValue(value) {
+  const td = el("td");
+  value.split(", ").forEach((item, i) => {
+    if (i > 0) td.appendChild(document.createTextNode(", "));
+    if (item.length <= 40 && !item.includes(" ")) {
+      td.appendChild(el("span", "ssh-name", item));
+    } else {
+      td.appendChild(document.createTextNode(item));
+    }
+  });
+  return td;
+}
+
 // published is the table a person opens this check for: what the name answers
 // with today.
 function published(facts) {
@@ -2518,11 +2585,11 @@ document.addEventListener("click", (event) => {
 const QUESTIONS = [
   { concern: "send-as-you", ask: "Can someone send mail as you?", checks: ["mail"], short: "Mail as you?",
     says: { insecure: "Yes", weak: "Partly", strong: "No" } },
-  { concern: "pass-for-you", ask: "Can someone pass for you, or take your name?", checks: ["tls", "dns"], short: "Pass for you?",
+  { concern: "pass-for-you", ask: "Can someone pass for you, or take your name?", checks: ["tls", "dns", "ssh"], short: "Pass for you?",
     says: { insecure: "Yes", weak: "Partly", strong: "No" } },
   { concern: "breaks", ask: "Is anything broken, or about to break?", checks: ["tls", "dns", "mail"], short: "Breaking?",
     says: { insecure: "Broken", weak: "At risk", strong: "No" } },
-  { concern: "in-transit", ask: "Is what travels to and from you protected?", checks: ["tls", "web", "mail"], short: "Protected in transit?",
+  { concern: "in-transit", ask: "Is what travels to and from you protected?", checks: ["tls", "web", "mail", "ssh"], short: "Protected in transit?",
     says: { insecure: "No", weak: "Partly", strong: "Yes" } },
   { concern: "open-to-strangers", ask: "Can strangers reach what they should not?", checks: ["tls", "web", "mail", "dns"], short: "Open to strangers?",
     says: { insecure: "Yes", weak: "Partly", strong: "No" } },
@@ -4382,7 +4449,7 @@ if (porchForm) {
     porchButton.textContent = "Checking";
 
     try {
-      const frame = reportFrame(porchResults, target, CHECK_ORDER, chosen);
+      const frame = reportFrame(porchResults, target, DEMO_ORDER, chosen);
       const still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       porchResults.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "start" });
 

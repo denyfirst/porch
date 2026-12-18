@@ -1,7 +1,8 @@
 # Rule set changes
 
 Every verdict names the rule set that graded it. The ones in force are
-`porch-tls-v10`, `porch-web-v6`, `porch-mail-v7` and `porch-dns-v6`. Reports
+`porch-tls-v10`, `porch-web-v6`, `porch-mail-v7`, `porch-dns-v6` and
+`porch-ssh-v1`. Reports
 from two rule sets are not comparable: a server graded `strong` under one and
 `weak` under the next may not have changed at all. This page says what moved,
 so a pipeline can tell a configuration that got worse from a rule that got
@@ -15,6 +16,28 @@ Porch. The numbers did not reset, and older sections keep the names they
 shipped under, because those are the names in the reports.
 
 Newest first.
+
+---
+
+## `porch-ssh-v1`
+
+New, with the SSH check. Nothing came before it, so nothing moved.
+
+What an SSH server offers is graded by each document's own word:
+
+- **Insecure:** `rsa1024-sha1` (RFC 9142 says MUST NOT); RC4 (RFC 8758); triple
+  DES and single DES; `ssh-dss`; the cipher or MAC called `none`; and an RSA
+  host key shorter than 2048 bits.
+- **Weak:** `diffie-hellman-group1-sha1` and the SHA-1 group exchanges (RFC
+  9142 says SHOULD NOT); CBC ciphers (CVE-2008-5161); `ssh-rsa` signatures
+  (RFC 8332); Terrapin (CVE-2023-48795), meaning ChaCha20-Poly1305, or CBC
+  beside an encrypt-then-MAC MAC, without strict key exchange; and an SSHFP
+  record for the key's own type that does not match it (RFC 4255).
+- **Reported, not graded:** `diffie-hellman-group14-sha1`, HMAC-MD5,
+  strict key exchange, and post-quantum key exchange.
+
+A server is not graded strong in three cases: its host key was not read, the
+key's signature was not checked, or the SSHFP question was not answered.
 
 ---
 

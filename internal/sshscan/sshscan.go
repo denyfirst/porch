@@ -165,6 +165,7 @@ func (s *Scanner) Scan(ctx context.Context, host string) (*Result, error) {
 	facts := policy.SSHFacts{Host: host, Port: Port, Policy: policy.SSHVersion}
 	s.readServer(ctx, host, &facts)
 	s.readSSHFP(ctx, host, &facts)
+	facts.Rows = policy.SSHRows(facts)
 
 	graded := policy.GradeSSH(facts)
 	return &Result{

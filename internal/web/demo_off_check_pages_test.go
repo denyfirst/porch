@@ -102,7 +102,7 @@ func TestACheckPageRunsThatCheckAlone(t *testing.T) {
 	for _, m := range checkBox.FindAllStringSubmatch(all, -1) {
 		ids = append(ids, m[1])
 	}
-	if strings.Join(ids, ",") != "tls,web,mail,dns" {
+	if strings.Join(ids, ",") != "tls,web,mail,dns,ssh" {
 		t.Errorf("New check offers %v, want every check, ticked", ids)
 	}
 	if strings.Contains(all, `id="check-reaches"`) || !strings.Contains(all, `id="selectors"`) {

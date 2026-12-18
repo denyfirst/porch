@@ -820,7 +820,7 @@ name, never derived from anything the site said, and nothing they hold kept.
 
 ### N16 — Watch checks only through the API, only while unlocked, and says nothing about what it found
 
-Once a day, at the hour its operator chose, Watch runs the four checks on
+Once a day, at the hour its operator chose, Watch runs the four checks, Transport, Reach, Mail and DNS, on
 the names its operator chose through the API the pages use, in the same process, as a
 request from the installation's own page: proof of control, the exclusion
 list, the budgets, the scan slots and the keeper all apply, and its requests
