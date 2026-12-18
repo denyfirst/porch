@@ -26,6 +26,13 @@ authority for revocation. No service in between learns what is checked.
   never writes it to your clipboard: select it and copy it yourself.
 - **Findings** are graded. Each names a rule and the standard behind it. The
   worst finding sets the verdict.
+- **Check again**, under a finding on a report the page just made, runs the
+  check that finding came from again, and only that check, for the same name,
+  then says whether the finding is still there. A rule cannot be asked on its
+  own, so the button names the check it runs. It sends what that check always
+  sends, and spends from the same budget; on an installation the new report
+  is kept, as any is. A kept report, in History or on the Overview, has no
+  such button: New check runs a check again there.
 - **Observed** facts are not graded, because no standard sets a line.
 - **Not established** is what this scan could not settle. It never means
   "nothing was there".

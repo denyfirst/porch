@@ -2953,6 +2953,12 @@ function reportFrame(container, target, names, chosen, opts) {
   frame.found = el("span", "report-heading-count");
   heading.appendChild(frame.found);
   findings.appendChild(heading);
+  // What checking one finding again found, said where the list is, and
+  // read out as it changes.
+  frame.againSay = el("p", "report-again-say");
+  frame.againSay.setAttribute("role", "status");
+  frame.againSay.hidden = true;
+  findings.appendChild(frame.againSay);
   frame.todo = el("div", "report-todo");
   findings.appendChild(frame.todo);
   container.appendChild(findings);
@@ -3210,6 +3216,9 @@ function reportProof() {
 // deployment has not been shown control of are each an answer about one check,
 // and letting one end the others would turn a refusal into a blank page.
 async function reportRun(frame, entry, run) {
+  // How to ask this check again for one finding, where the caller gave no
+  // other way: the same request, for the same name.
+  if (!entry.again) entry.again = run;
   try {
     reportShow(frame, entry, await run());
   } catch (err) {
@@ -3276,6 +3285,8 @@ function reportShow(frame, entry, data) {
   // lists them: the same on every report, they are not a finding about this
   // host, and as the last line of the evidence they read as one. What could
   // not be established for this host stays open in the card above (R4).
+  const drawn = entry.section.querySelector(":scope > .report-check-foot");
+  if (drawn) drawn.remove();
   const foot = el("div", "report-check-foot");
   foot.appendChild(link(entry.spec.methodPage, "How this check works"));
   const standing = entry.body.querySelector(".notes-method");
@@ -3376,7 +3387,7 @@ function reportTally(frame) {
     return;
   }
   items.forEach((item, i) => {
-    const node = reportItem(item.f, item.entry, frame.target);
+    const node = reportItem(item.f, item.entry, frame.target, frame);
     node.id = "report-finding-" + (i + 1);
     if (item.f.concern && !firstOf.has(item.f.concern)) firstOf.set(item.f.concern, node.id);
     frame.todo.appendChild(node);
@@ -3388,7 +3399,7 @@ function reportTally(frame) {
 // reportItem is one broken rule, in the list of what needs doing: its
 // severity, what the rule says, which check found it and the documents it
 // rests on.
-function reportItem(f, entry, target) {
+function reportItem(f, entry, target, frame) {
   const item = el("article", "report-item " + verdictClass("report-item", f.verdict));
   item.appendChild(el("span", "stamp stamp-small " + verdictClass("stamp", f.verdict), f.verdict || "finding"));
 
@@ -3407,8 +3418,101 @@ function reportItem(f, entry, target) {
   }
   main.appendChild(from);
 
+  // Checking it again: the check it came from, and only that one, for the
+  // same name. One rule cannot be asked on its own, and the button says
+  // which check it runs rather than promising less than it does. Only on a
+  // report this page ran, never a kept one, and not while anything runs.
+  if (frame && entry.again) {
+    const again = el("button", "report-again", "Check " + entry.spec.label + " again");
+    again.type = "button";
+    again.title = "Runs the " + entry.spec.label + " check again, and nothing else, then says whether this is still found.";
+    again.disabled = Boolean(frame.againBusy) || frame.entries.some((e) => !e.done);
+    again.addEventListener("click", () => reportAgain(frame, entry, f));
+    const row = el("div", "report-item-again");
+    row.appendChild(again);
+    main.appendChild(row);
+  }
+
   item.appendChild(main);
   return item;
+}
+
+// reportAgain runs again the one check a finding came from, redraws its
+// card and the list, and says whether the finding is still there, matched by
+// its rule. One at a time, as every run here is: each spends from the host's
+// budget. Behind the password the new report is kept, as any check's is,
+// the comparison under the card is made against the one before it, and a
+// run New check remembers for the session points at the new report.
+async function reportAgain(frame, entry, f) {
+  if (frame.againBusy || !entry.again || frame.entries.some((e) => !e.done)) return;
+  frame.againBusy = true;
+  const label = entry.spec.label;
+  const title = "\u201c" + (f.title || "this finding") + "\u201d";
+  const say = (text) => {
+    frame.againSay.textContent = text;
+    frame.againSay.hidden = false;
+  };
+  say("Checking " + label + " again, for " + title + "…");
+
+  const before = frame.remembers ? await historyNewest() : null;
+  const stale = entry.top.nextElementSibling;
+  if (stale && stale.classList.contains("history-changes")) stale.remove();
+  frame.items = frame.items.filter((i) => i.entry !== entry);
+  entry.data = null;
+  entry.done = false;
+  entry.open = 0;
+  entry.verdict = null;
+  entry.section.className = "report-check report-check-pending";
+  entry.mark.textContent = "running";
+  entry.mark.className = "stamp stamp-pending";
+  entry.state.textContent = "running";
+  entry.state.className = "stamp stamp-small stamp-pending";
+  entry.count.textContent = "checking again";
+  reportNavSays(entry);
+  clear(entry.top);
+  clear(entry.body);
+  entry.body.appendChild(el("p", "working", entry.spec.working));
+  reportTally(frame);
+
+  await reportRun(frame, entry, entry.again);
+
+  frame.againBusy = false;
+  if (!entry.data) {
+    say(label + " could not be checked again; its card says why. " + title + " is not known to be gone.");
+  } else {
+    const found = Array.isArray(entry.data.findings) ? entry.data.findings : [];
+    const same = (x) => x && (f.ruleId ? x.ruleId === f.ruleId : x.title === f.title);
+    say(found.some(same)
+      ? "Checked " + label + " again just now: " + title + " is still found."
+      : "Checked " + label + " again just now: " + title + " is no longer found.");
+  }
+  reportTally(frame);
+  if (entry.data) {
+    await reportSince(entry, frame.target);
+    if (frame.remembers && before !== null) await sessionReplace(frame.target, entry.name, before);
+  }
+}
+
+// sessionReplace points the run New check remembers for this sign-in at the
+// report checking again kept, in place of the one it replaces, and leaves
+// the rest of the run as it was.
+async function sessionReplace(target, check, before) {
+  if (DEMO_SITE) return;
+  try {
+    const list = await historyRequest("GET", "/api/v1/history");
+    const entries = (list && list.entries) || [];
+    const kept = entries.filter((e) => e && typeof e.id === "string" && Number(e.seq) > before &&
+      e.check === check && String(e.target).toLowerCase() === String(target).toLowerCase())
+      .sort((a, b) => b.seq - a.seq)[0];
+    if (!kept) return;
+    const last = await historyRequest("GET", "/api/v1/session/last");
+    const ids = ((last && last.ids) || []).filter((id) => typeof id === "string");
+    const checkOf = new Map(entries.map((e) => [e && e.id, e && e.check]));
+    const others = ids.filter((id) => checkOf.get(id) !== check);
+    await sessionLast(others.concat(kept.id));
+  } catch {
+    // Not remembered for the session: the report is still in History.
+  }
 }
 
 // ── The names report ────────────────────────────────────────────────────
@@ -4287,6 +4391,7 @@ if (consoleForm) {
 
       // Awaited one at a time on purpose. See the note above.
       const frame = reportFrame(consoleResults, target, consoleOffered, chosen);
+      frame.remembers = true;
       // To the report as it starts, as the demonstration's form does: the
       // button is at the foot of a long form, and the report below it
       // filled in out of sight, so nothing said a check had started
@@ -4307,6 +4412,7 @@ if (consoleForm) {
           says.appendChild(el("strong", null, target));
           says.appendChild(document.createTextNode(", " + (i + 1) + " of " + frame.entries.length + "."));
         }
+        entry.again = () => check(target, entry.spec, selectorsAsked(entry.name));
         await reportRun(frame, entry, () => check(target, entry.spec, selectorsAsked(entry.name), run.signal));
         if (!run.signal.aborted) await reportSince(entry, target);
         if (entry.data) await consoleRemember(frame, target, before);
@@ -4414,8 +4520,10 @@ async function consoleLast() {
   const run = records.filter((r) => r.target === target);
   const checks = consoleOffered.filter((name) => run.some((r) => r.check === name));
   const frame = reportFrame(consoleResults, target, consoleOffered, checks, { when: run[0].date, last: true });
+  frame.remembers = true;
   for (const entry of frame.entries) {
     const record = run.find((r) => r.check === entry.name);
+    entry.again = () => check(target, entry.spec, selectorsAsked(entry.name));
     if (record) reportShow(frame, entry, record.report);
   }
 }
