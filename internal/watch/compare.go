@@ -3,6 +3,8 @@ package watch
 import (
 	"encoding/json"
 	"strconv"
+
+	"github.com/denyfirst/porch/internal/ctsearch"
 )
 
 // reading is what a report says that Watch compares: whether it was graded,
@@ -21,6 +23,14 @@ type reading struct {
 	// pq is how far the key exchange the report measured resists a quantum
 	// computer: pqUnmeasured, or none, some or all of what was measured.
 	pq int
+
+	// logsRead is the public certificate logs having answered for the name;
+	// logged is every serial they listed, and unseen each one valid when the
+	// report was made that is not the certificate the server presented. All
+	// as ctsearch.SerialKey writes them.
+	logsRead bool
+	logged   map[string]bool
+	unseen   []string
 }
 
 // How far a report's key exchange is post-quantum, in order. Unmeasured is
@@ -48,6 +58,7 @@ func read(report []byte) reading {
 		r.policy, _ = top["policy"].(string)
 		r.graded = severity[r.verdict] > 0
 		r.pq = postQuantum(top)
+		r.logsRead, r.logged, r.unseen = logs(top)
 	}
 	walk(doc, 0, r.keys)
 	return r
@@ -82,6 +93,36 @@ func postQuantum(top map[string]any) int {
 		return pqNone
 	}
 	return pqUnmeasured
+}
+
+// logs reads what a Transport report found in the public certificate logs.
+// Read only where the search answered: a report whose search failed, and one
+// kept before the serials were recorded, read as nothing looked for (R4).
+func logs(top map[string]any) (bool, map[string]bool, []string) {
+	logged, ok := top["logged"].(map[string]any)
+	if !ok {
+		return false, nil, nil
+	}
+	if reason, _ := logged["reason"].(string); reason != "" {
+		return false, nil, nil
+	}
+	seen := map[string]bool{}
+	entries, _ := logged["entries"].([]any)
+	for _, e := range entries {
+		if m, ok := e.(map[string]any); ok {
+			if serial, ok := m["serial"].(string); ok {
+				seen[ctsearch.SerialKey(serial)] = true
+			}
+		}
+	}
+	var unseen []string
+	list, _ := top["loggedUnseen"].([]any)
+	for _, s := range list {
+		if serial, ok := s.(string); ok {
+			unseen = append(unseen, ctsearch.SerialKey(serial))
+		}
+	}
+	return true, seen, unseen
 }
 
 func walk(node any, depth int, keys map[string]bool) {
@@ -146,6 +187,20 @@ func newThings(before *reading, now reading) int {
 	}
 	if before.pq != pqUnmeasured && now.pq != pqUnmeasured && now.pq < before.pq {
 		n++
+	}
+	// A certificate issued for the name since the report before, valid, and
+	// not the one the server presents: a key somebody can show for this name
+	// today, graded by no rule, so no finding says it. One the logs listed
+	// before is not new, whatever it is now: the certificate a renewal
+	// replaced is valid for weeks after and listed already. Counted only
+	// where the logs answered both times, since a list that was not read
+	// left nothing out.
+	if before.logsRead && now.logsRead {
+		for _, serial := range now.unseen {
+			if !before.logged[serial] {
+				n++
+			}
+		}
 	}
 	return n
 }

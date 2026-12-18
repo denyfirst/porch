@@ -221,6 +221,11 @@ Each line names a test that holds it.
   `TestTheSetupCodeSetsTheFirstPasswordOnce` `TestASetupCodeExpires`
 - A newer release is believed only signed, in its version's namespace.
   `TestOnlyASignedListIsRead` `TestAListIsReadOnlyInItsVersionsNamespace`
+- Watch counts a certificate newly listed in the public logs, valid and not
+  the one the server presents, as a thing to look at; a renewal put in place
+  is not.
+  `TestANewCertificateInTheLogsIsSomethingToLookAt`
+  `TestTheCertificatesTheLoggedLineCountsAreListed`
 - A mail server that offers a password sign-in before encryption, read from
   the EHLO reply already sent, graded weak, and never signed in to.
   `TestAPasswordSignInBeforeEncryptionIsGradedWeak` `TestTheSignInOfferIsSaidAsItIs`
