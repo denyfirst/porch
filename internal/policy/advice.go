@@ -1,6 +1,9 @@
 package policy
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"slices"
+)
 
 // What a finding means to the person reading it, and what to do about it.
 //
@@ -82,15 +85,17 @@ func concernsOf(rules []string) []Concern {
 	return out
 }
 
-// MarshalJSON writes a finding with the question it answers and its fix.
+// MarshalJSON writes a finding with the question it answers, its fix, and
+// the rows of the report that settle it (evidence.go).
 func (f Finding) MarshalJSON() ([]byte, error) {
 	type plain Finding
 	a := advised[f.RuleID]
 	return json.Marshal(struct {
 		plain
-		Concern Concern `json:"concern,omitempty"`
-		Fix     *Fix    `json:"fix,omitempty"`
-	}{plain(f), a.concern, a.fix})
+		Concern Concern  `json:"concern,omitempty"`
+		Fix     *Fix     `json:"fix,omitempty"`
+		SeenIn  []string `json:"seenIn,omitempty"`
+	}{plain(f), a.concern, a.fix, seenIn[f.RuleID]})
 }
 
 // Fixes shared by several rules.
@@ -212,6 +217,13 @@ var (
 			{"Header", "Access-Control-Allow-Origin: https://app.{domain}\nAccess-Control-Allow-Credentials: true\nVary: Origin"},
 		},
 	}
+	// A server refusing every path that begins with a dot, except the one
+	// directory the web's own standards put files in for anybody to read
+	// (RFC 8615): ACME's challenges, security.txt and MTA-STS live there.
+	servedDotFiles = []Example{
+		{"nginx", "location ~ /\\.(?!well-known/) {\n    deny all;\n}"},
+		{"Apache", "<LocationMatch \"/\\.(?!well-known/)\">\n    Require all denied\n</LocationMatch>"},
+	}
 	fixPlaintextContent = &Fix{
 		Steps: "Load every script, style, image and form target over https://. A browser blocks the rest, or sends what the visitor typed in the clear.",
 	}
@@ -320,6 +332,33 @@ var advised = map[string]advice{
 	"content.form-posts-in-the-clear":        {InTransit, fixPlaintextContent},
 	"headers.cors-trusts-any-origin":         {OpenToStrangers, fixCORS},
 	"headers.cors-wildcard-with-credentials": {OpenToStrangers, fixCORS},
+
+	// Files that should not be public. Left out of this table from v0.38.0,
+	// when it was written, to the report redesign: the test that holds every
+	// rule to an entry read rules by a list of prefixes, and web was not in
+	// it, so these four counted under no question and carried no fix.
+	"web.exposed-source": {OpenToStrangers, &Fix{
+		Steps:    "Deploy the site without the repository's own folder, or have the server refuse every path that begins with a dot, apart from /.well-known/. The history can hold passwords committed and removed long ago: change any that were ever in it.",
+		Examples: servedDotFiles,
+	}},
+	"web.exposed-secrets": {OpenToStrangers, &Fix{
+		Steps: "Take the file out of the web root, and have the server refuse paths that begin with a dot, apart from /.well-known/, and backup copies. Treat every password and key the file held as known to whoever fetched it, and change them.",
+		Examples: append(slices.Clip(servedDotFiles),
+			Example{"nginx, backup copies", "location ~ \\.(bak|old|orig|swp)$ {\n    deny all;\n}"},
+			Example{"Spring Boot", "management.endpoints.web.exposure.include=health"},
+		),
+	}},
+	"web.exposed-diagnostics": {OpenToStrangers, &Fix{
+		Steps: "Turn the page off, or answer it only to the machine itself: nothing a visitor needs is on it. A PHP file that calls phpinfo() is for one look while setting up, and is deleted after.",
+		Examples: []Example{
+			{"Apache", "<Location \"/server-status\">\n    Require local\n</Location>"},
+			{"nginx", "location = /phpinfo.php {\n    deny all;\n}"},
+		},
+	}},
+	"web.exposed-listing": {OpenToStrangers, &Fix{
+		Steps:    "Delete the file from the web root, and have the server refuse every path that begins with a dot, apart from /.well-known/. A Mac's Finder writes one into each folder it opens, so it comes back with every copy made from one.",
+		Examples: servedDotFiles,
+	}},
 
 	// What answers that should not.
 	"exposure.service-open": {OpenToStrangers, &Fix{

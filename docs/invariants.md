@@ -1590,8 +1590,12 @@ here", never closed.
 Each check is a card whose head, held in view while the card is read, has
 the check's verdict stamped beside its name, above the evidence; a check with
 no verdict is marked in a dashed stamp that no verdict is drawn in.
+A finding says where it was seen in the same words on both faces: the rows
+its rule names in `internal/policy`, which the page links to and the terminal
+prints.
 
 *Enforced in:* `cmd/porch-scan.printReport`, `cmd/porch-scan.printCertificate`,
+`cmd/porch-scan.printFindings`, `internal/policy.Finding.SeenIn`,
 `internal/scan.Result.Notes`, `internal/policy.LeaksChecked`,
 `internal/policy.ExposureChecked`, `internal/web/assets/app.js` (`reportFrame`,
 `reportShow`, `namesFrame`, `checkedList`)
@@ -1618,7 +1622,9 @@ no verdict is marked in a dashed stamp that no verdict is drawn in.
 `TestEachExchangerIsARowInThePagesWords`,
 `TestExchangersNotContactedAreARowSayingWhy`,
 `TestThePostQuantumBandSaysTheServersSentences`,
-`TestThePageReadsThePostQuantumFieldsTheAPISends`
+`TestThePageReadsThePostQuantumFieldsTheAPISends`,
+`TestTheTerminalSaysWhereAFindingWasSeen`,
+`TestEveryRowAFindingNamesIsOneItsCheckDraws`
 
 ### R17 — A finding claims what was measured, not what it implies
 
