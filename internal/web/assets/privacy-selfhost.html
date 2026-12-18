@@ -141,6 +141,14 @@
         Each of the zone's own name servers is also asked directly whether it
         answers for the zone and whether it allows a zone transfer, which is
         stopped before any record is read.</li>
+      <li><strong>SSH</strong>: one connection to port 22 of the name. It
+        sends what every SSH client sends first: an identification line that
+        names Porch and links to <a href="#stopping">stopping a scan</a>, a
+        list of methods, and its half of one key exchange. It leaves once the
+        server has answered with its host key. No user name, no
+        authentication request and nothing encrypted is sent. The resolver is
+        asked for the name's SSHFP records. The software the server names is
+        kept without its version.</li>
     </ul>
 
     <p>

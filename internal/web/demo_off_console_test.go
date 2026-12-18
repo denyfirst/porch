@@ -70,7 +70,7 @@ func TestTheConsoleSaysWhatItChecksAndReads(t *testing.T) {
 func TestTheConsoleOffersEveryCheckThisBinaryHas(t *testing.T) {
 	page := consoleAs(t)
 
-	inForce := []string{policy.TLSVersion, policy.WebVersion, policy.MailVersion, policy.DNSVersion}
+	inForce := []string{policy.TLSVersion, policy.WebVersion, policy.MailVersion, policy.DNSVersion, policy.SSHVersion}
 	offered := consoleChecks()
 
 	graded := 0

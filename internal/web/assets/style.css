@@ -6891,3 +6891,7 @@ button.overview-name:focus-visible { outline: 2px solid var(--tool); outline-off
   border-left: 2px solid var(--rule);
   color: var(--ink-soft);
 }
+
+/* An SSH method name stays on one line: SSH spells them with hyphens, where a
+   browser would otherwise break them (app.js, sshValue). */
+.ssh-name { white-space: nowrap; }

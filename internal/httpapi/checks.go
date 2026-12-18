@@ -4,13 +4,16 @@ import (
 	"context"
 	"net"
 	"net/http"
+	"strconv"
 	"strings"
 
+	"github.com/denyfirst/porch/internal/demo"
 	"github.com/denyfirst/porch/internal/dkim"
 	"github.com/denyfirst/porch/internal/dnsscan"
 	"github.com/denyfirst/porch/internal/mailscan"
 	"github.com/denyfirst/porch/internal/policy"
 	"github.com/denyfirst/porch/internal/scan"
+	"github.com/denyfirst/porch/internal/sshscan"
 	"github.com/denyfirst/porch/internal/webprobe"
 )
 
@@ -421,6 +424,56 @@ func parseDNSTarget(raw string) (target, *refusal) {
 		return target{}, refused
 	}
 	return target{host: domain, scope: scan.DefaultPort}, nil
+}
+
+// sshCheck reads an SSH server before anybody logs in.
+//
+// One connection to port 22, through the same chain of guards as the rest,
+// closed after the first half of one key exchange (internal/sshscan).
+func (s *Server) sshCheck() check {
+	return check{
+		name:  checkSSH,
+		parse: parseSSHTarget,
+		run: func(ctx context.Context, t target) (outcome, error) {
+			result, err := s.ssh.Scan(ctx, t.host)
+			if err != nil {
+				return outcome{}, err
+			}
+			return outcome{
+				verdict:  result.Verdict,
+				policy:   result.Policy,
+				findings: ruleIDs(result.Findings),
+				body:     result,
+			}, nil
+		},
+	}
+}
+
+// parseSSHTarget takes a host name: the domain, or a host under it, with no
+// port, since the check asks port 22 alone.
+//
+// The demonstration refuses every one, its own domain included. Its hosts
+// are this project's, and the SSH server among them is the machine the
+// demonstration runs on: a page anybody can press would have it connect to
+// its own port 22 for anybody, which an intrusion prevention in its
+// stricter modes counts, and would publish how the server's own way in is
+// configured. An installation reads its operator's servers; the
+// demonstration shows the other checks.
+func parseSSHTarget(raw string) (target, *refusal) {
+	host := strings.ToLower(strings.TrimSuffix(strings.TrimSpace(raw), "."))
+	if err := sshscan.CheckHost(host); err != nil {
+		if refused := refuseAnAddress(host); refused != nil {
+			return target{}, refused
+		}
+		return target{}, &refusal{http.StatusBadRequest, "invalid_target",
+			"The target must be a host name, such as example.com: no port, no path, and no scheme."}
+	}
+	if demo.Enabled {
+		return target{}, &refusal{http.StatusForbidden, "not_demonstrated",
+			"This deployment does not read SSH servers, its own included. Run the tool on your " +
+				"own machine to read yours: github.com/denyfirst/porch"}
+	}
+	return target{host: host, scope: strconv.Itoa(sshscan.Port)}, nil
 }
 
 // mailFor is the mail scanner this request runs with.

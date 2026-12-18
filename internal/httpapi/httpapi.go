@@ -75,6 +75,7 @@ import (
 	"github.com/denyfirst/porch/internal/policy"
 	"github.com/denyfirst/porch/internal/ptrnames"
 	"github.com/denyfirst/porch/internal/scan"
+	"github.com/denyfirst/porch/internal/sshscan"
 	"github.com/denyfirst/porch/internal/verify"
 	"github.com/denyfirst/porch/internal/webscan"
 	"github.com/denyfirst/porch/internal/zonenames"
@@ -214,6 +215,7 @@ type Server struct {
 	web    *webscan.Scanner
 	mail   *mailscan.Scanner
 	dns    *dnsscan.Scanner
+	ssh    *sshscan.Scanner
 	limits Limits
 	rate   *limiter
 
@@ -421,6 +423,7 @@ func New(scanner *scan.Scanner, limits Limits, now func() time.Time) *Server {
 		// connections have and for the same reason: it opens a connection to
 		// an address the measured zone chose.
 		dns:      &dnsscan.Scanner{Verify: scanner.Verify, AskServers: scanner.Verify != nil},
+		ssh:      &sshscan.Scanner{Verify: scanner.Verify},
 		limits:   limits,
 		rate:     newLimiter(limits.Burst, limits.Refill, limits.MaxTrackedIPs, now),
 		reads:    newLimiter(readBurst, readRefill, limits.MaxTrackedIPs, now),
@@ -505,6 +508,10 @@ func New(scanner *scan.Scanner, limits Limits, now func() time.Time) *Server {
 		// The DNS check's address. It opens nothing at all: every question goes
 		// to the resolver, and the domain being read is never connected to.
 		{http.MethodPost, "/api/v1/dns/scan", s.scanHandler(s.dnsCheck()), false},
+
+		// The SSH check's address. One connection to port 22, closed before
+		// any login; see internal/sshscan. The demonstration refuses it.
+		{http.MethodPost, "/api/v1/ssh/scan", s.scanHandler(s.sshCheck()), false},
 
 		// What a domain must publish for this deployment to scan it, and
 		// whether it has. The same guards as a scan; see verification.go.

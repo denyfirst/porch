@@ -99,7 +99,7 @@ var refusalCodes = []string{
 // The names are the ones that already exist in three places: the two paths on
 // this service, and the -check flag on the command line. A fourth spelling
 // would be a fourth thing to keep in step.
-var checkNames = []string{checkTLS, checkWeb, checkMail, checkDNS}
+var checkNames = []string{checkTLS, checkWeb, checkMail, checkDNS, checkSSH}
 
 // CheckCounts is one check's figures.
 //
@@ -330,6 +330,7 @@ const (
 	checkWeb  = "web"
 	checkMail = "mail"
 	checkDNS  = "dns"
+	checkSSH  = "ssh"
 )
 
 // project copies the TLS check's figures into the fields at the top of a
@@ -409,6 +410,8 @@ func (c *counters) snapshotLocked() Snapshot {
 			counts.Policy = policy.MailVersion
 		case checkDNS:
 			counts.Policy = policy.DNSVersion
+		case checkSSH:
+			counts.Policy = policy.SSHVersion
 		}
 		out.Checks[name] = counts
 	}

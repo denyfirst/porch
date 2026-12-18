@@ -1,6 +1,6 @@
 # How the checks work
 
-Porch has four graded checks and one inventory. Each reads what a server already
+Porch has five graded checks and one inventory. Each reads what a server already
 shows to anyone. Nothing is guessed, no exploit is sent, no login is tried, and
 private, loopback, link-local and reserved addresses are refused.
 
@@ -230,6 +230,64 @@ route is the hosting provider's to sign.
 ### Limits
 
 - **Everything here came from one resolver.** Most answers came from this installation's resolver. Four questions go directly to name servers over TCP port 53: whether each answers for the zone, whether each allows a zone transfer, whether a server inside the domain (never a provider's) answers for other domains, and which servers a parent server hands out. The transfer is closed before any record is read. The DNSSEC chain is checked by comparing key digests with the parent's, and the signatures over the zone's keys and over the record at the top of the zone are verified here with those keys; signatures on other records are the resolver's word. Where the resolver fails those three questions, they are asked once more with checking disabled, so what is wrong can be said.
+
+## SSH
+
+**Connects to:** port 22 of the name you give, at the first address that
+answers, through the same guard as every other connection: one connection.
+On it Porch sends its identification line,
+`SSH-2.0-porch_1 +https://porch.denyfirst.dev/privacy#stopping`. Once the
+server has sent its own lists, it sends a list naming one key exchange and
+one host key type it can check, and its half of that exchange. The server's
+reply carries its host key, signed over the exchange. Porch checks the
+signature and leaves with a disconnect. No user name, no authentication
+request and nothing encrypted is sent. Where the server offers nothing Porch
+can run, no list is sent, so the server logs no failed negotiation.
+
+OpenSSH logs three lines for it: the connection, a disconnect with code 11,
+and `Disconnected from … [preauth]`. fail2ban's `sshd` filter counts none of
+them in its default mode. In its `ddos` and `aggressive` modes the last line
+counts once, as it does for every connection that does not log in,
+`ssh-keyscan`'s included.
+
+**Also asks:** the resolver, for the name's SSHFP records (RFC 4255), which
+are compared with the key read.
+
+**Grades** what the server offers, by each document's own word.
+
+- **Insecure:** `rsa1024-sha1` (RFC 9142 says MUST NOT), RC4 (RFC 8758),
+  triple DES and single DES, `ssh-dss`, the cipher or MAC called `none`, and
+  an RSA host key shorter than 2048 bits.
+- **Weak:** `diffie-hellman-group1-sha1` and the SHA-1 group exchanges (RFC
+  9142 says SHOULD NOT), CBC ciphers, `ssh-rsa` signatures (RFC 8332),
+  Terrapin, and an SSHFP record for the key's own type that does not match
+  it. Terrapin means ChaCha20-Poly1305, or CBC beside an encrypt-then-MAC
+  MAC, without strict key exchange.
+
+A server is not graded strong in three cases: its host key was not read, the
+key's signature was not checked, or the SSHFP question was not answered.
+
+**Reports, not graded:**
+
+- the product the server names, never its version;
+- `diffie-hellman-group14-sha1`, which RFC 9142 keeps for old clients;
+- MACs built on MD5;
+- whether it offers strict key exchange;
+- whether it offers a post-quantum key exchange (RFC 9941, RFC 10042), which
+  no document these rules follow requires yet.
+
+Each fix removes methods with a leading `-` in `sshd_config`, which sshd
+accepts even for a name it does not know. Run `sudo sshd -t` before reloading,
+and keep your session open until a new one connects.
+
+**Runs** only on an installation. The demonstration does not offer it,
+because its SSH server is the machine it runs on. Watch does not run it.
+
+### Limits
+
+- **Only port 22 was asked.** The SSH server was looked for on port 22 at the first address of the name that answered. A server on another port, or only at another address, was not asked.
+- **One host key was read.** A server can hold several host keys. The one a client preferring Ed25519, then ECDSA, then RSA receives was read, and its signature over the exchange checked; the others are listed by type and not read.
+- **No login was tried.** The connection is closed once the key exchange has been answered: no user name, no authentication request, and nothing encrypted is sent. Which ways of logging in the server allows is therefore not known.
 
 ## Names
 

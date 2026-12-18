@@ -317,6 +317,12 @@ type consoleCheck struct {
 	// about it — a control that half-runs the thing it offers. A door to the
 	// page that runs all of it costs one click and hides nothing.
 	Page string
+
+	// InstallationOnly is a check the demonstration does not offer. The SSH
+	// check is one: the demonstration's SSH server is the machine it runs
+	// on, and a page anybody can press would have it connect to its own port
+	// 22 for anybody (internal/httpapi refuses it there).
+	InstallationOnly bool
 }
 
 // consolePage is what assets/console.html reads.
@@ -338,6 +344,7 @@ var checkPages = map[string]string{
 	"/check/web":  "web",
 	"/check/mail": "mail",
 	"/check/dns":  "dns",
+	"/check/ssh":  "ssh",
 }
 
 // checkReaches says, in a line, what each check reaches, as docs/checks.md
@@ -349,6 +356,7 @@ var checkReaches = map[string]string{
 	"web":  "The site on ports 80 and 443: its front page, security.txt, the other form of the name, and eleven files that should never be served; and hstspreload.org.",
 	"mail": "DNS, through the resolver; the MTA-STS policy file; and each mail server, up to eight, on port 25 to ask for STARTTLS. No mail is sent.",
 	"dns":  "The domain's name servers, mostly through the resolver; its registry, over RDAP; and RIPEstat, for whether its routes are signed.",
+	"ssh":  "The SSH server on port 22, one connection closed before any login, with no user name sent; and the resolver, for the host key's fingerprint in DNS.",
 }
 
 // consoleChecks is the list the console offers, in the order it runs them.
@@ -359,10 +367,11 @@ var checkReaches = map[string]string{
 // "Full scan" would undo that argument in the one place a user actually looks.
 func consoleChecks() []consoleCheck {
 	return []consoleCheck{
-		{"tls", "Transport", "TLS versions, ciphers and the certificate", policy.TLSVersion, ""},
-		{"web", "Reach", "HTTPS redirects, HSTS, cookies and headers", policy.WebVersion, ""},
-		{"mail", "Mail", "SPF, DKIM, DMARC, MTA-STS and the mail servers", policy.MailVersion, ""},
-		{"dns", "DNS", "name servers, DNSSEC and zone transfers", policy.DNSVersion, ""},
+		{"tls", "Transport", "TLS versions, ciphers and the certificate", policy.TLSVersion, "", false},
+		{"web", "Reach", "HTTPS redirects, HSTS, cookies and headers", policy.WebVersion, "", false},
+		{"mail", "Mail", "SPF, DKIM, DMARC, MTA-STS and the mail servers", policy.MailVersion, "", false},
+		{"dns", "DNS", "name servers, DNSSEC and zone transfers", policy.DNSVersion, "", false},
+		{"ssh", "SSH", "key exchange, ciphers and the host key, before any login", policy.SSHVersion, "", true},
 
 		// The inventory, last, and a door rather than a box.
 		//
@@ -377,8 +386,20 @@ func consoleChecks() []consoleCheck {
 		// The column where the others carry a rule-set name carries a word,
 		// so nothing on the row claims a verdict is coming.
 		{"names", "Names", "names under the domain, from certificates and DNS",
-			policy.Informational, "/names"},
+			policy.Informational, "/names", false},
 	}
+}
+
+// demonstratedChecks is the list the demonstration offers: every check but
+// those only an installation runs.
+func demonstratedChecks() []consoleCheck {
+	var out []consoleCheck
+	for _, c := range consoleChecks() {
+		if !c.InstallationOnly {
+			out = append(out, c)
+		}
+	}
+	return out
 }
 
 // moved are paths that used to be pages of their own, or that a reader is
@@ -575,7 +596,7 @@ func init() {
 			Description: "Porch checks what your servers show the outside world: TLS, website, mail and DNS. Self-hosted. See it run on our own domain.",
 			Fragment:    "assets/porch.html",
 			Script:      true,
-			Data:        porchPage{Hosts: demo.Hosts(), Checks: consoleChecks(), ImageDigest: pageImageDigest(), Release: pageRelease()},
+			Data:        porchPage{Hosts: demo.Hosts(), Checks: demonstratedChecks(), ImageDigest: pageImageDigest(), Release: pageRelease()},
 		}
 	}
 
@@ -778,6 +799,7 @@ var sectionHeadings = map[string]string{
 	"check-web":    "Reach",
 	"check-mail":   "Mail",
 	"check-dns":    "DNS",
+	"check-ssh":    "SSH",
 	"domains":      "Domains",
 	"history":      "History",
 	"names":        "Names",
@@ -841,7 +863,7 @@ func workspaceData() consolePage {
 func renderConsole() []byte {
 	p := &page{
 		Title:       ToolName,
-		Description: "Check a name: TLS, website, mail and DNS.",
+		Description: "Check a name: TLS, website, mail, DNS and SSH.",
 		Fragment:    "assets/console.html",
 		Script:      true,
 		Section:     "check",

@@ -80,7 +80,7 @@ func TestTheCheckRowsShareTheirColumns(t *testing.T) {
 	// row that summarises it.
 	chips := page[strings.Index(page, `<p class="chips">`):]
 	chips = chips[:strings.Index(chips, "</p>")]
-	if n, want := strings.Count(chips, "<span>"), len(consoleChecks()); n != want {
+	if n, want := strings.Count(chips, "<span>"), len(demonstratedChecks()); n != want {
 		t.Errorf("the Porch page names %d things above a panel that offers %d", n, want)
 	}
 
