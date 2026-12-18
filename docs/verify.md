@@ -63,7 +63,12 @@ Porch's own update check knows this from v0.45.0. An installation running
 v0.44.1 or earlier checks every release in `file`, so it says v0.46.0 and
 later do not verify, and the commands its New check shows stop. That is the
 namespace, not a changed release: check it by hand as above before believing
-either answer.
+either answer. Then update with the lines under
+[Upgrading in self-host.md](self-host.md#upgrading), with `V` set to the
+release you checked: they check in Porch's namespace, change nothing unless
+the release verifies, and leave an installation that knows the namespace, so
+the warning does not come back. Never take the key from the release itself,
+and never install what did not verify.
 
 ### Releases before v0.46.0
 
