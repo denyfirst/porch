@@ -252,6 +252,12 @@ const EXPLAIN = Object.freeze({
     "how": "add_header Content-Security-Policy \"default-src 'self'\" always;",
     "src": ["W3C Content Security Policy", "https://www.w3.org/TR/CSP3/"]
   },
+  "Scripts under it": {
+    "about": "Whether the policy stops an injected script",
+    "what": "What a browser does with the policy as sent: whether any inline script runs, whether a script from any address loads, and what holds them. Every policy in the headers and in the page's head applies at once, and a script runs only where all of them allow it.",
+    "good": "Held by nonce with 'strict-dynamic', or to the sources it lists. 'unsafe-inline' beside a nonce or a hash is ignored, so it can stay for older browsers. Not graded: a site that sends no policy is not graded either.",
+    "src": ["W3C Content Security Policy", "https://www.w3.org/TR/CSP3/#directive-script-src"]
+  },
   "Cookies": {
     "about": "How the site's cookies are protected",
     "what": "Whether each cookie is sent only over HTTPS (Secure), hidden from scripts (HttpOnly) and held back from other sites (SameSite).",

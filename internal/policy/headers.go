@@ -137,6 +137,16 @@ type HeaderFacts struct {
 	// taken as framing protection.
 	FrameAncestors bool
 
+	// CSPPolicies is each enforcing Content-Security-Policy header as the
+	// server sent it, and MetaCSPPolicies each policy a <meta> in the head
+	// declared, for the rules that read what a policy allows (csp.go).
+	// Unmarked, because a browser parses what was sent, and never printed:
+	// what is shown is this program's own sentence about them.
+	// MetaCSPUnread is a policy in the markup that was seen and not kept.
+	CSPPolicies     []string
+	MetaCSPPolicies []string
+	MetaCSPUnread   bool
+
 	// MarkupRead records that the page was read at all.
 	//
 	// The field that keeps the two above honest. Without it, a deployment that
@@ -291,6 +301,12 @@ func GradeHeaders(f HeaderFacts) WebResult {
 			"declared Content-Type and treat a mistyped file as script or markup. It changes " +
 			"nothing for correct responses; it is not graded, because that depends on " +
 			"content not read.")
+	}
+
+	// What an enforced policy leaves open for scripts, where it leaves
+	// anything: reported, for the reason csp.go gives.
+	for _, text := range scriptNotes(f) {
+		out.observe(text)
 	}
 
 	// A policy that is present but reported-only tells a browser nothing.

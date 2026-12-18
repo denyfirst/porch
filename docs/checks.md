@@ -148,8 +148,9 @@ that Chrome keeps and other browsers build from. Reported, not graded.
 
 **Reads the page** only of a domain proven to the copy asking (or for its own
 operator), once, up to one megabyte. From it, only whether a content policy is
-declared and the host names of anything loaded over HTTP or from another site
-are kept. Only graded headers are kept. Cookies are kept by name and
+declared in the head, what that policy allows for scripts, and the host names of
+anything loaded over HTTP or from another site are kept; the policy's own text
+is read and not kept. Only graded headers are kept. Cookies are kept by name and
 attributes, never by value. From `Server`, `X-Powered-By`, `X-AspNet-Version`
 and `X-AspNetMvc-Version`, only the software's name and whether a version came
 with it are kept, never the version; reported, not graded.
@@ -159,6 +160,22 @@ content, a few headers, a page that trusts any origin with credentials, and any
 of the files above that is served. The HSTS policy graded is the one from the last
 HTTPS hop; one lasting less than six months is weak, the minimum in Mozilla's
 web security guidelines.
+
+**Reports, not graded:** what the Content-Security-Policy leaves open for
+scripts, as a browser applies it (CSP Level 3). Every enforced policy counts,
+from each header and each `<meta>` in the page's head, and a script runs only
+where all of them allow it. The report says whether any inline script runs
+(`'unsafe-inline'` with no nonce, hash or `'strict-dynamic'` beside it, which
+browsers would otherwise ignore), whether a script from any address loads
+(`*`, `https:`, `http:`, `data:` or a host of `*`, unless `'strict-dynamic'` is
+set), whether `eval` is allowed, and whether scripts held by nonce have no
+`base-uri` to stop an injected `<base>` moving them. Open is said only where
+every policy that applies was read; where the page was not read, the line says
+it reads the headers alone. Not graded, because a site that sends no policy is
+not graded either, and a grade would mark a site worse for adding one. Whether
+a listed host serves something an attacker can steer is not established, and
+not guessed at; `object-src` is not read, since current browsers run no
+plugins.
 
 ### Limits
 

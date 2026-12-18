@@ -3,6 +3,7 @@ package markup
 import (
 	"errors"
 	"io"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -371,6 +372,41 @@ func TestAPolicyInTheMarkupIsSeen(t *testing.T) {
 	if f.MetaCSP {
 		t.Error("a report-only policy was counted as an enforcing one, which would credit a site " +
 			"with protection it deliberately has not switched on yet")
+	}
+}
+
+// A policy is a policy only where HTML applies one: from a <meta> in the
+// head, with content that is not empty. One in the body, which a browser
+// ignores, is not credited, and what each kept policy says reaches the rules
+// whole and bounded.
+func TestOnlyAPolicyInTheHeadIsApplied(t *testing.T) {
+	f := read(t, `<html><head><title>x</title><meta http-equiv="Content-Security-Policy" content="script-src 'self'">`+
+		`<meta http-equiv="Content-Security-Policy" content="img-src &apos;self&apos;"></head>`+
+		`<meta http-equiv="Content-Security-Policy" content="object-src 'none'">`+
+		`<body><meta http-equiv="Content-Security-Policy" content="script-src 'unsafe-inline'">`)
+	want := []string{"script-src 'self'", "img-src 'self'", "object-src 'none'"}
+	if !f.MetaCSP || !slices.Equal(f.MetaCSPPolicies, want) {
+		t.Errorf("the policies in the head: %v %q, want %q", f.MetaCSP, f.MetaCSPPolicies, want)
+	}
+
+	for _, page := range []string{
+		`<div></div><meta http-equiv="Content-Security-Policy" content="script-src 'self'">`,
+		`<body><meta http-equiv="Content-Security-Policy" content="script-src 'self'">`,
+		`<meta http-equiv="Content-Security-Policy" content="">`,
+		`<meta http-equiv="Content-Security-Policy">`,
+	} {
+		if f := read(t, page); f.MetaCSP || len(f.MetaCSPPolicies) > 0 {
+			t.Errorf("%s was credited as a policy", page)
+		}
+	}
+
+	many := strings.Repeat(`<meta http-equiv="Content-Security-Policy" content="script-src 'self'">`, maxMetaPolicies+1)
+	if f := read(t, many); len(f.MetaCSPPolicies) != maxMetaPolicies || !f.MetaCSPUnread {
+		t.Errorf("past the bound: %d kept, unread %v", len(f.MetaCSPPolicies), f.MetaCSPUnread)
+	}
+	long := `<meta http-equiv="Content-Security-Policy" content="script-src ` + strings.Repeat("a", maxMetaPolicyBytes) + `">`
+	if f := read(t, long); !f.MetaCSP || len(f.MetaCSPPolicies) != 0 || !f.MetaCSPUnread {
+		t.Errorf("a policy past the length bound: %v %d %v", f.MetaCSP, len(f.MetaCSPPolicies), f.MetaCSPUnread)
 	}
 }
 
