@@ -219,6 +219,7 @@ func TestInternalModeExistsOnlyBehindThePasswordAndNotOnTheDemonstration(t *test
 		"FactorOn: gate.FactorOn,",
 		"root.Handle(inside.Path, internal.Handler())",
 		"root.Handle(inside.Prefix, internal.Handler())",
+		"api.UseInternalMode(internal)",
 	} {
 		if !strings.Contains(branch, want) {
 			t.Errorf("the branch does not contain %s", want)
@@ -230,7 +231,7 @@ func TestInternalModeExistsOnlyBehindThePasswordAndNotOnTheDemonstration(t *test
 		t.Error("a reset leaves internal mode's settings where a new key cannot open them")
 	}
 	rest := src[:start] + src[start+end:]
-	for _, never := range []string{"inside.Settings", "inside.Path", "inside.Prefix", "inside.OffPath", "ConfirmChange"} {
+	for _, never := range []string{"inside.Settings", "inside.Path", "inside.Prefix", "inside.OffPath", "ConfirmChange", "UseInternalMode"} {
 		if strings.Contains(rest, never) {
 			t.Errorf("%s is named outside the branch that makes internal mode", never)
 		}
