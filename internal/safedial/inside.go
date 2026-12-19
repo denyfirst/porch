@@ -105,6 +105,59 @@ func InsideNever() []netip.Prefix {
 	return append([]netip.Prefix(nil), insideNever...)
 }
 
+// MachineNetworks is each address this machine's interfaces hold, with the
+// length of the network it sits on, as Inside reads them at each dial.
+func MachineNetworks() ([]netip.Prefix, error) {
+	return machineNetworks()
+}
+
+// CheckInside reports whether Inside, given ranges, would reach addr from a
+// machine on networks: the rules DialContext holds every address to, for a
+// setting that names one address, such as the operator's resolver.
+func CheckInside(addr netip.Addr, ranges, networks []netip.Prefix) error {
+	return admitInside(addr, ranges, networks)
+}
+
+// CheckInsideRange reports whether p may be one of internal mode's ranges:
+// written as the network itself (10.0.0.0/24, not 10.0.0.5/24), private,
+// inside a network this machine sits on, and not wholly on the never list.
+// A range that holds a never-list address is allowed; Inside refuses that
+// address when it is dialled.
+func CheckInsideRange(p netip.Prefix, networks []netip.Prefix) error {
+	if !p.IsValid() {
+		return fmt.Errorf("%w: not a range", ErrBlocked)
+	}
+	if p.Addr().Is4In6() || p.Addr().Zone() != "" {
+		return fmt.Errorf("%w: %s is not written as a plain IPv4 or IPv6 range", ErrBlocked, p)
+	}
+	if p != p.Masked() {
+		return fmt.Errorf("%w: write the network itself, %s, rather than %s", ErrBlocked, p.Masked(), p)
+	}
+	if !holds(insideKinds, p) {
+		return fmt.Errorf("%w: %s is not a private range, and internal mode reaches only private ones", ErrBlocked, p)
+	}
+	if holds(insideNever, p) {
+		return fmt.Errorf("%w: %s is on the never list", ErrBlocked, p)
+	}
+	for _, n := range networks {
+		network := netip.PrefixFrom(n.Addr().Unmap(), n.Bits()).Masked()
+		if network.IsValid() && network.Bits() <= p.Bits() && network.Contains(p.Addr()) {
+			return nil
+		}
+	}
+	return fmt.Errorf("%w: %s is not on a network this machine is directly connected to", ErrBlocked, p)
+}
+
+// holds reports whether one of prefixes contains all of p.
+func holds(prefixes []netip.Prefix, p netip.Prefix) bool {
+	for _, outer := range prefixes {
+		if outer.Bits() <= p.Bits() && outer.Contains(p.Addr()) {
+			return true
+		}
+	}
+	return false
+}
+
 // DialContext opens a connection to address, a host and port, if every rule
 // above admits it. The host is resolved once, each address is checked, and
 // the checked address is what is dialled, never the name: a resolver that

@@ -329,3 +329,36 @@ func FuzzAdmitInside(f *testing.F) {
 		}
 	})
 }
+
+// A range internal mode may be given is written as the network itself, is
+// private, lies inside a network this machine sits on, and is not wholly on
+// the never list. One that holds a never-list address is allowed: Inside
+// refuses that address when it is dialled.
+func TestARangeIsAPrivateNetworkThisMachineSitsOn(t *testing.T) {
+	networks := prefixes(t, "10.0.0.5/24", "100.100.100.1/16", "fd00:ec2::1/64")
+	for _, c := range []struct {
+		rng, refusal string
+	}{
+		{"10.0.0.0/24", ""},
+		{"10.0.0.128/25", ""},
+		{"100.100.0.0/16", ""},
+		{"fd00:ec2::/64", ""},
+		{"10.0.0.5/24", "write the network itself"},
+		{"10.0.0.0/8", "directly connected"},
+		{"10.1.0.0/24", "directly connected"},
+		{"8.8.8.0/24", "not a private range"},
+		{"0.0.0.0/0", "not a private range"},
+		{"169.254.0.0/16", "not a private range"},
+		{"fd00:ec2::254/128", "never list"},
+		{"100.100.100.200/32", "never list"},
+		{"::ffff:10.0.0.0/120", "plain IPv4 or IPv6"},
+	} {
+		err := CheckInsideRange(netip.MustParsePrefix(c.rng), networks)
+		switch {
+		case c.refusal == "" && err != nil:
+			t.Errorf("%s was refused: %v", c.rng, err)
+		case c.refusal != "" && (!errors.Is(err, ErrBlocked) || !strings.Contains(err.Error(), c.refusal)):
+			t.Errorf("%s: got %v, want a refusal saying %q", c.rng, err, c.refusal)
+		}
+	}
+}
