@@ -229,15 +229,14 @@ Each line names a test that holds it.
 - Internal mode's settings (self-hosted, through the API for now): the
   networks it may reach, the operator's resolver and certificate authority,
   sealed, changed only with the password and a fresh second-factor code, and
-  turned off with the session alone. SSH and Transport are the checks that use
-  them so far.
+  turned off with the session alone. SSH, Transport and Reach are the checks
+  that use them.
   `TestAChangeIsSavedOnlyWithThePasswordAndACode`
   `TestEverySettingIsCheckedBeforeTheCodeIsSpent` `TestTurningOffNeedsOnlyTheSession`
 - SSH from your network (self-hosted, through the API for now): one host by
   address or by a name the operator's resolver answers, read through internal
   mode's dialer at the address it located, the report saying so and in which
-  range. Every check but SSH and Transport refuses a request from the network
-  so far.
+  range. Mail and DNS refuse a request from the network.
   `TestAnSSHCheckFromYourNetworkConnectsOnlyWhereInternalModeSays`
   `TestACheckFromYourNetworkAsksOneHost` `TestAServerOnYourNetworkIsReadThroughTheDialerGiven`
 - Transport from your network (self-hosted, through the API for now): one
@@ -249,6 +248,16 @@ Each line names a test that holds it.
   `TestATLSCheckFromYourNetworkConnectsOnlyWhereInternalModeSays`
   `TestATLSCheckFromYourNetworkConnectsOnlyToTheAddressGiven`
   `TestYourCertificateAuthorityIsTrustedForAScanFromYourNetworkAlone`
+- Reach from your network (self-hosted, through the API for now): one site by
+  its name, on 443 and 80, read through internal mode's dialer at the address
+  it located. A redirect is followed only on the same name; neither the other
+  form of the name, its IPv6 addresses nor the HSTS preload list is asked.
+  Certificates are verified against the public roots and your certificate
+  authority together, and the report says so, where it was checked from and
+  in which range.
+  `TestAReachCheckFromYourNetworkConnectsOnlyWhereInternalModeSays`
+  `TestAReachCheckFromYourNetworkConnectsOnlyToTheAddressGiven`
+  `TestYourAuthorityIsAddedToTheRootsAReachCheckTrusts`
 - Check again, under a finding: the check it came from runs again, alone, and
   the report says whether the finding is still there.
   `TestAFindingCanBeCheckedAgainByItsOwnCheck`

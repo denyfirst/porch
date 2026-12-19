@@ -216,6 +216,15 @@ type Prober struct {
 	// one into a report a stranger asked for. The same two callers set it as
 	// set ReadMarkup, for the same argument.
 	ShowContacts bool
+
+	// OneHost keeps the probe to the host it was asked about, for a check
+	// from the operator's own network (internal mode). Neither the other form
+	// of the name nor the addresses it publishes for IPv6 are asked: the
+	// first is another host, and the second a lookup of this machine's
+	// resolver, and the operator asked for neither. A redirect to another
+	// name is the caller's to refuse, through the Reach it passes, as it is
+	// for every check.
+	OneHost bool
 }
 
 // DefaultUserAgent is what this client says it is when nothing else is set.
@@ -631,6 +640,13 @@ func (p *Prober) Probe(ctx context.Context, host string, reach Reach) (*Report, 
 		if report.SecurityTxt.Reason != "" && ranOut(ctx) {
 			report.SecurityTxt = securitytxt.Facts{Asked: true, Reason: outOfTime}
 		}
+	}
+
+	// The two that follow reach past the host: one asks this machine's
+	// resolver, the other another name. A probe kept to one host asks
+	// neither, and each row says it was not measured.
+	if p.OneHost {
+		return report, nil
 	}
 
 	// And whether the site answers where it says it can be reached. Not gated

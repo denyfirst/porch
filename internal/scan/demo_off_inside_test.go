@@ -230,18 +230,15 @@ func TestATLSCheckFromYourNetworkConnectsOnlyToTheAddressGiven(t *testing.T) {
 // trust it. An authority that did not issue the chain trusts nothing.
 func TestYourCertificateAuthorityIsTrustedForAScanFromYourNetworkAlone(t *testing.T) {
 	ca, server := insideServer(t)
-	theirs := x509.NewCertPool()
-	theirs.AddCert(ca)
-	other := x509.NewCertPool()
-	other.AddCert(newTestCA(t, "Somebody Else's CA").cert)
+	other := newTestCA(t, "Somebody Else's CA").cert
 
-	scanWith := func(pool *x509.CertPool) *Result {
+	scanWith := func(authority *x509.Certificate) *Result {
 		t.Helper()
 		out, err := outsideScanner(map[string]*atomic.Bool{}).ScanInside(context.Background(), "intranet.corp", DefaultPort, Inside{
 			Address: netip.MustParseAddr("10.0.0.9"),
 			Range:   netip.MustParsePrefix("10.0.0.0/24"),
 			Dial:    &insideDialer{server: server},
-			CA:      pool,
+			CA:      authority,
 		})
 		if err != nil {
 			t.Fatalf("ScanInside: %v", err)
@@ -249,7 +246,7 @@ func TestYourCertificateAuthorityIsTrustedForAScanFromYourNetworkAlone(t *testin
 		return out
 	}
 
-	out := scanWith(theirs)
+	out := scanWith(ca)
 	c := out.Certificate
 	if c == nil || !c.Trusted || c.TrustedBy != "your certificate authority" {
 		t.Fatalf("given the authority that issued it, the chain reads %+v", c)

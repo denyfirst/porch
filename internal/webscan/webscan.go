@@ -118,6 +118,12 @@ type LeakProber interface {
 type Result struct {
 	Host string `json:"host"`
 
+	// From is "network" for a check made from the operator's own network
+	// (internal mode), and empty for one from the internet. Range is the
+	// operator's range that admitted it.
+	From  string `json:"from,omitempty"`
+	Range string `json:"range,omitempty"`
+
 	// Policy names the rule set behind every verdict here, so a result can be
 	// reproduced after the rules move on. It is never the TLS rule set: these
 	// are different questions over different evidence, and a report that
@@ -210,7 +216,14 @@ func (s *Scanner) Scan(ctx context.Context, host string) (*Result, error) {
 			return nil, err
 		}
 	}
+	return s.scan(ctx, host, started, s.reachable)
+}
 
+// scan measures host once whoever asked may ask it: from the internet
+// through Scan, whose reach asks every hop what Scan asked of the host, or
+// from the operator's own network through ScanInside, whose reach holds the
+// probe to the one host.
+func (s *Scanner) scan(ctx context.Context, host string, started time.Time, reach webprobe.Reach) (*Result, error) {
 	prober := s.Prober
 	if prober == nil {
 		prober = &webprobe.Prober{}
@@ -264,7 +277,7 @@ func (s *Scanner) Scan(ctx context.Context, host string) (*Result, error) {
 	//
 	// N10 has the reasoning. The same three sources of authority, in the same
 	// order, are what s.reachable asks.
-	observed, err := prober.Probe(ctx, host, s.reachable)
+	observed, err := prober.Probe(ctx, host, reach)
 	if err != nil {
 		return nil, err
 	}

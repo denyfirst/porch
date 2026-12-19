@@ -2,13 +2,13 @@ package httpapi
 
 import (
 	"context"
-	"crypto/x509"
 	"encoding/json"
 	"errors"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -110,13 +110,13 @@ func TestACheckFromYourNetworkAsksOneHost(t *testing.T) {
 	}
 }
 
-// From the operator's network this installation checks SSH and Transport so
-// far: every other check refuses such a request before internal mode is
-// asked, and a word other than internet or network is refused rather than
-// read as the default. A proof of control is never asked from the network.
-func TestOnlySSHAndTransportAreCheckedFromYourNetworkSoFar(t *testing.T) {
+// From the operator's network this installation checks SSH, Transport and
+// Reach: Mail and DNS refuse such a request before internal mode is asked,
+// and a word other than internet or network is refused rather than read as
+// the default. A proof of control is never asked from the network.
+func TestOnlySSHTransportAndReachAreCheckedFromYourNetwork(t *testing.T) {
 	s, l, _ := fromNetwork(t)
-	for _, path := range []string{"/api/v1/web/scan", "/api/v1/mail/scan", "/api/v1/dns/scan"} {
+	for _, path := range []string{"/api/v1/mail/scan", "/api/v1/dns/scan"} {
 		if w := ask(s, path, `{"target":"10.0.0.9","from":"network"}`); errorCode(t, w) != "not_from_network" {
 			t.Errorf("%s from the network: %d %s", path, w.Code, w.Body)
 		}
@@ -240,10 +240,8 @@ func TestATLSCheckFromYourNetworkTrustsTheAuthorityInternalModeHandsOver(t *test
 	s, l, _ := fromNetwork(t)
 	srv := httptest.NewTLSServer(http.NotFoundHandler())
 	t.Cleanup(srv.Close)
-	pool := x509.NewCertPool()
-	pool.AddCert(srv.Certificate())
 	l.server = srv.Listener.Addr().String()
-	l.at.CA = pool
+	l.at.CA = srv.Certificate()
 
 	w := ask(s, "/api/v1/scan", `{"target":"example.com","from":"network"}`)
 	if w.Code != http.StatusOK {
@@ -260,5 +258,85 @@ func TestATLSCheckFromYourNetworkTrustsTheAuthorityInternalModeHandsOver(t *test
 	}
 	if !got.Certificate.Trusted || got.Certificate.TrustedBy != "your certificate authority" {
 		t.Errorf("the certificate reads %+v", got.Certificate)
+	}
+}
+
+// A Reach check from the operator's network connects to the address internal
+// mode located, on 443 and 80, through internal mode's dialer, and to
+// nothing else; the report says where it was asked from and in which range,
+// and is kept in History like any. A site is read by its name: an address or
+// a name of one label is refused before internal mode is asked anything.
+func TestAReachCheckFromYourNetworkConnectsOnlyWhereInternalModeSays(t *testing.T) {
+	s, l, k := fromNetwork(t)
+	w := ask(s, "/api/v1/web/scan", `{"target":"Intranet.Corp.","from":"network"}`)
+	if w.Code != http.StatusOK {
+		t.Fatalf("the check: %d %s", w.Code, w.Body)
+	}
+	if strings.Join(l.asked, " ") != "intranet.corp" || strings.Join(l.ports, " ") != "443 80" {
+		t.Errorf("internal mode was asked about %v on %v", l.asked, l.ports)
+	}
+	if !slices.Contains(l.dialed, "10.0.0.9:443") || !slices.Contains(l.dialed, "10.0.0.9:80") {
+		t.Errorf("dialled %v, want the located address on 443 and 80", l.dialed)
+	}
+	for _, a := range l.dialed {
+		if a != "10.0.0.9:443" && a != "10.0.0.9:80" {
+			t.Errorf("dialled %s", a)
+		}
+	}
+
+	var got struct {
+		Host  string `json:"host"`
+		From  string `json:"from"`
+		Range string `json:"range"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.Host != "intranet.corp" || got.From != "network" || got.Range != "10.0.0.0/24" {
+		t.Errorf("the report says %+v", got)
+	}
+	if k.check != "web" || !strings.Contains(string(k.report), `"from":"network"`) {
+		t.Errorf("History kept %s %s %.80s", k.check, k.target, k.report)
+	}
+
+	l.asked = nil
+	for _, target := range []string{"10.0.0.9", "intranet"} {
+		if w := ask(s, "/api/v1/web/scan", `{"target":"`+target+`","from":"network"}`); errorCode(t, w) != "invalid_target" {
+			t.Errorf("%s: %d %s", target, w.Code, w.Body)
+		}
+	}
+	if len(l.asked) != 0 {
+		t.Errorf("internal mode was asked about %v", l.asked)
+	}
+}
+
+// The operator's certificate authority, which internal mode hands over, is
+// trusted by the Reach check from the network: a site under it is read over
+// HTTPS.
+func TestAReachCheckFromYourNetworkTrustsTheAuthorityInternalModeHandsOver(t *testing.T) {
+	s, l, _ := fromNetwork(t)
+	srv := httptest.NewTLSServer(http.NotFoundHandler())
+	t.Cleanup(srv.Close)
+	l.server = srv.Listener.Addr().String()
+	l.at.CA = srv.Certificate()
+
+	w := ask(s, "/api/v1/web/scan", `{"target":"example.com","from":"network"}`)
+	if w.Code != http.StatusOK {
+		t.Fatalf("the check: %d %s", w.Code, w.Body)
+	}
+	var got struct {
+		Observed struct {
+			Secure struct {
+				Hops []struct {
+					Status int `json:"status"`
+				} `json:"hops"`
+			} `json:"secure"`
+		} `json:"observed"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if h := got.Observed.Secure.Hops; len(h) == 0 || h[0].Status != http.StatusNotFound {
+		t.Errorf("the site under the authority handed over was not read over HTTPS: %s", w.Body)
 	}
 }
