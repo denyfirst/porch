@@ -16,6 +16,7 @@
 package inside
 
 import (
+	"context"
 	"crypto/aes"
 	"crypto/cipher"
 	"crypto/rand"
@@ -78,6 +79,10 @@ type Settings struct {
 	// nil is today in UTC. Both for the tests.
 	Networks func() ([]netip.Prefix, error)
 	Today    func() string
+
+	// Lookup asks the operator's resolver for a name's addresses; nil asks
+	// it over TCP through internal mode's own dialer. For the tests.
+	Lookup func(ctx context.Context, resolver netip.Addr, host string) ([]netip.Addr, error)
 
 	mu sync.Mutex
 }

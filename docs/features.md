@@ -229,9 +229,16 @@ Each line names a test that holds it.
 - Internal mode's settings (self-hosted, through the API for now): the
   networks it may reach, the operator's resolver and certificate authority,
   sealed, changed only with the password and a fresh second-factor code, and
-  turned off with the session alone. No check uses them yet.
+  turned off with the session alone. SSH is the one check that uses them so
+  far.
   `TestAChangeIsSavedOnlyWithThePasswordAndACode`
   `TestEverySettingIsCheckedBeforeTheCodeIsSpent` `TestTurningOffNeedsOnlyTheSession`
+- SSH from your network (self-hosted, through the API for now): one host by
+  address or by a name the operator's resolver answers, read through internal
+  mode's dialer at the address it located, the report saying so and in which
+  range. Every other check refuses a request from the network so far.
+  `TestAnSSHCheckFromYourNetworkConnectsOnlyWhereInternalModeSays`
+  `TestACheckFromYourNetworkAsksOneHost` `TestAServerOnYourNetworkIsReadThroughTheDialerGiven`
 - Check again, under a finding: the check it came from runs again, alone, and
   the report says whether the finding is still there.
   `TestAFindingCanBeCheckedAgainByItsOwnCheck`

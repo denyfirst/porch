@@ -42,16 +42,27 @@ The one setting that names private networks is internal mode's
 (`internal/inside`): off until it is turned on, with the password and a
 fresh second-factor code (N18), each range held to safedial's rules for a
 range and the resolver to the rules `safedial.Inside` holds every address to
-(N17). No check reads those settings yet; until one does, every check
+(N17). SSH is the one check that reads them so far: asked from the
+operator's network, it connects to the one address internal mode located,
+in the range that admits it, through `safedial.Inside` on port 22, and to
+nothing else; it does not ask public DNS for fingerprints, which would name
+the host outside. Every other check refuses a request from the network, and
 refuses a private address as N1 says.
 
 *Enforced by:* the absence of any other option in `internal/httpapi`;
-`internal/inside` (`Settings.Check`), `safedial.CheckInsideRange`,
-`safedial.CheckInside`
+`internal/inside` (`Settings.Check`, `Settings.Locate`),
+`safedial.CheckInsideRange`, `safedial.CheckInside`,
+`internal/httpapi.Server.handleInside`, `internal/sshscan.Scanner.ScanInside`
 
 *Guarded by:* `TestPrivateTargetsAreRefused`, `TestInternalModeStartsOff`,
 `TestEverySettingIsCheckedBeforeTheCodeIsSpent`,
-`TestARangeIsAPrivateNetworkThisMachineSitsOn`
+`TestARangeIsAPrivateNetworkThisMachineSitsOn`,
+`TestNothingIsLocatedWhileInternalModeIsOff`,
+`TestAnAddressIsLocatedOnlyWhereInternalModeMayReach`,
+`TestANameIsAskedOfTheOperatorsResolverAlone`,
+`TestOnlySSHIsCheckedFromYourNetworkSoFar`,
+`TestAnSSHCheckFromYourNetworkConnectsOnlyWhereInternalModeSays`,
+`TestAServerOnYourNetworkIsReadThroughTheDialerGiven`
 
 ### N3 — Only implicit-TLS ports are dialled, and a fixed list of services that should not face the internet
 
@@ -134,6 +145,7 @@ handshakes), `internal/mailscan.readExchangerTLS` and
 *Guarded by:* `TestTheOrdinaryBuildIsNotADemonstration`,
 `TestTheDemonstrationHasNoInternalMode`,
 `TestTheDemonstrationHasNoInternalSettings`,
+`TestTheDemonstrationRefusesACheckFromYourNetwork`,
 `TestInternalModeExistsOnlyBehindThePasswordAndNotOnTheDemonstration`,
 `TestTheWebScannerRefusesAHostThisProjectDoesNotOwn`,
 `TestARefusedHostIsNeverConnectedTo`,
@@ -942,6 +954,22 @@ reset.
 `TestNoSecondFactorNoInternalMode`, `TestTurningOffNeedsOnlyTheSession`,
 `TestTheSettingsAreSealed`, `TestANewPasswordMovesWhatTheOldOneKeptAside`,
 `TestInternalModeExistsOnlyBehindThePasswordAndNotOnTheDemonstration`
+
+### N19 — A check from your network names one host, and no range is ever walked
+
+A check asked from the operator's own network names one host, by address or
+by name. A range is refused as one before internal mode is asked anything,
+and nothing is dialled. A name is asked of the operator's resolver alone, and
+the check connects to the first address it gives that internal mode may
+reach: one address, fixed before anything is sent, so the range the report
+names is the one that admitted the connection.
+
+*Enforced in:* `internal/httpapi` (`parseInsideTarget`), `internal/inside`
+(`Settings.Locate`)
+
+*Guarded by:* `TestACheckFromYourNetworkAsksOneHost`,
+`TestAnAddressIsLocatedOnlyWhereInternalModeMayReach`,
+`TestANameIsAskedOfTheOperatorsResolverAlone`
 
 ## Input
 

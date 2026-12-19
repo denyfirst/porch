@@ -164,6 +164,12 @@ type SSHFacts struct {
 	PostQuantum     []string `json:"postQuantum,omitempty"`
 	PostQuantumLine string   `json:"postQuantumLine,omitempty"`
 
+	// From is "network" for a check made from the operator's own network
+	// (internal mode), and empty for one made from the internet. Range is
+	// the operator's range that allowed it.
+	From  string `json:"from,omitempty"`
+	Range string `json:"range,omitempty"`
+
 	// Rows are what the server showed, as both faces print it (R16): built
 	// here once from the fields above, so the page and the command line cannot
 	// word the same fact two ways.
@@ -171,6 +177,9 @@ type SSHFacts struct {
 
 	Policy string `json:"policy"`
 }
+
+// FromNetwork marks a check made from the operator's own network.
+const FromNetwork = "network"
 
 // SSHRow is one labelled line of what the server showed.
 type SSHRow struct {
@@ -185,6 +194,13 @@ func SSHRows(f SSHFacts) []SSHRow {
 	var out []SSHRow
 	row := func(label, value string) { out = append(out, SSHRow{label, value}) }
 	port := "Port " + strconv.Itoa(f.Port)
+
+	// Where it was asked from comes first, so a reader can tell an answer
+	// from inside the operator's network from a public one before reading
+	// either.
+	if f.From == FromNetwork {
+		row("Checked from", "your network, inside "+f.Range)
+	}
 
 	switch {
 	case !f.Reached:

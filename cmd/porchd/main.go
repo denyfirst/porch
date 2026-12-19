@@ -679,8 +679,9 @@ func run() int {
 			// Internal mode's settings: the networks it may reach, the
 			// operator's resolver and certificate authority, sealed beside the
 			// domain list. Read with the session, widened only with the
-			// password and a fresh code (N18). Nothing reads them to dial yet
-			// (N2). Not on the demonstration (N6).
+			// password and a fresh code (N18), and handed to the checks, which
+			// connect inside only where they say (N2). Not on the
+			// demonstration (N6).
 			internal := &inside.Settings{
 				Path:     filepath.Join(filepath.Dir(*accessFile), "internal.sealed"),
 				Key:      gate.Key,
@@ -689,6 +690,7 @@ func run() int {
 			}
 			root.Handle(inside.Path, internal.Handler())
 			root.Handle(inside.Prefix, internal.Handler())
+			api.UseInternalMode(internal)
 		}
 	}
 

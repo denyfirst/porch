@@ -71,6 +71,11 @@ func (s *Server) handleVerify(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	if t.from != "" {
+		s.refuse(w, http.StatusBadRequest, "bad_request",
+			"A proof is asked of a domain on the internet. A check from your network needs none: its ranges are the authority.")
+		return
+	}
 
 	scope := s.scanner.Verify
 	if scope == nil {

@@ -16,7 +16,9 @@ import (
 	"time"
 
 	"github.com/denyfirst/porch/internal/ctsearch"
+	"github.com/denyfirst/porch/internal/demo"
 	"github.com/denyfirst/porch/internal/dkim"
+	"github.com/denyfirst/porch/internal/inside"
 	"github.com/denyfirst/porch/internal/knownnames"
 	"github.com/denyfirst/porch/internal/safedial"
 	"github.com/denyfirst/porch/internal/scan"
@@ -298,6 +300,31 @@ func TestEveryRefusalCodeCanBeProduced(t *testing.T) {
 		w := httptest.NewRecorder()
 		s.GuardHost(s).ServeHTTP(w, r)
 		note(w, "host_not_served")
+	}
+
+	// ── from the operator's own network (internal mode) ──
+	//
+	// Not in the demonstration build, which refuses every such request as
+	// not demonstrated before any of these can be reached (N6).
+	if !demo.Enabled {
+		s := New(offlineScanner(), Limits{Burst: 1000, Refill: time.Nanosecond}, nil)
+		ssh := func(body, addr string) *httptest.ResponseRecorder {
+			r := httptest.NewRequest(http.MethodPost, "/api/v1/ssh/scan", strings.NewReader(body))
+			r.Header.Set("Content-Type", "application/json")
+			r.RemoteAddr = addr
+			w := httptest.NewRecorder()
+			s.ServeHTTP(w, r)
+			return w
+		}
+		note(ssh(`{"target":"10.0.0.0/24","from":"network"}`, "203.0.113.60:5000"), "one_host")
+		note(postFrom(t, s, `{"target":"10.0.0.9","from":"network"}`, "203.0.113.61:5000"), "not_from_network")
+		note(ssh(`{"target":"10.0.0.9","from":"network"}`, "203.0.113.62:5000"), "no_internal_mode")
+		s.UseInternalMode(&located{err: inside.ErrOff})
+		note(ssh(`{"target":"10.0.0.9","from":"network"}`, "203.0.113.63:5000"), "internal_off")
+		s.UseInternalMode(&located{err: inside.ErrLocked})
+		note(ssh(`{"target":"10.0.0.9","from":"network"}`, "203.0.113.64:5000"), "locked")
+		s.UseInternalMode(&located{err: errors.New("10.1.0.9 is outside the ranges internal mode was given")})
+		note(ssh(`{"target":"10.1.0.9","from":"network"}`, "203.0.113.65:5000"), "outside_your_network")
 	}
 
 	// Named so that silence is not mistaken for an oversight, which is the
