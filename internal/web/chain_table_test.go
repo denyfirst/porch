@@ -100,3 +100,13 @@ func TestTheChainColumnsAreDeclaredRatherThanMeasured(t *testing.T) {
 		t.Error("the address cell does not carry the class the rule above is written for")
 	}
 }
+
+// A chain the operator's own certificate authority vouched for, on a check
+// from their network, reads on the page as trusted by that authority and
+// never as trusted alone, which a reader takes for a public root (N2).
+func TestAChainYourAuthorityVouchedForSaysWhoOnThePage(t *testing.T) {
+	want := `pair("Chain", cert.chain.length + (cert.trusted ? " certificates, trusted" + (cert.trustedBy ? " by " + cert.trustedBy : "") : " certificates, not trusted"));`
+	if !strings.Contains(script(t), want) {
+		t.Error("the chain row does not say which authority vouched where it was the operator's own")
+	}
+}

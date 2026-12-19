@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"crypto/x509"
 	"encoding/json"
 	"errors"
 	"net"
@@ -26,6 +27,9 @@ type located struct {
 	at     inside.Located
 	err    error
 	dialed []string
+
+	// server, where set, is where every dial connects, whatever was asked.
+	server string
 }
 
 func (l *located) Locate(_ context.Context, host string, ports ...string) (inside.Located, error) {
@@ -41,12 +45,17 @@ func (l *located) Locate(_ context.Context, host string, ports ...string) (insid
 	return at, nil
 }
 
-// DialContext records the address dialled and opens nothing.
-func (l *located) DialContext(_ context.Context, _, address string) (net.Conn, error) {
+// DialContext records the address dialled, and opens nothing unless the
+// test gave a server to connect to.
+func (l *located) DialContext(ctx context.Context, network, address string) (net.Conn, error) {
 	l.mu.Lock()
-	defer l.mu.Unlock()
 	l.dialed = append(l.dialed, address)
-	return nil, errors.New("connection refused")
+	server := l.server
+	l.mu.Unlock()
+	if server == "" {
+		return nil, errors.New("connection refused")
+	}
+	return (&net.Dialer{Timeout: 5 * time.Second}).DialContext(ctx, network, server)
 }
 
 // kept records what the history was given.
@@ -101,13 +110,13 @@ func TestACheckFromYourNetworkAsksOneHost(t *testing.T) {
 	}
 }
 
-// From the operator's network this installation checks SSH so far: every
-// other check refuses such a request before internal mode is asked, and a
-// word other than internet or network is refused rather than read as the
-// default. A proof of control is never asked from the network.
-func TestOnlySSHIsCheckedFromYourNetworkSoFar(t *testing.T) {
+// From the operator's network this installation checks SSH and Transport so
+// far: every other check refuses such a request before internal mode is
+// asked, and a word other than internet or network is refused rather than
+// read as the default. A proof of control is never asked from the network.
+func TestOnlySSHAndTransportAreCheckedFromYourNetworkSoFar(t *testing.T) {
 	s, l, _ := fromNetwork(t)
-	for _, path := range []string{"/api/v1/scan", "/api/v1/web/scan", "/api/v1/mail/scan", "/api/v1/dns/scan"} {
+	for _, path := range []string{"/api/v1/web/scan", "/api/v1/mail/scan", "/api/v1/dns/scan"} {
 		if w := ask(s, path, `{"target":"10.0.0.9","from":"network"}`); errorCode(t, w) != "not_from_network" {
 			t.Errorf("%s from the network: %d %s", path, w.Code, w.Body)
 		}
@@ -164,5 +173,92 @@ func TestAnSSHCheckFromYourNetworkConnectsOnlyWhereInternalModeSays(t *testing.T
 	}
 	if k.check != "ssh" || k.target != "intranet.corp" || !strings.Contains(string(k.report), `"from":"network"`) {
 		t.Errorf("History kept %s %s %.80s", k.check, k.target, k.report)
+	}
+}
+
+// A TLS check from the operator's network connects to the address internal
+// mode located, on 443 alone, through internal mode's dialer, and to nothing
+// else; the report says where it was asked from and in which range, and is
+// kept in History like any. A name is handed to internal mode as it was
+// written, lower case and without its final dot, and an address as itself.
+func TestATLSCheckFromYourNetworkConnectsOnlyWhereInternalModeSays(t *testing.T) {
+	s, l, k := fromNetwork(t)
+	w := ask(s, "/api/v1/scan", `{"target":"Intranet.Corp.","from":"network"}`)
+	if w.Code != http.StatusOK {
+		t.Fatalf("the check: %d %s", w.Code, w.Body)
+	}
+	if strings.Join(l.asked, " ") != "intranet.corp" || strings.Join(l.ports, " ") != "443" {
+		t.Errorf("internal mode was asked about %v on %v", l.asked, l.ports)
+	}
+	if len(l.dialed) == 0 {
+		t.Fatal("nothing was dialled through internal mode's dialer")
+	}
+	for _, a := range l.dialed {
+		if a != "10.0.0.9:443" {
+			t.Errorf("dialled %s, want the located address on port 443 alone", a)
+		}
+	}
+
+	var got struct {
+		Target string `json:"target"`
+		From   string `json:"from"`
+		Range  string `json:"range"`
+		TLS    struct {
+			Notes []struct{ Text string } `json:"notes"`
+		} `json:"tls"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.Target != "intranet.corp:443" || got.From != "network" || got.Range != "10.0.0.0/24" {
+		t.Errorf("the report says %+v", got)
+	}
+	said := false
+	for _, n := range got.TLS.Notes {
+		said = said || n.Text == "Checked from your network, at 10.0.0.9, inside 10.0.0.0/24."
+	}
+	if !said {
+		t.Errorf("the notes do not say where it was checked from: %+v", got.TLS.Notes)
+	}
+	if k.check != "tls" || !strings.Contains(string(k.report), `"from":"network"`) {
+		t.Errorf("History kept %s %s %.80s", k.check, k.target, k.report)
+	}
+
+	l.asked, l.dialed = nil, nil
+	if w := ask(s, "/api/v1/scan", `{"target":"fd12::9","from":"network"}`); w.Code != http.StatusOK || strings.Join(l.asked, " ") != "fd12::9" {
+		t.Errorf("an address: %d, internal mode asked about %v", w.Code, l.asked)
+	}
+	if w := ask(s, "/api/v1/scan", `{"target":"intranet.corp:8443","from":"network"}`); errorCode(t, w) != "invalid_target" {
+		t.Errorf("a port: %d %s", w.Code, w.Body)
+	}
+}
+
+// The operator's certificate authority, which internal mode hands over with
+// the place it located, is the one the TLS check from the network trusts,
+// and the report says that authority vouched.
+func TestATLSCheckFromYourNetworkTrustsTheAuthorityInternalModeHandsOver(t *testing.T) {
+	s, l, _ := fromNetwork(t)
+	srv := httptest.NewTLSServer(http.NotFoundHandler())
+	t.Cleanup(srv.Close)
+	pool := x509.NewCertPool()
+	pool.AddCert(srv.Certificate())
+	l.server = srv.Listener.Addr().String()
+	l.at.CA = pool
+
+	w := ask(s, "/api/v1/scan", `{"target":"example.com","from":"network"}`)
+	if w.Code != http.StatusOK {
+		t.Fatalf("the check: %d %s", w.Code, w.Body)
+	}
+	var got struct {
+		Certificate struct {
+			Trusted   bool   `json:"trusted"`
+			TrustedBy string `json:"trustedBy"`
+		} `json:"certificate"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if !got.Certificate.Trusted || got.Certificate.TrustedBy != "your certificate authority" {
+		t.Errorf("the certificate reads %+v", got.Certificate)
 	}
 }

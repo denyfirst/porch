@@ -91,6 +91,12 @@ func (s *Scanner) prober() *tlsprobe.Prober {
 type Result struct {
 	Target string `json:"target"`
 
+	// From is "network" for a scan made from the operator's own network
+	// (internal mode), and empty for one from the internet. Range is the
+	// operator's range that admitted it.
+	From  string `json:"from,omitempty"`
+	Range string `json:"range,omitempty"`
+
 	// Policy names the rule set behind every verdict here.
 	Policy string `json:"policy"`
 
@@ -362,6 +368,16 @@ type Scanner struct {
 	// Now supplies the current time, so certificate arithmetic is
 	// reproducible in tests. Nil means time.Now.
 	Now func() time.Time
+
+	// inside is set on the copy ScanInside makes, and on nothing else.
+	inside *insideScan
+}
+
+// insideScan is what a scan from the operator's own network needs beyond a
+// scan from the internet: the operator's certificate authority, if one was
+// given.
+type insideScan struct {
+	ca *x509.CertPool
 }
 
 // Scan measures one target, given as a bare host or as host:port.
@@ -410,7 +426,13 @@ func (s *Scanner) Scan(ctx context.Context, target string) (*Result, error) {
 			return nil, err
 		}
 	}
+	return s.scan(ctx, host, port)
+}
 
+// scan measures host on port, once whoever asked may ask it: from the
+// internet through Scan, or from the operator's own network through
+// ScanInside, whose copy carries inside and asks nobody but the host.
+func (s *Scanner) scan(ctx context.Context, host, port string) (*Result, error) {
 	prober := s.prober()
 
 	out := &Result{
@@ -440,6 +462,18 @@ func (s *Scanner) Scan(ctx context.Context, target string) (*Result, error) {
 		certReport, err := certinfo.Analyse(tlsReport.Certificates, host, s.now(), s.Roots, s.certOptions())
 		if err != nil {
 			return nil, fmt.Errorf("analysing the certificate for %s: %w", out.Target, err)
+		}
+		// From the operator's network, a chain no public root vouches for
+		// is read against the operator's own certificate authority, and the
+		// report says which one it reached: never both in one pool, so a
+		// certificate the operator's authority issued is never reported as
+		// publicly trusted.
+		if s.inside != nil && s.inside.ca != nil && !certReport.Trusted {
+			opt := s.certOptions()
+			opt.YourAuthority = true
+			if theirs, err := certinfo.Analyse(tlsReport.Certificates, host, s.now(), s.inside.ca, opt); err == nil && theirs.Trusted {
+				certReport = theirs
+			}
 		}
 		out.Certificate = certReport
 		out.Verdict = policy.Worst(out.Verdict, certReport.Verdict)
@@ -544,7 +578,13 @@ func (s *Scanner) Scan(ctx context.Context, target string) (*Result, error) {
 		// covering thousands. Leaving it out made the demonstration say
 		// "revocation not established" about a certificate every copy
 		// somebody runs would have checked.
-		if len(tlsReport.Certificates) > 0 {
+		// The list an authority publishes is fetched from the authority, so
+		// it is not asked from the operator's network: the certificate it
+		// would be asked about names a host on it.
+		if s.inside != nil && facts.HasCRL {
+			facts.ListReason = notAskedInside
+		}
+		if s.inside == nil && len(tlsReport.Certificates) > 0 {
 			leaf := tlsReport.Certificates[0]
 
 			fetcher := s.Revocation
@@ -632,7 +672,7 @@ func (s *Scanner) Scan(ctx context.Context, target string) (*Result, error) {
 	// The HTTPS record, and the ECH key where it carries one: a property of
 	// how a browser reaches the name, so asked only where a browser does,
 	// on port 443, and only where a handshake there completed.
-	if tlsReport != nil && port == DefaultPort && slices.ContainsFunc(tlsReport.Versions, func(v tlsprobe.VersionResult) bool {
+	if s.inside == nil && tlsReport != nil && port == DefaultPort && slices.ContainsFunc(tlsReport.Versions, func(v tlsprobe.VersionResult) bool {
 		return v.Supported && v.Version == tls.VersionTLS13
 	}) {
 		out.HTTPS, out.ECH = s.readECH(ctx, prober, host, port)
@@ -676,7 +716,14 @@ func (s *Scanner) Scan(ctx context.Context, target string) (*Result, error) {
 	// It runs even when no handshake completed. A name that refused every
 	// connection still has a policy about who may issue for it, and that is
 	// worth reading.
-	out.Issuance = s.checkIssuance(ctx, host)
+	// Which authorities may issue is asked of public DNS, so not from the
+	// operator's network: said as not checked, as when no resolver answers.
+	if s.inside != nil {
+		unchecked := policy.DescribeIssuance(policy.IssuanceFacts{})
+		out.Issuance = &unchecked
+	} else {
+		out.Issuance = s.checkIssuance(ctx, host)
+	}
 
 	// A transport measurement that did not finish cannot end strong, whatever
 	// the certificate says.
