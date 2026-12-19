@@ -102,3 +102,39 @@ func TestAnUnreadableStoreIsNotReportedAsAnUntrustedServer(t *testing.T) {
 			"untrusted as a fact about the server")
 	}
 }
+
+// A chain verified against the operator's own authority says so, and only
+// where the caller said that is what the roots are: the same chain trusted
+// by roots given without the word is trusted and names no authority, and an
+// authority that did not issue it trusts nothing and names none.
+func TestYourAuthorityIsNamedOnlyWhereItVouched(t *testing.T) {
+	root := newRoot(t)
+	leaf := newLeaf(t, root, leafOpts{dnsNames: []string{"intranet.corp"}})
+	chain := []*x509.Certificate{leaf, root.cert}
+
+	theirs, err := Analyse(chain, "intranet.corp", refNow, testRoots, Options{YourAuthority: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !theirs.Trusted || theirs.TrustedBy != "your certificate authority" {
+		t.Errorf("verified against your authority: trusted %v, by %q", theirs.Trusted, theirs.TrustedBy)
+	}
+
+	plain, err := Analyse(chain, "intranet.corp", refNow, testRoots, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !plain.Trusted || plain.TrustedBy != "" {
+		t.Errorf("verified against roots not called yours: trusted %v, by %q", plain.Trusted, plain.TrustedBy)
+	}
+
+	other := x509.NewCertPool()
+	other.AddCert(newUntrustedRoot(t).cert)
+	none, err := Analyse(chain, "intranet.corp", refNow, other, Options{YourAuthority: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if none.Trusted || none.TrustedBy != "" {
+		t.Errorf("an authority that did not issue it: trusted %v, by %q", none.Trusted, none.TrustedBy)
+	}
+}

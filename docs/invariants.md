@@ -33,7 +33,8 @@ is nil
 
 A second dialer, `safedial.Inside`, reaches private addresses for internal
 mode, under rules of its own (N17), and refuses every dial in the
-demonstration build (N6). Nothing in porchd dials through it yet (N2).
+demonstration build (N6). The SSH and TLS checks asked from the operator's
+network dial through it, and nothing else in porchd does (N2).
 
 ### N2 — porchd reaches a private address only through internal mode
 
@@ -42,17 +43,26 @@ The one setting that names private networks is internal mode's
 (`internal/inside`): off until it is turned on, with the password and a
 fresh second-factor code (N18), each range held to safedial's rules for a
 range and the resolver to the rules `safedial.Inside` holds every address to
-(N17). SSH is the one check that reads them so far: asked from the
-operator's network, it connects to the one address internal mode located,
-in the range that admits it, through `safedial.Inside` on port 22, and to
-nothing else; it does not ask public DNS for fingerprints, which would name
-the host outside. Every other check refuses a request from the network, and
-refuses a private address as N1 says.
+(N17). SSH and TLS are the checks that read them so far. Asked from the
+operator's network, each connects to the one address internal mode located,
+in the range that admits it, through `safedial.Inside` on its own port, 22
+or 443, and to nothing else. Neither asks anybody but the host, since each
+question would name the host outside: SSH does not ask public DNS for
+fingerprints, and TLS asks neither the certificate transparency logs, the
+revocation lists and responders, nor public DNS for which authorities may
+issue or for the HTTPS record, nor this machine's resolver; nor does it
+connect to any other port on the host. The operator's
+certificate authority, where one was given, is trusted for these checks
+alone: a chain it vouches for is reported as trusted by it, never by a
+public root, and the rules that bind a public authority are not applied to
+it. Every other check refuses a request from the network, and refuses a
+private address as N1 says.
 
 *Enforced by:* the absence of any other option in `internal/httpapi`;
 `internal/inside` (`Settings.Check`, `Settings.Locate`),
 `safedial.CheckInsideRange`, `safedial.CheckInside`,
-`internal/httpapi.Server.handleInside`, `internal/sshscan.Scanner.ScanInside`
+`internal/httpapi.Server.handleInside`, `internal/sshscan.Scanner.ScanInside`,
+`internal/scan.Scanner.ScanInside`, `certinfo.Options.YourAuthority`
 
 *Guarded by:* `TestPrivateTargetsAreRefused`, `TestInternalModeStartsOff`,
 `TestEverySettingIsCheckedBeforeTheCodeIsSpent`,
@@ -60,9 +70,18 @@ refuses a private address as N1 says.
 `TestNothingIsLocatedWhileInternalModeIsOff`,
 `TestAnAddressIsLocatedOnlyWhereInternalModeMayReach`,
 `TestANameIsAskedOfTheOperatorsResolverAlone`,
-`TestOnlySSHIsCheckedFromYourNetworkSoFar`,
+`TestOnlySSHAndTransportAreCheckedFromYourNetworkSoFar`,
 `TestAnSSHCheckFromYourNetworkConnectsOnlyWhereInternalModeSays`,
-`TestAServerOnYourNetworkIsReadThroughTheDialerGiven`
+`TestAServerOnYourNetworkIsReadThroughTheDialerGiven`,
+`TestATLSCheckFromYourNetworkConnectsOnlyWhereInternalModeSays`,
+`TestATLSCheckFromYourNetworkConnectsOnlyToTheAddressGiven`,
+`TestATLSCheckFromYourNetworkTrustsTheAuthorityInternalModeHandsOver`,
+`TestYourCertificateAuthorityIsTrustedForAScanFromYourNetworkAlone`,
+`TestTheOperatorsAuthorityComesWithWhereTheCheckConnects`,
+`TestYourAuthorityIsNamedOnlyWhereItVouched`,
+`TestACounterFromYourOwnAuthorityIsNotAccused`,
+`TestACertificateYourAuthorityIssuedOwesNoBrowserAReceipt`,
+`TestAChainYourAuthorityVouchedForSaysWhoOnThePage`
 
 ### N3 — Only implicit-TLS ports are dialled, and a fixed list of services that should not face the internet
 
@@ -140,12 +159,14 @@ handshakes), `internal/mailscan.readExchangerTLS` and
 `internal/httpapi.Server.handleScan`, `internal/httpapi` (`check`, `target`),
 `internal/web/assets/index.html`, `scripts/build.sh`, `docs/releasing.md`,
 `internal/safedial.Inside.DialContext`, which refuses every dial when
-`demo.Enabled`
+`demo.Enabled`, and `internal/scan.Scanner.ScanInside`, which refuses to
+start
 
 *Guarded by:* `TestTheOrdinaryBuildIsNotADemonstration`,
 `TestTheDemonstrationHasNoInternalMode`,
 `TestTheDemonstrationHasNoInternalSettings`,
 `TestTheDemonstrationRefusesACheckFromYourNetwork`,
+`TestTheDemonstrationScansNothingFromYourNetwork`,
 `TestInternalModeExistsOnlyBehindThePasswordAndNotOnTheDemonstration`,
 `TestTheWebScannerRefusesAHostThisProjectDoesNotOwn`,
 `TestARefusedHostIsNeverConnectedTo`,
@@ -965,9 +986,11 @@ reach: one address, fixed before anything is sent, so the range the report
 names is the one that admitted the connection.
 
 *Enforced in:* `internal/httpapi` (`parseInsideTarget`), `internal/inside`
-(`Settings.Locate`)
+(`Settings.Locate`), `internal/scan.Scanner.ScanInside`, which hands the
+prober the located address as the only one the name has
 
 *Guarded by:* `TestACheckFromYourNetworkAsksOneHost`,
+`TestATLSCheckFromYourNetworkConnectsOnlyToTheAddressGiven`,
 `TestAnAddressIsLocatedOnlyWhereInternalModeMayReach`,
 `TestANameIsAskedOfTheOperatorsResolverAlone`
 

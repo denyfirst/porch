@@ -45,6 +45,11 @@ type TransparencyFacts struct {
 	// nothing was found would read as a fault where there is none.
 	Trusted bool
 
+	// Private is true where the chain reached the operator's own
+	// certificate authority and no public root: trusted, and under no
+	// obligation to be logged, so no browser's logging policy is applied.
+	Private bool
+
 	// Checked is true when the receipts were checked against a log list
 	// whose own signature verified. Without it the counts below are silence
 	// rather than receipts that failed (R4).
@@ -76,7 +81,7 @@ type TransparencyFacts struct {
 // Chrome is the comparison with Chrome's policy, for a publicly trusted
 // certificate whose receipts were checked.
 func (f TransparencyFacts) Chrome() ChromeCT {
-	if !f.Trusted || !f.Checked {
+	if !f.Trusted || f.Private || !f.Checked {
 		return ChromeCT{}
 	}
 	return JudgeChromeCT(f.Receipts, f.Lifetime, f.ListDate)
@@ -107,6 +112,13 @@ func DescribeTransparency(f TransparencyFacts) []Note {
 		out = append(out, describeReceipts(f, total)...)
 		out = append(out, DescribeChromeCT(f.Chrome())...)
 		return append(out, LimitTransparencyReceipts.Note())
+	}
+
+	if f.Private {
+		return []Note{Observed(
+			"No transparency timestamps were found. The chain reaches your own certificate " +
+				"authority and no public root, and a certificate from a private authority is under " +
+				"no obligation to be logged.")}
 	}
 
 	if !f.Trusted {

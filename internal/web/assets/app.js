@@ -944,7 +944,7 @@ function certificate(cert, tls, issuance, stapling, report) {
   pair("Addresses", (leaf.ipAddresses || []).join(", "), "none");
 
   pair("Name match", cert.nameLine, "not checked");
-  pair("Chain", cert.chain.length + (cert.trusted ? " certificates, trusted" : " certificates, not trusted"));
+  pair("Chain", cert.chain.length + (cert.trusted ? " certificates, trusted" + (cert.trustedBy ? " by " + cert.trustedBy : "") : " certificates, not trusted"));
 
   // Each certificate above the leaf: which authority issued it, under which
   // root, and when each runs out. Composed in internal/policy, as the

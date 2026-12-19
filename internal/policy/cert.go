@@ -94,6 +94,11 @@ type LeafFacts struct {
 	// system trust store.
 	ChainTrusted bool
 
+	// PrivateAuthority is true where ChainTrusted came from the operator's
+	// own certificate authority rather than a public store: the chain is
+	// trusted, and the CA/Browser Forum's requirements do not bind it.
+	PrivateAuthority bool
+
 	// ChainComplete is false when the server sent a leaf that needs an issuer
 	// it did not provide. Some clients recover by fetching it; many do not.
 	ChainComplete bool
@@ -494,7 +499,8 @@ func GradeLeaf(f LeafFacts, now time.Time) LeafFinding {
 	// ── The serial ───────────────────────────────────────────────────
 	//
 	// Only for a chain that reaches the trust store: the requirement is the
-	// CA/Browser Forum's, and a private authority answers to whoever runs it.
+	// CA/Browser Forum's, and a private authority answers to whoever runs it,
+	// including the operator's own, which internal mode may be given.
 	//
 	// The threshold is not 64, and the arithmetic is the reason. A serial
 	// carrying 64 bits of output from a random source is uniform over
@@ -515,7 +521,7 @@ func GradeLeaf(f LeafFacts, now time.Time) LeafFinding {
 	// the rule requires a measurement before it says anything, and a serial
 	// that really is not positive is a malformed certificate reported as a
 	// note beside the others.
-	if f.ChainTrusted && f.SerialBits > 0 && f.SerialBits < 32 {
+	if f.ChainTrusted && !f.PrivateAuthority && f.SerialBits > 0 && f.SerialBits < 32 {
 		add("cert.serial-entropy", Weak,
 			"Serial number too small to be random",
 			fmt.Sprintf("The serial number is %d bits. The CA/Browser Forum has required at least 64 "+

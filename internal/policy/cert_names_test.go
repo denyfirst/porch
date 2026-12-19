@@ -298,3 +298,19 @@ func TestANameCannotCarryAnEscapeSequenceIntoAFinding(t *testing.T) {
 		}
 	}
 }
+
+// The operator's own authority, given to internal mode, makes a chain
+// trusted and leaves it private: a counter it gives is its business, as any
+// private authority's is.
+func TestACounterFromYourOwnAuthorityIsNotAccused(t *testing.T) {
+	facts := ordinaryLeaf()
+	facts.SerialBits = 8
+	facts.ChainTrusted = true
+	if !fires(facts, "cert.serial-entropy") {
+		t.Fatal("a counter under a public root is not accused, so this test proves nothing")
+	}
+	facts.PrivateAuthority = true
+	if fires(facts, "cert.serial-entropy") {
+		t.Error("a counter from your own authority is held to the CA/Browser Forum's requirement")
+	}
+}

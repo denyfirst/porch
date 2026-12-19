@@ -2,11 +2,14 @@ package inside
 
 import (
 	"context"
+	"crypto/x509"
+	"encoding/pem"
 	"errors"
 	"net/netip"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/denyfirst/porch/internal/safedial"
 )
@@ -124,5 +127,43 @@ func TestANameIsAskedOfTheOperatorsResolverAlone(t *testing.T) {
 	}
 	if len(*asked) != 0 {
 		t.Errorf("a name was looked up with no resolver set: %v", *asked)
+	}
+}
+
+// The operator's certificate authority, where one was given, is handed to
+// the check with the place it connects, and to nothing else; where none was
+// given, none is handed.
+func TestTheOperatorsAuthorityComesWithWhereTheCheckConnects(t *testing.T) {
+	f, _ := turnedOn(t, nil)
+	at, err := f.s.Locate(context.Background(), "10.0.0.9", "443")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if at.CA != nil {
+		t.Error("an authority was handed over where none was given")
+	}
+
+	now := time.Now()
+	ca := certificate(t, true, now.Add(-time.Hour), now.Add(time.Hour))
+	st, err := f.s.Check(State{On: true, Ranges: []string{"10.0.0.0/24"}, CA: ca})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.s.Save(st); err != nil {
+		t.Fatal(err)
+	}
+	at, err = f.s.Locate(context.Background(), "10.0.0.9", "443")
+	if err != nil {
+		t.Fatal(err)
+	}
+	block, _ := pem.Decode([]byte(ca))
+	cert, err := x509.ParseCertificate(block.Bytes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := x509.NewCertPool()
+	want.AddCert(cert)
+	if at.CA == nil || !at.CA.Equal(want) {
+		t.Error("the authority given is not the one handed to the check")
 	}
 }
