@@ -169,3 +169,25 @@ func TestReceiptsOnlyFromRetiredLogsSayWhy(t *testing.T) {
 		t.Errorf("the note reads %q", notes)
 	}
 }
+
+// A certificate the operator's own authority issued is trusted and private:
+// it owes no browser a receipt, so no browser's policy is applied to the
+// receipts it carries, and the note for none does not say a browser refuses
+// it.
+func TestACertificateYourAuthorityIssuedOwesNoBrowserAReceipt(t *testing.T) {
+	none := strings.Join(Texts(DescribeTransparency(TransparencyFacts{Trusted: true, Private: true})), " ")
+	if strings.Contains(none, "browsers refuse") || !strings.Contains(none, "your own certificate authority") {
+		t.Errorf("a private certificate with no receipts reads %q", none)
+	}
+
+	f := TransparencyFacts{Embedded: 1, FromLogs: 1, Trusted: true, Private: true, Checked: true, Verified: 1,
+		ListDate: "2026-10-01", Lifetime: 90 * day, Receipts: []CTReceipt{receipt("a", "Google", "usable")}}
+	public := f
+	public.Private = false
+	if !public.Chrome().Judged {
+		t.Fatal("one receipt under a public root is not judged, so this test proves nothing")
+	}
+	if f.Chrome().Judged {
+		t.Error("Chrome's policy was applied to a certificate your own authority issued")
+	}
+}

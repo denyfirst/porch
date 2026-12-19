@@ -100,6 +100,11 @@ type Report struct {
 	// would describe one problem twice.
 	Trusted bool `json:"trusted"`
 
+	// TrustedBy is "your certificate authority" where the chain was verified
+	// against the operator's own authority, given to internal mode, and no
+	// public root vouched for it; empty otherwise.
+	TrustedBy string `json:"trustedBy,omitempty"`
+
 	// HostnameMatches and InDate are the two questions "trusted" does not
 	// answer, exposed because a caller that says something reassuring about
 	// the chain has to know them.
@@ -506,6 +511,12 @@ type Options struct {
 	// control — because the question they have when revocation cannot be
 	// established is which address failed, and no count answers it.
 	ShowRevocationURLs bool
+
+	// YourAuthority says the roots given are the operator's own certificate
+	// authority, given to internal mode, and not a public store. A chain
+	// that reaches it is trusted by that authority alone, and the rules a
+	// public authority answers to are not applied to it.
+	YourAuthority bool
 }
 
 // A non-nil Roots takes the pure-Go path on every platform, so the store that
@@ -616,6 +627,13 @@ func Analyse(chain []*x509.Certificate, hostname string, now time.Time, roots *x
 		}
 	}
 
+	if opt.YourAuthority && report.Trusted {
+		report.TrustedBy = "your certificate authority"
+		report.observe("The chain was verified against your certificate authority alone, the one internal " +
+			"mode was given. No public root vouches for it, so a client that has not been given your " +
+			"authority refuses it.")
+	}
+
 	hostnameMatches := true
 	if hostname == "" {
 		report.unsettled(
@@ -631,6 +649,7 @@ func Analyse(chain []*x509.Certificate, hostname string, now time.Time, roots *x
 		HasSAN:             len(leaf.DNSNames) > 0 || len(leaf.IPAddresses) > 0,
 		SelfSigned:         selfSigned,
 		ChainTrusted:       report.Trusted,
+		PrivateAuthority:   report.TrustedBy != "",
 		ChainComplete:      chainComplete(chain, selfSigned),
 		HostnameMatches:    hostnameMatches,
 	}

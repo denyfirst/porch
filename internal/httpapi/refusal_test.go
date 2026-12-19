@@ -308,16 +308,17 @@ func TestEveryRefusalCodeCanBeProduced(t *testing.T) {
 	// not demonstrated before any of these can be reached (N6).
 	if !demo.Enabled {
 		s := New(offlineScanner(), Limits{Burst: 1000, Refill: time.Nanosecond}, nil)
-		ssh := func(body, addr string) *httptest.ResponseRecorder {
-			r := httptest.NewRequest(http.MethodPost, "/api/v1/ssh/scan", strings.NewReader(body))
+		at := func(path, body, addr string) *httptest.ResponseRecorder {
+			r := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
 			r.Header.Set("Content-Type", "application/json")
 			r.RemoteAddr = addr
 			w := httptest.NewRecorder()
 			s.ServeHTTP(w, r)
 			return w
 		}
+		ssh := func(body, addr string) *httptest.ResponseRecorder { return at("/api/v1/ssh/scan", body, addr) }
 		note(ssh(`{"target":"10.0.0.0/24","from":"network"}`, "203.0.113.60:5000"), "one_host")
-		note(postFrom(t, s, `{"target":"10.0.0.9","from":"network"}`, "203.0.113.61:5000"), "not_from_network")
+		note(at("/api/v1/web/scan", `{"target":"10.0.0.9","from":"network"}`, "203.0.113.61:5000"), "not_from_network")
 		note(ssh(`{"target":"10.0.0.9","from":"network"}`, "203.0.113.62:5000"), "no_internal_mode")
 		s.UseInternalMode(&located{err: inside.ErrOff})
 		note(ssh(`{"target":"10.0.0.9","from":"network"}`, "203.0.113.63:5000"), "internal_off")

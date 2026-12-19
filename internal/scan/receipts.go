@@ -81,6 +81,7 @@ func transparencyFor(cert *certinfo.Report, report *tlsprobe.Report) (policy.Tra
 		FromLogs:    distinctLogs(cert.Transparency.LogIDs, report.SCTLogIDs),
 		Stapled:     report.OCSPStapled,
 		Trusted:     cert.Trusted,
+		Private:     cert.TrustedBy != "",
 	}
 
 	// Whether each receipt is genuine: checked against the log list this

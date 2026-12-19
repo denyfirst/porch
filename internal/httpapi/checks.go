@@ -145,26 +145,35 @@ type refusal struct {
 
 // tlsCheck measures the handshake and the certificate behind it.
 func (s *Server) tlsCheck() check {
+	answer := func(result *scan.Result, err error) (outcome, error) {
+		if err != nil {
+			return outcome{}, err
+		}
+		return outcome{
+			verdict: result.Verdict,
+			blocked: result.TLS != nil && result.TLS.BlockedDestination,
+			body: scanResponse{
+				Result:   result,
+				Findings: result.Findings(),
+				Notes:    result.Notes(),
+			},
+			policy:   result.Policy,
+			findings: ruleIDs(result.Findings()),
+		}, nil
+	}
 	return check{
 		name:  checkTLS,
 		parse: parseTLSTarget,
 		run: func(ctx context.Context, t target) (outcome, error) {
-			result, err := s.scanner.Scan(ctx, net.JoinHostPort(t.host, t.port))
-			if err != nil {
-				return outcome{}, err
-			}
-			return outcome{
-				verdict: result.Verdict,
-				blocked: result.TLS != nil && result.TLS.BlockedDestination,
-				body: scanResponse{
-					Result:   result,
-					Findings: result.Findings(),
-					Notes:    result.Notes(),
-				},
-				policy:   result.Policy,
-				findings: ruleIDs(result.Findings()),
-			}, nil
+			return answer(s.scanner.Scan(ctx, net.JoinHostPort(t.host, t.port)))
 		},
+		// From the operator's network on 443 alone for now: one host on its
+		// one fixed port.
+		runInside: func(ctx context.Context, t target, at inside.Located) (outcome, error) {
+			return answer(s.scanner.ScanInside(ctx, t.host, scan.DefaultPort,
+				scan.Inside{Address: at.Address, Range: at.Range, Dial: at.Dial, CA: at.CA}))
+		},
+		insidePorts: []string{scan.DefaultPort},
 	}
 }
 
