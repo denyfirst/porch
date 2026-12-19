@@ -27,7 +27,7 @@ type Inside struct {
 	Dial    interface {
 		DialContext(ctx context.Context, network, address string) (net.Conn, error)
 	}
-	CA *x509.CertPool
+	CA *x509.Certificate
 }
 
 // ScanInside measures host on port from the operator's own network
@@ -83,7 +83,13 @@ func (s *Scanner) ScanInside(ctx context.Context, host, port string, in Inside) 
 	inner.Logs = nil
 	inner.Responder = nil
 	inner.Exposure = nil
-	inner.inside = &insideScan{ca: in.CA}
+	inner.inside = &insideScan{}
+	if in.CA != nil {
+		// A pool of its own, holding the operator's authority alone: never
+		// the public roots with it, so that which of them vouched can be said.
+		inner.inside.ca = x509.NewCertPool()
+		inner.inside.ca.AddCert(in.CA)
+	}
 
 	out, err := inner.scan(ctx, host, port)
 	if err != nil {

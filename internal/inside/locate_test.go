@@ -161,9 +161,7 @@ func TestTheOperatorsAuthorityComesWithWhereTheCheckConnects(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := x509.NewCertPool()
-	want.AddCert(cert)
-	if at.CA == nil || !at.CA.Equal(want) {
+	if at.CA == nil || !at.CA.Equal(cert) {
 		t.Error("the authority given is not the one handed to the check")
 	}
 }

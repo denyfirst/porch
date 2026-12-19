@@ -35,7 +35,7 @@ type Located struct {
 
 	// CA is the operator's certificate authority, trusted for this check
 	// and for nothing else; nil where none was given.
-	CA *x509.CertPool
+	CA *x509.Certificate
 }
 
 // Locate is where a check from the operator's network connects for host,
@@ -100,7 +100,7 @@ func (s *Settings) Locate(ctx context.Context, host string, ports ...string) (Lo
 		}
 	}
 
-	var ca *x509.CertPool
+	var ca *x509.Certificate
 	if st.CA != "" {
 		block, _ := pem.Decode([]byte(st.CA))
 		if block == nil {
@@ -110,8 +110,7 @@ func (s *Settings) Locate(ctx context.Context, host string, ports ...string) (Lo
 		if err != nil {
 			return Located{}, errUnreadable
 		}
-		ca = x509.NewCertPool()
-		ca.AddCert(cert)
+		ca = cert
 	}
 
 	var first error

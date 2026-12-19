@@ -17,6 +17,7 @@ import (
 	"github.com/denyfirst/porch/internal/scan"
 	"github.com/denyfirst/porch/internal/sshscan"
 	"github.com/denyfirst/porch/internal/webprobe"
+	"github.com/denyfirst/porch/internal/webscan"
 )
 
 // A check is one thing this service can be asked to measure.
@@ -53,9 +54,11 @@ type check struct {
 	// mode), at the address internal mode located and through its dialer.
 	// Nil for a check not made from there, which refuses such a request.
 	// insidePorts are the ports it dials, and the only ones its dialer
-	// allows.
-	runInside   func(context.Context, target, inside.Located) (outcome, error)
-	insidePorts []string
+	// allows. insideTarget, where set, refuses a host this check cannot take
+	// from the network before internal mode is asked anything.
+	runInside    func(context.Context, target, inside.Located) (outcome, error)
+	insidePorts  []string
+	insideTarget func(host string) *refusal
 }
 
 // target is one thing to measure, after parsing and before permission.
@@ -179,26 +182,45 @@ func (s *Server) tlsCheck() check {
 
 // webCheck measures how a site is reached over HTTP.
 func (s *Server) webCheck() check {
+	answer := func(result *webscan.Result, err error) (outcome, error) {
+		if err != nil {
+			return outcome{}, err
+		}
+		return outcome{
+			verdict:  result.Verdict,
+			policy:   result.Policy,
+			findings: ruleIDs(result.Findings),
+			blocked:  result.Observed != nil && result.Observed.BlockedDestination,
+
+			// The result is written as it is. Unlike scan.Result it
+			// already carries its findings and its notes, so there is
+			// nothing for a wrapper to add and a wrapper would only be a
+			// second place for the shape to drift.
+			body: result,
+		}, nil
+	}
 	return check{
 		name:  checkWeb,
 		parse: parseWebTarget,
 		run: func(ctx context.Context, t target) (outcome, error) {
-			result, err := s.web.Scan(ctx, t.host)
-			if err != nil {
-				return outcome{}, err
+			return answer(s.web.Scan(ctx, t.host))
+		},
+		// From the operator's network on 443 and 80, the two ports a browser
+		// opens, at the one host internal mode located.
+		runInside: func(ctx context.Context, t target, at inside.Located) (outcome, error) {
+			return answer(s.web.ScanInside(ctx, t.host,
+				webscan.Inside{Address: at.Address, Range: at.Range, Dial: at.Dial, CA: at.CA}))
+		},
+		insidePorts: []string{scan.DefaultPort, "80"},
+		// A site is read by its name, as a browser reaches it, from the
+		// network as from the internet.
+		insideTarget: func(host string) *refusal {
+			if webprobe.CheckHostname(host) != nil {
+				return &refusal{http.StatusBadRequest, "invalid_target",
+					"Reach reads a site by its name, as a browser does: give a full name such as intranet.corp. " +
+						"An address carries no name for a certificate or a cookie to be scoped to."}
 			}
-			return outcome{
-				verdict:  result.Verdict,
-				policy:   result.Policy,
-				findings: ruleIDs(result.Findings),
-				blocked:  result.Observed != nil && result.Observed.BlockedDestination,
-
-				// The result is written as it is. Unlike scan.Result it
-				// already carries its findings and its notes, so there is
-				// nothing for a wrapper to add and a wrapper would only be a
-				// second place for the shape to drift.
-				body: result,
-			}, nil
+			return nil
 		},
 	}
 }

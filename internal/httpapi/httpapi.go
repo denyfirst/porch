@@ -765,8 +765,14 @@ func (s *Server) UseInternalMode(m InternalMode) {
 func (s *Server) handleInside(w http.ResponseWriter, r *http.Request, c check, t target) {
 	if c.runInside == nil {
 		s.refuse(w, http.StatusBadRequest, "not_from_network",
-			"From your network this installation checks SSH and Transport so far. Reach follows; Mail and DNS come after research of their own.")
+			"From your network this installation checks SSH, Transport and Reach. Mail and DNS come after research of their own.")
 		return
+	}
+	if c.insideTarget != nil {
+		if refused := c.insideTarget(t.host); refused != nil {
+			s.refuse(w, refused.status, refused.code, refused.message)
+			return
+		}
 	}
 	if s.internal == nil {
 		s.refuse(w, http.StatusNotFound, "no_internal_mode",
