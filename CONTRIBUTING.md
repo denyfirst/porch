@@ -216,6 +216,7 @@ comm -23 /tmp/cited /tmp/defined     # must be empty
 | `internal/access` | closes an installation to whoever cannot sign in, with the password and the optional second factor, and holds the key its kept data is encrypted with |
 | `internal/qrcode` | draws the code an authenticator app scans when two-step sign-in is set up; Keybash's encoder, carried unchanged |
 | `internal/vault` | the reports an installation keeps, encrypted under the key that password seals |
+| `internal/inside` | internal mode's settings: the ranges it may reach, the operator's resolver and certificate authority, sealed under the same key and changed only with the password and a fresh code |
 | `internal/sshsig` | checks an SSH signature as `ssh-keygen -Y verify` does, for one key type, one hash and one key |
 | `internal/updates` | says whether a newer signed release exists, when the operator asks or daily if they chose it; installs nothing |
 | `internal/watch` | runs the four checks on every proven domain once a day while the installation is unlocked, through the API and its guards, and says through the operator's own Telegram bot or mail server that something needs looking at, never what |

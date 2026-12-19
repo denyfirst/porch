@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -194,6 +195,48 @@ func TestTheHistoryExistsOnlyBehindThePassword(t *testing.T) {
 // service, its channels and its routes are made inside the branch that makes
 // the gate and the history, under a test of the build, and nowhere else. It
 // runs only where it was made.
+// Internal mode's settings exist only behind the password, in the branch
+// that makes the gate, and only off the demonstration (N6): made beside
+// Watch, under the same test of the build, with the gate's own check for
+// the password and a fresh code (N18), and named nowhere else.
+func TestInternalModeExistsOnlyBehindThePasswordAndNotOnTheDemonstration(t *testing.T) {
+	src := repoFile(t, "cmd/porchd/main.go")
+	gate := strings.Index(src, "\t\tgate = access.NewGate(*accessFile, web.PublicPaths())\n")
+	start := strings.Index(src, "\t\tif !demo.Enabled {\n\t\t\tdir := filepath.Dir(*accessFile)\n")
+	if gate < 0 || start < gate {
+		t.Fatal("the branch that makes Watch is no longer inside the branch that makes the gate")
+	}
+	end := strings.Index(src[start:], "\n\t\t}\n")
+	if end < 0 {
+		t.Fatal("the branch is not closed where expected")
+	}
+	branch := src[start : start+end]
+	for _, want := range []string{
+		"internal := &inside.Settings{",
+		`Path:     filepath.Join(filepath.Dir(*accessFile), "internal.sealed"),`,
+		"Key:      gate.Key,",
+		"Confirm:  gate.ConfirmChange,",
+		"FactorOn: gate.FactorOn,",
+		"root.Handle(inside.Path, internal.Handler())",
+		"root.Handle(inside.Prefix, internal.Handler())",
+	} {
+		if !strings.Contains(branch, want) {
+			t.Errorf("the branch does not contain %s", want)
+		}
+	}
+	// A new password moves the settings aside with everything else the old
+	// key sealed: a new key could neither read nor change them.
+	if !slices.Contains(sealed, "internal.sealed") {
+		t.Error("a reset leaves internal mode's settings where a new key cannot open them")
+	}
+	rest := src[:start] + src[start+end:]
+	for _, never := range []string{"inside.Settings", "inside.Path", "inside.Prefix", "inside.OffPath", "ConfirmChange"} {
+		if strings.Contains(rest, never) {
+			t.Errorf("%s is named outside the branch that makes internal mode", never)
+		}
+	}
+}
+
 func TestWatchExistsOnlyBehindThePasswordAndNotOnTheDemonstration(t *testing.T) {
 	src := repoFile(t, "cmd/porchd/main.go")
 	gate := strings.Index(src, "\t\tgate = access.NewGate(*accessFile, web.PublicPaths())\n")

@@ -102,6 +102,10 @@ Served by `internal/httpapi`, `internal/access`, `internal/watch`,
 - `/api/v1/watch/names` — which domains Watch checks.
 - `/api/v1/watch/run` — a run now.
 - `/api/v1/watch/test` — a test message to every channel.
+- `/api/v1/internal` — internal mode's settings, and a change to them with
+  the password and a fresh code (self-hosted).
+- `/api/v1/internal/` — the prefix of internal mode's paths.
+- `/api/v1/internal/off` — internal mode off, with the session alone.
 - `/api/v1/updates` — whether a newer signed release exists.
 - `/api/v1/updates/` — the prefix of the update paths.
 - `/api/v1/updates/check` — asking GitHub now.
@@ -222,6 +226,12 @@ Each line names a test that holds it.
   `TestTheSetupCodeSetsTheFirstPasswordOnce` `TestASetupCodeExpires`
 - A newer release is believed only signed, in its version's namespace.
   `TestOnlyASignedListIsRead` `TestAListIsReadOnlyInItsVersionsNamespace`
+- Internal mode's settings (self-hosted, through the API for now): the
+  networks it may reach, the operator's resolver and certificate authority,
+  sealed, changed only with the password and a fresh second-factor code, and
+  turned off with the session alone. No check uses them yet.
+  `TestAChangeIsSavedOnlyWithThePasswordAndACode`
+  `TestEverySettingIsCheckedBeforeTheCodeIsSpent` `TestTurningOffNeedsOnlyTheSession`
 - Check again, under a finding: the check it came from runs again, alone, and
   the report says whether the finding is still there.
   `TestAFindingCanBeCheckedAgainByItsOwnCheck`
