@@ -45,6 +45,7 @@ import (
 	"github.com/denyfirst/porch/internal/exposure"
 	"github.com/denyfirst/porch/internal/hstspreload"
 	"github.com/denyfirst/porch/internal/httpapi"
+	"github.com/denyfirst/porch/internal/inside"
 	"github.com/denyfirst/porch/internal/leaks"
 	"github.com/denyfirst/porch/internal/nsecnames"
 	"github.com/denyfirst/porch/internal/ocspquery"
@@ -674,6 +675,20 @@ func run() int {
 			}
 			root.Handle("/api/v1/watch", watcher.Handler())
 			root.Handle("/api/v1/watch/", watcher.Handler())
+
+			// Internal mode's settings: the networks it may reach, the
+			// operator's resolver and certificate authority, sealed beside the
+			// domain list. Read with the session, widened only with the
+			// password and a fresh code (N18). Nothing reads them to dial yet
+			// (N2). Not on the demonstration (N6).
+			internal := &inside.Settings{
+				Path:     filepath.Join(filepath.Dir(*accessFile), "internal.sealed"),
+				Key:      gate.Key,
+				Confirm:  gate.ConfirmChange,
+				FactorOn: gate.FactorOn,
+			}
+			root.Handle(inside.Path, internal.Handler())
+			root.Handle(inside.Prefix, internal.Handler())
 		}
 	}
 
@@ -1467,10 +1482,11 @@ func writableFolder(dir string) error {
 }
 
 // sealed names what an installation keeps under its data key, beside the
-// access file. The same names main makes the vault with, and the second
-// factor's file: left in place, it would ask a new password for a code from a
-// seed the new key cannot open, and nobody could sign in.
-var sealed = []string{"history", "domains.sealed", access.FactorFile}
+// access file. The same names main makes the vault with, the second factor's
+// file, which left in place would ask a new password for a code from a seed
+// the new key cannot open, so nobody could sign in, and internal mode's
+// settings, which a new key could neither read nor change.
+var sealed = []string{"history", "domains.sealed", access.FactorFile, "internal.sealed"}
 
 // retireSealed moves whatever an earlier key sealed into a new folder named
 // for the date, and says where; it returns "" when there was nothing.

@@ -33,14 +33,25 @@ is nil
 
 A second dialer, `safedial.Inside`, reaches private addresses for internal
 mode, under rules of its own (N17), and refuses every dial in the
-demonstration build (N6). Nothing in porchd reaches it yet: the option that would is the subject
-of N2, and until it exists N2 holds as written.
+demonstration build (N6). Nothing in porchd dials through it yet (N2).
 
-### N2 — The HTTP service cannot be configured to reach private addresses
+### N2 — porchd reaches a private address only through internal mode
 
-*Enforced by:* the absence of any option in `internal/httpapi`
+The HTTP service has no option of its own that reaches a private address.
+The one setting that names private networks is internal mode's
+(`internal/inside`): off until it is turned on, with the password and a
+fresh second-factor code (N18), each range held to safedial's rules for a
+range and the resolver to the rules `safedial.Inside` holds every address to
+(N17). No check reads those settings yet; until one does, every check
+refuses a private address as N1 says.
 
-*Guarded by:* `TestPrivateTargetsAreRefused`
+*Enforced by:* the absence of any other option in `internal/httpapi`;
+`internal/inside` (`Settings.Check`), `safedial.CheckInsideRange`,
+`safedial.CheckInside`
+
+*Guarded by:* `TestPrivateTargetsAreRefused`, `TestInternalModeStartsOff`,
+`TestEverySettingIsCheckedBeforeTheCodeIsSpent`,
+`TestARangeIsAPrivateNetworkThisMachineSitsOn`
 
 ### N3 — Only implicit-TLS ports are dialled, and a fixed list of services that should not face the internet
 
@@ -122,6 +133,8 @@ handshakes), `internal/mailscan.readExchangerTLS` and
 
 *Guarded by:* `TestTheOrdinaryBuildIsNotADemonstration`,
 `TestTheDemonstrationHasNoInternalMode`,
+`TestTheDemonstrationHasNoInternalSettings`,
+`TestInternalModeExistsOnlyBehindThePasswordAndNotOnTheDemonstration`,
 `TestTheWebScannerRefusesAHostThisProjectDoesNotOwn`,
 `TestARefusedHostIsNeverConnectedTo`,
 `TestTheOrdinaryWebScannerIsNotADemonstration`, `TestTheWebRefusalNamesNoHost`,
@@ -905,6 +918,30 @@ to is checked, and the checked address is what is dialled.
 `TestInsideReachesOnlyDirectlyConnectedNetworks`,
 `TestInsideRefusesWhatItWasNotGiven`, `TestInsideDialsTheAddressItChecked`,
 `TestInsideNeverReachesThisServerOverTheNetwork`, `FuzzAdmitInside`
+
+### N18 — What internal mode may reach changes only with the password and a fresh code
+
+Turning internal mode on, and every change to its ranges, its resolver or
+its certificate authority, takes a live session on this installation's own
+page, the second factor turned on, the password, and a code the second
+factor accepts now and has never accepted before. A session alone is never
+enough, however new: what changes is what this machine may reach inside the
+operator's network. The settings are read and checked before the code is
+asked for, so a refused setting spends no code. Wrong answers count against
+the session as they do in "Confirm it's you", and the fifth ends it.
+Turning the mode off takes the session alone. The settings are one file,
+sealed under the data key and moved aside with the rest when the password is
+reset.
+
+*Enforced in:* `internal/access.Gate.ConfirmChange`, `internal/inside`
+(`Settings.Handler`), `cmd/porchd` (`sealed`)
+
+*Guarded by:* `TestAChangeNeedsThePasswordAndAFreshCode`,
+`TestNoSecondFactorNoChange`, `TestWrongAnswersToAChangeEndTheSession`,
+`TestAChangeIsSavedOnlyWithThePasswordAndACode`,
+`TestNoSecondFactorNoInternalMode`, `TestTurningOffNeedsOnlyTheSession`,
+`TestTheSettingsAreSealed`, `TestANewPasswordMovesWhatTheOldOneKeptAside`,
+`TestInternalModeExistsOnlyBehindThePasswordAndNotOnTheDemonstration`
 
 ## Input
 

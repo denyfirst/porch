@@ -1,0 +1,299 @@
+package inside
+
+import (
+	"bytes"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/json"
+	"encoding/pem"
+	"errors"
+	"math/big"
+	"net/http"
+	"net/http/httptest"
+	"net/netip"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/denyfirst/porch/internal/access"
+	"github.com/denyfirst/porch/internal/demo"
+)
+
+// fixture is internal mode's settings on a machine at 10.0.0.5/24 and on a
+// ULA network, with a confirmation the test answers.
+type fixture struct {
+	s       *Settings
+	h       http.Handler
+	asked   []string
+	answer  error
+	factor  bool
+	keyByte byte
+}
+
+func newFixture(t *testing.T) *fixture {
+	t.Helper()
+	if demo.Enabled {
+		t.Skip("the demonstration has no internal mode; demo_inside_test.go holds it to that")
+	}
+	f := &fixture{factor: true, keyByte: 7}
+	f.s = &Settings{
+		Path: filepath.Join(t.TempDir(), "internal.sealed"),
+		Key:  func() []byte { return bytes.Repeat([]byte{f.keyByte}, 32) },
+		Confirm: func(_ *http.Request, password, code string) error {
+			f.asked = append(f.asked, password+"/"+code)
+			return f.answer
+		},
+		FactorOn: func() (bool, error) { return f.factor, nil },
+		Networks: func() ([]netip.Prefix, error) {
+			return []netip.Prefix{netip.MustParsePrefix("10.0.0.5/24"), netip.MustParsePrefix("fd12:3456:789a:1::5/64")}, nil
+		},
+		Today: func() string { return "2026-12-19" },
+	}
+	f.h = f.s.Handler()
+	return f
+}
+
+func (f *fixture) send(method, path string, body any, site string) *httptest.ResponseRecorder {
+	var buf bytes.Buffer
+	if body != nil {
+		_ = json.NewEncoder(&buf).Encode(body)
+	}
+	r := httptest.NewRequest(method, path, &buf)
+	if body != nil {
+		r.Header.Set("Content-Type", "application/json")
+	}
+	r.Header.Set("Sec-Fetch-Site", site)
+	w := httptest.NewRecorder()
+	f.h.ServeHTTP(w, r)
+	return w
+}
+
+func errorCode(w *httptest.ResponseRecorder) string {
+	var body struct {
+		Error struct{ Code string } `json:"error"`
+	}
+	_ = json.Unmarshal(w.Body.Bytes(), &body)
+	return body.Error.Code
+}
+
+func readView(t *testing.T, w *httptest.ResponseRecorder) view {
+	t.Helper()
+	var v view
+	if w.Code != http.StatusOK || json.Unmarshal(w.Body.Bytes(), &v) != nil {
+		t.Fatalf("not the settings: %d %s", w.Code, w.Body)
+	}
+	return v
+}
+
+// certificate makes a certificate valid from notBefore to notAfter, a
+// certificate authority's or not, signed by itself.
+func certificate(t *testing.T, ca bool, notBefore, notAfter time.Time) string {
+	t.Helper()
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tmpl := &x509.Certificate{
+		SerialNumber:          big.NewInt(1),
+		Subject:               pkix.Name{CommonName: "Example Internal CA"},
+		NotBefore:             notBefore,
+		NotAfter:              notAfter,
+		BasicConstraintsValid: true,
+		IsCA:                  ca,
+	}
+	if ca {
+		tmpl.KeyUsage = x509.KeyUsageCertSign
+	}
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &key.PublicKey, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}))
+}
+
+// Internal mode starts off, with nothing listed, and only a change behind
+// the password and a code turns it on (N2): until then the settings say off
+// and name no range.
+func TestInternalModeStartsOff(t *testing.T) {
+	f := newFixture(t)
+	st, err := f.s.Load()
+	if err != nil || st.On || len(st.Ranges) != 0 {
+		t.Fatalf("a new installation's internal mode: %+v, %v", st, err)
+	}
+	v := readView(t, f.send(http.MethodGet, Path, nil, "same-origin"))
+	if v.On || len(v.Ranges) != 0 || v.Resolver != "" || v.CA != nil || !v.Factor {
+		t.Errorf("the settings read %+v", v)
+	}
+}
+
+// A change is the password and a code with the settings (N18): it is saved
+// only when both are accepted, and the settings answer with what was kept.
+func TestAChangeIsSavedOnlyWithThePasswordAndACode(t *testing.T) {
+	f := newFixture(t)
+	body := change{Password: "the password", Code: "123456", On: true, Ranges: []string{"10.0.0.0/24", "fd12:3456:789a:1::/64"}, Resolver: "10.0.0.2"}
+
+	for _, c := range []struct {
+		err    error
+		status int
+		code   string
+	}{
+		{access.ErrNotConfirmed, http.StatusUnauthorized, "wrong_confirmation"},
+		{access.ErrSessionEnded, http.StatusUnauthorized, "signed_out"},
+		{access.ErrNeedsFactor, http.StatusConflict, "factor_required"},
+		{access.ErrTooMany, http.StatusTooManyRequests, "rate_limited"},
+		{access.ErrBusy, http.StatusServiceUnavailable, "busy"},
+		{access.ErrSignedOut, http.StatusUnauthorized, "sign_in"},
+		{access.ErrCrossSite, http.StatusForbidden, "cross_site"},
+		{errors.New("disk"), http.StatusInternalServerError, "unavailable"},
+	} {
+		f.answer = c.err
+		w := f.send(http.MethodPut, Path, body, "same-origin")
+		if w.Code != c.status || errorCode(w) != c.code {
+			t.Errorf("%v: %d %s, want %d %s", c.err, w.Code, errorCode(w), c.status, c.code)
+		}
+		if st, _ := f.s.Load(); st.On || len(st.Ranges) != 0 {
+			t.Fatalf("a refused change was saved: %+v", st)
+		}
+	}
+	if w := func() *httptest.ResponseRecorder {
+		f.answer = access.ErrSessionEnded
+		return f.send(http.MethodPut, Path, body, "same-origin")
+	}(); !strings.Contains(w.Header().Get("Set-Cookie"), "Max-Age=0") {
+		t.Error("the session that ended was not told to forget its cookie")
+	}
+
+	f.answer = nil
+	f.asked = nil
+	v := readView(t, f.send(http.MethodPut, Path, body, "same-origin"))
+	if len(f.asked) != 1 || f.asked[0] != "the password/123456" {
+		t.Errorf("the password and the code were asked as %v", f.asked)
+	}
+	if !v.On || strings.Join(v.Ranges, " ") != "10.0.0.0/24 fd12:3456:789a:1::/64" || v.Resolver != "10.0.0.2" || v.Changed != "2026-12-19" {
+		t.Errorf("the change was kept as %+v", v)
+	}
+}
+
+// Every setting is checked before the code is asked for, so a range this
+// machine cannot reach is said without spending a code, and nothing is
+// saved: a range written as an address, a public range, one off this
+// machine's networks, one wider than the network it sits in, one on the
+// never list, a resolver that is this machine or outside the ranges, the
+// mode on with nothing to reach, too many ranges, and a certificate that is
+// not one certificate authority's, within its dates.
+func TestEverySettingIsCheckedBeforeTheCodeIsSpent(t *testing.T) {
+	f := newFixture(t)
+	now := time.Now()
+	ranges := func(n int) []string {
+		var out []string
+		for i := range n {
+			out = append(out, netip.PrefixFrom(netip.AddrFrom4([4]byte{10, 0, 0, byte(i * 8)}), 29).String())
+		}
+		return out
+	}
+	for _, c := range []struct {
+		name string
+		body change
+		says string
+	}{
+		{"an address, not a network", change{Ranges: []string{"10.0.0.5/24"}}, "10.0.0.0/24"},
+		{"not a range", change{Ranges: []string{"intranet"}}, "not a range"},
+		{"a public range", change{Ranges: []string{"8.8.8.0/24"}}, "not a private range"},
+		{"off this machine's networks", change{Ranges: []string{"10.1.0.0/24"}}, "directly connected"},
+		{"wider than this machine's network", change{Ranges: []string{"10.0.0.0/8"}}, "directly connected"},
+		{"on the never list", change{Ranges: []string{"fd00:ec2::254/128"}}, "never list"},
+		{"link-local", change{Ranges: []string{"169.254.0.0/16"}}, "not a private range"},
+		{"a resolver that is this machine", change{Ranges: []string{"10.0.0.0/24"}, Resolver: "10.0.0.5"}, "own address"},
+		{"a resolver outside the ranges", change{Ranges: []string{"10.0.0.0/25"}, Resolver: "10.0.0.200"}, "outside the ranges"},
+		{"a resolver that is a name", change{Ranges: []string{"10.0.0.0/24"}, Resolver: "dns.corp"}, "not an address"},
+		{"on with nothing to reach", change{On: true}, "needs a range"},
+		{"too many ranges", change{Ranges: ranges(MaxRanges + 1)}, "at most"},
+		{"not a certificate", change{Ranges: []string{"10.0.0.0/24"}, CA: "hello"}, "PEM"},
+		{"not a certificate authority's", change{Ranges: []string{"10.0.0.0/24"}, CA: certificate(t, false, now.Add(-time.Hour), now.Add(time.Hour))}, "not a certificate authority"},
+		{"run out", change{Ranges: []string{"10.0.0.0/24"}, CA: certificate(t, true, now.Add(-48*time.Hour), now.Add(-24*time.Hour))}, "not now"},
+		{"two certificates", change{Ranges: []string{"10.0.0.0/24"}, CA: certificate(t, true, now.Add(-time.Hour), now.Add(time.Hour)) + certificate(t, true, now.Add(-time.Hour), now.Add(time.Hour))}, "one certificate"},
+	} {
+		f.asked = nil
+		c.body.Password, c.body.Code = "the password", "123456"
+		w := f.send(http.MethodPut, Path, c.body, "same-origin")
+		var body struct {
+			Error struct{ Code, Message string } `json:"error"`
+		}
+		_ = json.Unmarshal(w.Body.Bytes(), &body)
+		if w.Code != http.StatusBadRequest || body.Error.Code != "invalid_settings" || !strings.Contains(body.Error.Message, c.says) {
+			t.Errorf("%s: %d %s %q, want a refusal saying %q", c.name, w.Code, body.Error.Code, body.Error.Message, c.says)
+		}
+		if len(f.asked) != 0 {
+			t.Errorf("%s: the code was asked for before the settings were read", c.name)
+		}
+	}
+	if st, _ := f.s.Load(); st.On || len(st.Ranges) != 0 {
+		t.Errorf("a refused change was saved: %+v", st)
+	}
+}
+
+// Without the second factor nothing can be changed, and the page is told
+// so before any code is asked for.
+func TestNoSecondFactorNoInternalMode(t *testing.T) {
+	f := newFixture(t)
+	f.factor = false
+	w := f.send(http.MethodPut, Path, change{Password: "p", Code: "123456", On: true, Ranges: []string{"10.0.0.0/24"}}, "same-origin")
+	if w.Code != http.StatusConflict || errorCode(w) != "factor_required" || len(f.asked) != 0 {
+		t.Errorf("a change without a second factor: %d %s, asked %v", w.Code, errorCode(w), f.asked)
+	}
+	if v := readView(t, f.send(http.MethodGet, Path, nil, "same-origin")); v.Factor {
+		t.Error("the settings say the second factor is on")
+	}
+}
+
+// Turning internal mode off takes the session alone, keeps the ranges for
+// turning it on again, and is refused from another site's page; turning it
+// on again takes the password and a code.
+func TestTurningOffNeedsOnlyTheSession(t *testing.T) {
+	f := newFixture(t)
+	readView(t, f.send(http.MethodPut, Path, change{Password: "p", Code: "1", On: true, Ranges: []string{"10.0.0.0/24"}}, "same-origin"))
+	f.asked = nil
+
+	if w := f.send(http.MethodPost, OffPath, nil, "cross-site"); errorCode(w) != "cross_site" {
+		t.Errorf("another site's page turned it off: %d %s", w.Code, w.Body)
+	}
+	v := readView(t, f.send(http.MethodPost, OffPath, nil, "same-origin"))
+	if v.On || strings.Join(v.Ranges, " ") != "10.0.0.0/24" || len(f.asked) != 0 {
+		t.Errorf("off: %+v, asked %v", v, f.asked)
+	}
+	if w := f.send(http.MethodPut, Path, change{On: true, Ranges: []string{"10.0.0.0/24"}}, "cross-site"); errorCode(w) != "cross_site" {
+		t.Errorf("another site's page sent a change: %d %s", w.Code, w.Body)
+	}
+}
+
+// The settings are one file, readable by this user alone, that says nothing
+// in the clear and opens under no other key.
+func TestTheSettingsAreSealed(t *testing.T) {
+	f := newFixture(t)
+	ca := certificate(t, true, time.Now().Add(-time.Hour), time.Now().Add(time.Hour))
+	v := readView(t, f.send(http.MethodPut, Path, change{Password: "p", Code: "1", On: true, Ranges: []string{"10.0.0.0/24"}, Resolver: "10.0.0.2", CA: ca}, "same-origin"))
+	if v.CA == nil || !strings.HasPrefix(v.CA.Fingerprint, "SHA-256 ") || v.CA.Subject != "CN=Example Internal CA" {
+		t.Errorf("the certificate authority reads %+v", v.CA)
+	}
+	info, err := os.Stat(f.s.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode().Perm() != 0o600 {
+		t.Errorf("the settings are %v", info.Mode().Perm())
+	}
+	raw, _ := os.ReadFile(f.s.Path)
+	for _, clear := range []string{"10.0.0", "ranges", "CERTIFICATE", "resolver"} {
+		if bytes.Contains(raw, []byte(clear)) {
+			t.Errorf("the sealed settings carry %q in the clear", clear)
+		}
+	}
+	f.keyByte = 8
+	if _, err := f.s.Load(); err == nil {
+		t.Error("the settings opened under another key")
+	}
+}
