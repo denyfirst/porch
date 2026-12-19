@@ -198,7 +198,7 @@ comm -23 /tmp/cited /tmp/defined     # must be empty
 | `internal/verify` | which domains a deployment has been shown control of (N9) |
 | `internal/challenge` | fetches the file half of that proof, and nothing else |
 | `internal/exclusion` | names no deployment scans, whoever asks (N8) |
-| `internal/safedial` | refuses private, loopback and reserved destinations |
+| `internal/safedial` | refuses private, loopback and reserved destinations; `Inside`, internal mode's dialer, reaches private ones only inside the operator's ranges |
 | `internal/truststore` | which store decides the word "trusted", for both checks (R7) |
 | `internal/rootstores` | Mozilla's, Chrome's, Microsoft's and Apple's root stores, carried and named beside the verdict (R7) |
 | `internal/crl` | reads the revocation list a certificate names (N11) |
