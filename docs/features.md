@@ -226,13 +226,15 @@ Each line names a test that holds it.
   `TestTheSetupCodeSetsTheFirstPasswordOnce` `TestASetupCodeExpires`
 - A newer release is believed only signed, in its version's namespace.
   `TestOnlyASignedListIsRead` `TestAListIsReadOnlyInItsVersionsNamespace`
-- Internal mode's settings (self-hosted, through the API for now): the
-  networks it may reach, the operator's resolver and certificate authority,
+- Internal mode's settings (self-hosted, under This installation): the
+  networks it may reach, offered from those this server sits on, the
+  operator's resolver and certificate authority, shown by its fingerprint,
   sealed, changed only with the password and a fresh second-factor code, and
-  turned off with the session alone. SSH, Transport and Reach are the checks
-  that use them.
+  turned off with the session alone. The page names what is never reached.
+  SSH, Transport and Reach are the checks that use them.
   `TestAChangeIsSavedOnlyWithThePasswordAndACode`
   `TestEverySettingIsCheckedBeforeTheCodeIsSpent` `TestTurningOffNeedsOnlyTheSession`
+  `TestAChangeKeepsTheAuthorityWithoutSendingIt` `TestThePageNamesTheNeverListTheDialerHolds`
 - SSH from your network (self-hosted, through the API for now): one host by
   address or by a name the operator's resolver answers, read through internal
   mode's dialer at the address it located, the report saying so and in which

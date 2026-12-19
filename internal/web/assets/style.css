@@ -3708,6 +3708,76 @@ main > .band:last-child { border-bottom: 0; }
 
 .update-status:empty { display: none; }
 
+/*
+  Checks from your network, under This installation: the state as a list of
+  facts like the panels around it, then the form that changes it, ruled off
+  below them and held to the measure the other forms keep. Every part the
+  script hides stays hidden whatever its own display says.
+*/
+.internal-panel [hidden] { display: none; }
+
+.internal-panel .internal-lead {
+  max-width: var(--measure);
+  margin-bottom: 0.9rem;
+  font-size: 0.88rem;
+  color: var(--ink-soft);
+}
+
+.internal-panel .state-grid code { overflow-wrap: anywhere; }
+
+.internal-factor {
+  margin-top: 0.9rem;
+  font-size: 0.88rem;
+  color: var(--ink-soft);
+}
+
+.internal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 1rem;
+}
+
+.internal-form {
+  display: grid;
+  gap: 1.2rem;
+  max-width: var(--measure);
+  margin-top: 1.2rem;
+  padding-top: 1.2rem;
+  border-top: 1px solid var(--rule);
+}
+
+.internal-form .internal-actions { margin-top: 0; }
+
+.internal-offer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.5rem;
+  margin: 0.6rem 0 0;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+}
+
+.internal-offer > span {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.internal-add { font-family: var(--mono); font-weight: 500; }
+
+.internal-keep {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  margin-bottom: 0.6rem;
+  font-size: 0.88rem;
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+
 .update-toggle {
   display: flex;
   align-items: center;
