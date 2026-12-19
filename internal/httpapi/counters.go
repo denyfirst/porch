@@ -55,6 +55,17 @@ var refusalCodes = []string{
 	// a scan count.
 	"not_verified", // a domain this deployment has not been shown control of
 
+	// Checks from the operator's own network (internal mode), on an
+	// installation behind its password. A figure rising here is the
+	// operator asking for something the mode will not do, which is the
+	// sentence a settings page that is not explaining itself would leave.
+	"one_host",             // a range where one host is asked (N19)
+	"not_from_network",     // a check not made from the operator's network
+	"no_internal_mode",     // an installation without internal mode
+	"internal_off",         // internal mode turned off
+	"locked",               // nobody has signed in since the start
+	"outside_your_network", // a host internal mode may not reach
+
 	// The inventory's own refusals, and the mail check's bound on selectors.
 	//
 	// All six were answered through refuse and none was in this list, so every

@@ -1,0 +1,168 @@
+package httpapi
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"net/netip"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/denyfirst/porch/internal/demo"
+	"github.com/denyfirst/porch/internal/inside"
+)
+
+// located is internal mode answering every host with one place to connect,
+// or with an error, and recording what it was asked.
+type located struct {
+	mu     sync.Mutex
+	asked  []string
+	ports  []string
+	at     inside.Located
+	err    error
+	dialed []string
+}
+
+func (l *located) Locate(_ context.Context, host string, ports ...string) (inside.Located, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.asked = append(l.asked, host)
+	l.ports = ports
+	if l.err != nil {
+		return inside.Located{}, l.err
+	}
+	at := l.at
+	at.Dial = l
+	return at, nil
+}
+
+// DialContext records the address dialled and opens nothing.
+func (l *located) DialContext(_ context.Context, _, address string) (net.Conn, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.dialed = append(l.dialed, address)
+	return nil, errors.New("connection refused")
+}
+
+// kept records what the history was given.
+type kept struct {
+	check, target string
+	report        []byte
+}
+
+func (k *kept) Keep(check, target, _, _ string, report []byte) error {
+	k.check, k.target, k.report = check, target, report
+	return nil
+}
+
+func fromNetwork(t *testing.T) (*Server, *located, *kept) {
+	t.Helper()
+	if demo.Enabled {
+		t.Skip("the demonstration has no internal mode; the refusal is held under the tag")
+	}
+	s := New(offlineScanner(), Limits{Burst: 1000, Refill: time.Nanosecond}, nil)
+	l := &located{at: inside.Located{
+		Address: netip.MustParseAddr("10.0.0.9"),
+		Range:   netip.MustParsePrefix("10.0.0.0/24"),
+	}}
+	k := &kept{}
+	s.UseInternalMode(l)
+	s.KeepReports(k)
+	return s, l, k
+}
+
+func ask(s *Server, path, body string) *httptest.ResponseRecorder {
+	r := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
+	r.Header.Set("Content-Type", "application/json")
+	r.RemoteAddr = "203.0.113.70:5000"
+	w := httptest.NewRecorder()
+	s.ServeHTTP(w, r)
+	return w
+}
+
+// A check from the operator's own network names one host (N19): a range is
+// refused as one before internal mode is asked anything, and nothing is
+// dialled.
+func TestACheckFromYourNetworkAsksOneHost(t *testing.T) {
+	s, l, _ := fromNetwork(t)
+	for _, target := range []string{"10.0.0.0/24", "10.0.0.9/32", "fd12::/64", "intranet.corp/0"} {
+		w := ask(s, "/api/v1/ssh/scan", `{"target":"`+target+`","from":"network"}`)
+		if errorCode(t, w) != "one_host" {
+			t.Errorf("%s: %d %s", target, w.Code, w.Body)
+		}
+	}
+	if len(l.asked) != 0 || len(l.dialed) != 0 {
+		t.Errorf("a range reached internal mode: asked %v, dialled %v", l.asked, l.dialed)
+	}
+}
+
+// From the operator's network this installation checks SSH so far: every
+// other check refuses such a request before internal mode is asked, and a
+// word other than internet or network is refused rather than read as the
+// default. A proof of control is never asked from the network.
+func TestOnlySSHIsCheckedFromYourNetworkSoFar(t *testing.T) {
+	s, l, _ := fromNetwork(t)
+	for _, path := range []string{"/api/v1/scan", "/api/v1/web/scan", "/api/v1/mail/scan", "/api/v1/dns/scan"} {
+		if w := ask(s, path, `{"target":"10.0.0.9","from":"network"}`); errorCode(t, w) != "not_from_network" {
+			t.Errorf("%s from the network: %d %s", path, w.Code, w.Body)
+		}
+	}
+	if w := ask(s, "/api/v1/ssh/scan", `{"target":"10.0.0.9","from":"elsewhere"}`); errorCode(t, w) != "bad_request" {
+		t.Errorf("an unknown from: %d %s", w.Code, w.Body)
+	}
+	if w := ask(s, "/api/v1/verify", `{"target":"10.0.0.9","from":"network"}`); w.Code != http.StatusBadRequest {
+		t.Errorf("a proof from the network: %d %s", w.Code, w.Body)
+	}
+	if len(l.asked) != 0 {
+		t.Errorf("internal mode was asked about %v", l.asked)
+	}
+}
+
+// An SSH check from the operator's network connects to the address internal
+// mode located, on port 22, through internal mode's dialer, and to nothing
+// else; the report says where it was asked from and in which range, does
+// not ask public DNS for fingerprints, and is kept in History like any.
+func TestAnSSHCheckFromYourNetworkConnectsOnlyWhereInternalModeSays(t *testing.T) {
+	s, l, k := fromNetwork(t)
+	w := ask(s, "/api/v1/ssh/scan", `{"target":"Intranet.Corp.","from":"network"}`)
+	if w.Code != http.StatusOK {
+		t.Fatalf("the check: %d %s", w.Code, w.Body)
+	}
+	if strings.Join(l.asked, " ") != "intranet.corp" || strings.Join(l.ports, " ") != "22" {
+		t.Errorf("internal mode was asked about %v on %v", l.asked, l.ports)
+	}
+	if strings.Join(l.dialed, " ") != "10.0.0.9:22" {
+		t.Errorf("dialled %v, want the located address on port 22 alone", l.dialed)
+	}
+
+	var got struct {
+		Host     string `json:"host"`
+		Observed struct {
+			From        string `json:"from"`
+			Range       string `json:"range"`
+			SSHFPRead   bool   `json:"sshfpRead"`
+			SSHFPReason string `json:"sshfpReason"`
+			Rows        []struct{ Label, Value string }
+		} `json:"observed"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.Host != "intranet.corp" || got.Observed.From != "network" || got.Observed.Range != "10.0.0.0/24" {
+		t.Errorf("the report says %+v", got)
+	}
+	if got.Observed.SSHFPRead || !strings.Contains(got.Observed.SSHFPReason, "not asked from your network") {
+		t.Errorf("fingerprints: read %v, %q", got.Observed.SSHFPRead, got.Observed.SSHFPReason)
+	}
+	if len(got.Observed.Rows) == 0 || got.Observed.Rows[0].Label != "Checked from" || got.Observed.Rows[0].Value != "your network, inside 10.0.0.0/24" {
+		t.Errorf("the first row is %+v", got.Observed.Rows)
+	}
+	if k.check != "ssh" || k.target != "intranet.corp" || !strings.Contains(string(k.report), `"from":"network"`) {
+		t.Errorf("History kept %s %s %.80s", k.check, k.target, k.report)
+	}
+}

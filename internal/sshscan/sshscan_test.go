@@ -12,6 +12,7 @@ import (
 	"errors"
 	"math/big"
 	"net"
+	"net/netip"
 	"strings"
 	"sync"
 	"testing"
@@ -495,5 +496,45 @@ func TestTheDefaultDiallerReachesOnlyPort22OnPublicAddresses(t *testing.T) {
 		if _, err := d.DialContext(context.Background(), "tcp", address); !errors.Is(err, safedial.ErrBlocked) {
 			t.Errorf("%s: %v, want it refused before anything is sent", address, err)
 		}
+	}
+}
+
+// From the operator's own network a server is read whole through the dialer
+// internal mode hands over, at the address it located and nowhere else, and
+// DNS is not asked for fingerprints: a host on a private network has none
+// in public DNS, and asking would name it outside. The report says where it
+// was asked from, and in which range, before anything else.
+func TestAServerOnYourNetworkIsReadThroughTheDialerGiven(t *testing.T) {
+	f := newFake(t)
+	dial := listen(t, f)
+	dns := &fakeSSHFP{answer: dnsclient.SSHFPAnswer{Existed: true}}
+	s := &Scanner{Resolver: dns}
+	res, err := s.ScanInside(context.Background(), "intranet.corp", Inside{
+		Address: netip.MustParseAddr("10.0.0.9"),
+		Range:   netip.MustParsePrefix("10.0.0.0/24"),
+		Dial:    dial,
+	})
+	if err != nil {
+		t.Fatalf("ScanInside: %v", err)
+	}
+	if strings.Join(dial.asked, " ") != "10.0.0.9:22" {
+		t.Errorf("dialled %v, want the located address on port 22 alone", dial.asked)
+	}
+	if len(dns.asked) != 0 {
+		t.Errorf("DNS was asked about %v", dns.asked)
+	}
+	o := res.Observed
+	if res.Host != "intranet.corp" || o.From != "network" || o.Range != "10.0.0.0/24" || !o.Reached || o.HostKey == nil {
+		t.Errorf("the server was not read whole from your network: host %q, %+v", res.Host, o)
+	}
+	if o.SSHFPRead || !strings.Contains(o.SSHFPReason, "not asked from your network") {
+		t.Errorf("fingerprints: read %v, %q", o.SSHFPRead, o.SSHFPReason)
+	}
+	if len(o.Rows) == 0 || o.Rows[0] != (policy.SSHRow{Label: "Checked from", Value: "your network, inside 10.0.0.0/24"}) {
+		t.Errorf("the first row is %+v", o.Rows)
+	}
+
+	if _, err := s.ScanInside(context.Background(), "intranet.corp", Inside{Range: netip.MustParsePrefix("10.0.0.0/24"), Dial: dial}); err == nil {
+		t.Error("a check from your network ran without an address")
 	}
 }

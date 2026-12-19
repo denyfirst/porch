@@ -4,12 +4,14 @@ import (
 	"context"
 	"net"
 	"net/http"
+	"net/netip"
 	"strconv"
 	"strings"
 
 	"github.com/denyfirst/porch/internal/demo"
 	"github.com/denyfirst/porch/internal/dkim"
 	"github.com/denyfirst/porch/internal/dnsscan"
+	"github.com/denyfirst/porch/internal/inside"
 	"github.com/denyfirst/porch/internal/mailscan"
 	"github.com/denyfirst/porch/internal/policy"
 	"github.com/denyfirst/porch/internal/scan"
@@ -46,6 +48,14 @@ type check struct {
 
 	// run performs the measurement.
 	run func(context.Context, target) (outcome, error)
+
+	// runInside performs it from the operator's own network (internal
+	// mode), at the address internal mode located and through its dialer.
+	// Nil for a check not made from there, which refuses such a request.
+	// insidePorts are the ports it dials, and the only ones its dialer
+	// allows.
+	runInside   func(context.Context, target, inside.Located) (outcome, error)
+	insidePorts []string
 }
 
 // target is one thing to measure, after parsing and before permission.
@@ -72,6 +82,10 @@ type target struct {
 	// mail check takes them; every other check refuses one rather than
 	// dropping it.
 	selectors []string
+
+	// from is policy.FromNetwork for a check from the operator's own
+	// network, and empty for one from the internet.
+	from string
 
 	// scope is the second dimension of the per-target budget.
 	//
@@ -431,22 +445,49 @@ func parseDNSTarget(raw string) (target, *refusal) {
 // One connection to port 22, through the same chain of guards as the rest,
 // closed after the first half of one key exchange (internal/sshscan).
 func (s *Server) sshCheck() check {
+	answer := func(result *sshscan.Result, err error) (outcome, error) {
+		if err != nil {
+			return outcome{}, err
+		}
+		return outcome{
+			verdict:  result.Verdict,
+			policy:   result.Policy,
+			findings: ruleIDs(result.Findings),
+			body:     result,
+		}, nil
+	}
 	return check{
 		name:  checkSSH,
 		parse: parseSSHTarget,
 		run: func(ctx context.Context, t target) (outcome, error) {
-			result, err := s.ssh.Scan(ctx, t.host)
-			if err != nil {
-				return outcome{}, err
-			}
-			return outcome{
-				verdict:  result.Verdict,
-				policy:   result.Policy,
-				findings: ruleIDs(result.Findings),
-				body:     result,
-			}, nil
+			return answer(s.ssh.Scan(ctx, t.host))
 		},
+		runInside: func(ctx context.Context, t target, at inside.Located) (outcome, error) {
+			return answer(s.ssh.ScanInside(ctx, t.host, sshscan.Inside{Address: at.Address, Range: at.Range, Dial: at.Dial}))
+		},
+		insidePorts: []string{strconv.Itoa(sshscan.Port)},
 	}
+}
+
+// parseInsideTarget takes what a check from the operator's own network is
+// asked about: one host, as an address or a name, with no port, path or
+// scheme. A range is refused before anything is asked (N19): a check names
+// one host, and nothing here walks a range.
+func parseInsideTarget(raw string) (target, *refusal) {
+	host := strings.ToLower(strings.TrimSuffix(strings.TrimSpace(raw), "."))
+	if strings.Contains(host, "/") {
+		return target{}, &refusal{http.StatusBadRequest, "one_host",
+			"A check from your network asks one host, never a range. Name the host, by its address or its name."}
+	}
+	if addr, err := netip.ParseAddr(host); err == nil && addr.Zone() == "" {
+		return target{host: addr.Unmap().String(), from: policy.FromNetwork}, nil
+	}
+	if host == "" || len(host) > 253 || strings.Trim(host, "abcdefghijklmnopqrstuvwxyz0123456789.-") != "" ||
+		strings.HasPrefix(host, ".") || strings.Contains(host, "..") {
+		return target{}, &refusal{http.StatusBadRequest, "invalid_target",
+			"Name one host on your network: an address such as 10.0.0.9, or a name such as intranet.corp. No port, path or scheme."}
+	}
+	return target{host: host, from: policy.FromNetwork}, nil
 }
 
 // parseSSHTarget takes a host name: the domain, or a host under it, with no

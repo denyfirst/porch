@@ -67,6 +67,7 @@ import (
 	"github.com/denyfirst/porch/internal/dnsnames"
 	"github.com/denyfirst/porch/internal/dnsscan"
 	"github.com/denyfirst/porch/internal/exclusion"
+	"github.com/denyfirst/porch/internal/inside"
 	"github.com/denyfirst/porch/internal/knownnames"
 	"github.com/denyfirst/porch/internal/liveness"
 	"github.com/denyfirst/porch/internal/mailscan"
@@ -218,6 +219,9 @@ type Server struct {
 	ssh    *sshscan.Scanner
 	limits Limits
 	rate   *limiter
+
+	// internal is internal mode, where this installation has one.
+	internal InternalMode
 
 	// reads limits the endpoints that do no scanning. Kept apart from rate
 	// so that polling a health check can never consume a scan allowance, or
@@ -591,6 +595,12 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 type scanRequest struct {
 	Target string `json:"target"`
 
+	// From is where the check is made from: "internet", the default, or
+	// "network", the operator's own network through internal mode, on an
+	// installation that has it turned on. Any other word is refused rather
+	// than read as the default.
+	From string `json:"from,omitempty"`
+
 	// Ranges are address ranges the caller says are theirs, read for the names
 	// their reverse records answer to. Only the inventory takes them, and only
 	// where the caller is the person who runs this installation: a check that
@@ -714,6 +724,13 @@ func (s *Server) handleScan(w http.ResponseWriter, r *http.Request, c check) {
 		}
 	}
 
+	// From the operator's own network: its own branch, which never answers
+	// from a kept copy and never reaches anything but the one host.
+	if t.from == policy.FromNetwork {
+		s.handleInside(w, r, c, t)
+		return
+	}
+
 	host := t.host
 
 	ctx, cancel := context.WithTimeout(r.Context(), s.limits.RequestTimeout)
@@ -726,6 +743,65 @@ func (s *Server) handleScan(w http.ResponseWriter, r *http.Request, c check) {
 		return
 	}
 	s.runCheck(ctx, w, c, t, host)
+}
+
+// InternalMode is internal mode as the checks read it
+// (internal/inside.Settings): where a check from the operator's own network
+// connects for one host, on the check's ports, or why it may not.
+type InternalMode interface {
+	Locate(ctx context.Context, host string, ports ...string) (inside.Located, error)
+}
+
+// UseInternalMode lets checks be made from the operator's own network. Only
+// an installation behind its password is given one, never the
+// demonstration (N6); without one, every such request is refused.
+func (s *Server) UseInternalMode(m InternalMode) {
+	s.internal = m
+}
+
+// handleInside runs a check from the operator's own network: located first,
+// so the address and the range that admits it are fixed before anything is
+// sent, then through the same slot, budget and history as every check.
+func (s *Server) handleInside(w http.ResponseWriter, r *http.Request, c check, t target) {
+	if c.runInside == nil {
+		s.refuse(w, http.StatusBadRequest, "not_from_network",
+			"From your network this installation checks SSH so far. Transport and Reach follow; Mail and DNS come after research of their own.")
+		return
+	}
+	if s.internal == nil {
+		s.refuse(w, http.StatusNotFound, "no_internal_mode",
+			"This installation has no internal mode: it exists only behind the password.")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), s.limits.RequestTimeout)
+	defer cancel()
+
+	at, err := s.internal.Locate(ctx, t.host, c.insidePorts...)
+	switch {
+	case err == nil:
+	case errors.Is(err, inside.ErrOff):
+		s.refuse(w, http.StatusConflict, "internal_off",
+			"Internal mode is off. Turn it on, with the password and a code, to check from your network.")
+		return
+	case errors.Is(err, inside.ErrLocked):
+		s.refuse(w, http.StatusServiceUnavailable, "locked",
+			"Sign in again: this installation was restarted and its key is not open.")
+		return
+	case errors.Is(err, inside.ErrDemonstration):
+		s.refuse(w, http.StatusForbidden, "not_demonstrated",
+			"This deployment checks only from the internet.")
+		return
+	default:
+		s.refuse(w, http.StatusForbidden, "outside_your_network", err.Error())
+		return
+	}
+
+	t.scope = c.insidePorts[0]
+	from := c
+	from.run = func(ctx context.Context, t target) (outcome, error) {
+		return c.runInside(ctx, t, at)
+	}
+	s.runCheck(ctx, w, from, t, t.host)
 }
 
 // admit walks every guard a request meets before any work is done for it, and
@@ -846,7 +922,27 @@ func (s *Server) admit(w http.ResponseWriter, r *http.Request, parse func(string
 	//
 	// Validity before permission, so that somebody who mistyped is told they
 	// mistyped rather than told this deployment does not do that (N6).
-	t, refused := parse(req.Target)
+	//
+	// From the operator's own network a target is one host by address or by
+	// name, which the checks' own parsers refuse, so it has a parser of its
+	// own; the demonstration has no internal mode at all (N6).
+	var t target
+	var refused *refusal
+	switch req.From {
+	case "", "internet":
+		t, refused = parse(req.Target)
+	case policy.FromNetwork:
+		if demo.Enabled {
+			s.refuse(w, http.StatusForbidden, "not_demonstrated",
+				"This deployment checks only from the internet. Checks from your own network are made by an installation of your own.")
+			return target{}, false
+		}
+		t, refused = parseInsideTarget(req.Target)
+	default:
+		s.refuse(w, http.StatusBadRequest, "bad_request",
+			"\"from\" is \"internet\" or \"network\".")
+		return target{}, false
+	}
 	if refused != nil {
 		s.refuse(w, refused.status, refused.code, refused.message)
 		return target{}, false

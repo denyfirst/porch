@@ -31,6 +31,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"net"
+	"net/netip"
 	"strconv"
 	"strings"
 	"syscall"
@@ -163,8 +164,47 @@ func (s *Scanner) Scan(ctx context.Context, host string) (*Result, error) {
 	}
 
 	facts := policy.SSHFacts{Host: host, Port: Port, Policy: policy.SSHVersion}
-	s.readServer(ctx, host, &facts)
+	s.readServer(ctx, s.dialer(), host, &facts)
 	s.readSSHFP(ctx, host, &facts)
+	return s.result(host, facts, started), nil
+}
+
+// Inside is how a check from the operator's own network is made: the
+// address it connects to, already admitted by internal mode's rules, the
+// range that admitted it, and the dialer that holds the connection to those
+// rules again (safedial.Inside).
+type Inside struct {
+	Address netip.Addr
+	Range   netip.Prefix
+	Dial    Dialer
+}
+
+// ScanInside reads one host on the operator's own network (internal mode).
+//
+// host is the name or address the operator gave, for the report. The
+// connection goes to in.Address and nowhere else, through in.Dial. The
+// sources of authority Scan asks are not asked: the operator's ranges are
+// the authority here (N2), and a host inside them is in no public list. Nor
+// is DNS asked for fingerprints: a host on a private network has none in
+// public DNS, and asking would name it outside.
+func (s *Scanner) ScanInside(ctx context.Context, host string, in Inside) (*Result, error) {
+	started := s.now()
+	if !in.Address.IsValid() || in.Dial == nil {
+		return nil, errors.New("a check from your network needs an address and its dialer")
+	}
+	facts := policy.SSHFacts{
+		Host:   host,
+		Port:   Port,
+		Policy: policy.SSHVersion,
+		From:   policy.FromNetwork,
+		Range:  in.Range.String(),
+	}
+	s.readServer(ctx, in.Dial, in.Address.String(), &facts)
+	facts.SSHFPReason = "not asked from your network: a host on it has no fingerprints in public DNS, and asking would name it outside"
+	return s.result(host, facts, started), nil
+}
+
+func (s *Scanner) result(host string, facts policy.SSHFacts, started time.Time) *Result {
 	facts.PostQuantum, facts.PostQuantumLine = policy.SSHPostQuantumOffer(facts)
 	facts.Rows = policy.SSHRows(facts)
 
@@ -178,7 +218,7 @@ func (s *Scanner) Scan(ctx context.Context, host string) (*Result, error) {
 		Withheld: graded.Withheld,
 		Observed: &facts,
 		Duration: s.now().Sub(started),
-	}, nil
+	}
 }
 
 func (s *Scanner) dialer() Dialer {
@@ -202,8 +242,8 @@ func (s *Scanner) now() time.Time {
 
 // readServer opens the connection and reads what it can, filling facts as
 // it goes, so that a server that stops halfway leaves what it had said.
-func (s *Scanner) readServer(ctx context.Context, host string, facts *policy.SSHFacts) {
-	conn, err := s.dialer().DialContext(ctx, "tcp", net.JoinHostPort(host, strconv.Itoa(Port)))
+func (s *Scanner) readServer(ctx context.Context, dial Dialer, host string, facts *policy.SSHFacts) {
+	conn, err := dial.DialContext(ctx, "tcp", net.JoinHostPort(host, strconv.Itoa(Port)))
 	if err != nil {
 		facts.Reason = dialReason(err)
 		return
