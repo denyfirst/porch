@@ -33,8 +33,8 @@ is nil
 
 A second dialer, `safedial.Inside`, reaches private addresses for internal
 mode, under rules of its own (N17), and refuses every dial in the
-demonstration build (N6). The SSH and TLS checks asked from the operator's
-network dial through it, and nothing else in porchd does (N2).
+demonstration build (N6). The SSH, TLS and Reach checks asked from the
+operator's network dial through it, and nothing else in porchd does (N2).
 
 ### N2 — porchd reaches a private address only through internal mode
 
@@ -43,26 +43,32 @@ The one setting that names private networks is internal mode's
 (`internal/inside`): off until it is turned on, with the password and a
 fresh second-factor code (N18), each range held to safedial's rules for a
 range and the resolver to the rules `safedial.Inside` holds every address to
-(N17). SSH and TLS are the checks that read them so far. Asked from the
+(N17). SSH, TLS and Reach are the checks that read them. Asked from the
 operator's network, each connects to the one address internal mode located,
-in the range that admits it, through `safedial.Inside` on its own port, 22
-or 443, and to nothing else. Neither asks anybody but the host, since each
-question would name the host outside: SSH does not ask public DNS for
-fingerprints, and TLS asks neither the certificate transparency logs, the
-revocation lists and responders, nor public DNS for which authorities may
-issue or for the HTTPS record, nor this machine's resolver; nor does it
-connect to any other port on the host. The operator's
-certificate authority, where one was given, is trusted for these checks
-alone: a chain it vouches for is reported as trusted by it, never by a
-public root, and the rules that bind a public authority are not applied to
-it. Every other check refuses a request from the network, and refuses a
-private address as N1 says.
+in the range that admits it, through `safedial.Inside` on its own ports
+(22; 443; 443 and 80), and to nothing else. None asks anybody but the host,
+since each question would name the host outside: SSH does not ask public
+DNS for fingerprints; TLS asks neither the certificate transparency logs,
+the revocation lists and responders, nor public DNS for which authorities
+may issue or for the HTTPS record, nor this machine's resolver, nor does it
+connect to any other port on the host; Reach follows a redirect only on the
+same name, and asks neither the other form of the name, its IPv6
+addresses, this machine's resolver nor the HSTS preload list, while the
+files a site should never serve are asked of the host through the same
+dialer. The operator's certificate authority, where one was given, is
+trusted for these checks alone. For TLS a chain it vouches for is reported
+as trusted by it, never by a public root, and the rules that bind a public
+authority are not applied to it. Reach trusts the public roots and it
+together, as a browser in the operator's organisation does, says so, and
+leaves which of them vouched to TLS. Mail and DNS refuse a request from the
+network, and a private address as N1 says.
 
 *Enforced by:* the absence of any other option in `internal/httpapi`;
 `internal/inside` (`Settings.Check`, `Settings.Locate`),
 `safedial.CheckInsideRange`, `safedial.CheckInside`,
 `internal/httpapi.Server.handleInside`, `internal/sshscan.Scanner.ScanInside`,
-`internal/scan.Scanner.ScanInside`, `certinfo.Options.YourAuthority`
+`internal/scan.Scanner.ScanInside`, `certinfo.Options.YourAuthority`,
+`internal/webscan.Scanner.ScanInside`, `webprobe.Prober.OneHost`
 
 *Guarded by:* `TestPrivateTargetsAreRefused`, `TestInternalModeStartsOff`,
 `TestEverySettingIsCheckedBeforeTheCodeIsSpent`,
@@ -70,7 +76,13 @@ private address as N1 says.
 `TestNothingIsLocatedWhileInternalModeIsOff`,
 `TestAnAddressIsLocatedOnlyWhereInternalModeMayReach`,
 `TestANameIsAskedOfTheOperatorsResolverAlone`,
-`TestOnlySSHAndTransportAreCheckedFromYourNetworkSoFar`,
+`TestOnlySSHTransportAndReachAreCheckedFromYourNetwork`,
+`TestAReachCheckFromYourNetworkConnectsOnlyWhereInternalModeSays`,
+`TestAReachCheckFromYourNetworkConnectsOnlyToTheAddressGiven`,
+`TestAReachCheckFromYourNetworkTrustsTheAuthorityInternalModeHandsOver`,
+`TestYourAuthorityIsAddedToTheRootsAReachCheckTrusts`,
+`TestALeakProberThatCannotBeHeldToTheDialerIsNotAsked`,
+`TestAReachCheckFromYourNetworkNeedsANameAndItsDialer`,
 `TestAnSSHCheckFromYourNetworkConnectsOnlyWhereInternalModeSays`,
 `TestAServerOnYourNetworkIsReadThroughTheDialerGiven`,
 `TestATLSCheckFromYourNetworkConnectsOnlyWhereInternalModeSays`,
@@ -159,14 +171,15 @@ handshakes), `internal/mailscan.readExchangerTLS` and
 `internal/httpapi.Server.handleScan`, `internal/httpapi` (`check`, `target`),
 `internal/web/assets/index.html`, `scripts/build.sh`, `docs/releasing.md`,
 `internal/safedial.Inside.DialContext`, which refuses every dial when
-`demo.Enabled`, and `internal/scan.Scanner.ScanInside`, which refuses to
-start
+`demo.Enabled`, and `internal/scan.Scanner.ScanInside` and
+`internal/webscan.Scanner.ScanInside`, which refuse to start
 
 *Guarded by:* `TestTheOrdinaryBuildIsNotADemonstration`,
 `TestTheDemonstrationHasNoInternalMode`,
 `TestTheDemonstrationHasNoInternalSettings`,
 `TestTheDemonstrationRefusesACheckFromYourNetwork`,
 `TestTheDemonstrationScansNothingFromYourNetwork`,
+`TestTheDemonstrationReadsNoSiteFromYourNetwork`,
 `TestInternalModeExistsOnlyBehindThePasswordAndNotOnTheDemonstration`,
 `TestTheWebScannerRefusesAHostThisProjectDoesNotOwn`,
 `TestARefusedHostIsNeverConnectedTo`,
@@ -415,7 +428,9 @@ name, never derived from anything the site said, and nothing they hold kept.
 ### N10 — A redirect is a connection the scanned server chose
 
 *Enforced in:* `internal/webprobe.Prober.chain`, `internal/webprobe.walk`,
-`internal/webscan.Scanner.reachable`
+`internal/webscan.Scanner.reachable`, and from the operator's network
+`internal/webscan.Scanner.ScanInside`, which follows none to another name
+(N19)
 
 *Guarded by:* `TestARedirectIsNotFollowedToAHostTheCallerRefuses`,
 `TestARedirectIsFollowedToAHostTheCallerAllows`, `TestANilReachFollowsAnyHost`,
@@ -983,14 +998,19 @@ by name. A range is refused as one before internal mode is asked anything,
 and nothing is dialled. A name is asked of the operator's resolver alone, and
 the check connects to the first address it gives that internal mode may
 reach: one address, fixed before anything is sent, so the range the report
-names is the one that admitted the connection.
+names is the one that admitted the connection. A redirect to another name
+is not followed from the network, and Reach asks neither the other form of
+the name nor its IPv6 addresses: each would be a host the operator did not
+name.
 
 *Enforced in:* `internal/httpapi` (`parseInsideTarget`), `internal/inside`
 (`Settings.Locate`), `internal/scan.Scanner.ScanInside`, which hands the
-prober the located address as the only one the name has
+prober the located address as the only one the name has, and
+`internal/webscan.Scanner.ScanInside`, whose reach refuses every other name
 
 *Guarded by:* `TestACheckFromYourNetworkAsksOneHost`,
 `TestATLSCheckFromYourNetworkConnectsOnlyToTheAddressGiven`,
+`TestAReachCheckFromYourNetworkConnectsOnlyToTheAddressGiven`,
 `TestAnAddressIsLocatedOnlyWhereInternalModeMayReach`,
 `TestANameIsAskedOfTheOperatorsResolverAlone`
 
