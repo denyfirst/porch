@@ -17,7 +17,7 @@ how they fit together.
 | | who runs it | who chooses the target | what stops it |
 |---|---|---|---|
 | **the demonstration** | this project | a stranger | a list of our own hosts, compiled in (N6) |
-| **`porchd`** | an organisation | whoever holds its password | proof of control of each domain, and its password, wherever it listens |
+| **`porchd`** | an organisation | whoever holds its password | proof of control of each domain, and its password, wherever it listens; inside its own network, the ranges its operator listed (internal mode) |
 | **`porch-scan`** | one person | that person | proof of control of each domain, from a secret of their own |
 
 Proof of control is on in every build and no flag turns it off. A default is
@@ -54,7 +54,8 @@ a `TXT` record at `_porch-challenge.<domain>`, or a file at
   the server chose, so the scope is asked again before each hop (N10).
 - **It does not make an address scannable.** There is no zone to put a record
   in for `10.0.0.5`. A name that resolves to a private address can be proven
-  and then checked with `-allow-private`.
+  and then checked with `-allow-private`; on an installation, a host on its
+  own network is checked through internal mode, below.
 - **It is visible.** `_porch-challenge.example.com` is public and says the
   domain is checked with Porch.
 
@@ -93,11 +94,41 @@ list, the rate and concurrency limits, the per-target budget, and N7.
 
 ---
 
+## Inside your own network
+
+An installation can check a host on the network it sits on, such as an
+intranet site at 10.0.10.20, through internal mode (`internal/inside`). No
+zone can prove a private address belongs to anybody, so the authority there
+is the operator's own list of ranges:
+
+- **Off until it is turned on**, and turned on, and widened, only with the
+  password and a fresh second-factor code (N18). A session alone can turn it
+  off and can never widen it.
+- **Only networks this machine is directly connected to**, each private
+  (RFC 1918, RFC 6598, RFC 4193), written as the network itself (N17).
+- **A never list no setting reaches**: this machine itself, link-local
+  addresses and the cloud metadata services, and what is not a host.
+- **One named host per check, never a range** (N19). Nothing walks a network,
+  sweeps a subnet or lists what answers.
+- **Nobody else is asked about it.** A check from the network connects to the
+  one host on the check's own ports and to nothing else, so no log, registry,
+  public resolver or list learns an internal name, and this machine's own
+  resolver is not asked either: internal names go to the operator's resolver
+  alone (N2).
+- **Not on the demonstration**, which has no internal mode at all (N6).
+
+It is the same methodology as everywhere else, from a different place: the
+same checks, rule sets and words, read and observe only. What it finds is
+kept apart from what the internet sees, and a Watch message about a host on
+the network counts it and never names it (N16).
+
+---
+
 ## Not doing, on any deployment
 
 **Exploitation, credential guessing, fuzzing somebody else's service, state
-change, port sweeps, scanning at scale, or CVE guesses matched from a version
-string.** Nothing malformed is ever sent.
+change, port sweeps, range walks inside a network, scanning at scale, or CVE
+guesses matched from a version string.** Nothing malformed is ever sent.
 
 One fixed list of ports is asked, and it is not a sweep: twenty-one services that
 should never face the internet — remote desktop, file sharing, databases, a
