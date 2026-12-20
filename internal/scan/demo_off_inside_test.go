@@ -113,10 +113,16 @@ func (l askedLogs) Search(context.Context, string) ctsearch.Result {
 // outsideScanner is a scanner with every source outside the host configured,
 // each recording whether it was asked: the certificate transparency logs, the
 // revocation lists, the responders, the services that should not face the
-// internet, public DNS, the prober's own dialer, and a proof of control that
-// proves nothing.
+// internet, public DNS, the prober's own dialer, the prober's own lookup of
+// a name's addresses, which stands where this machine's resolver would be
+// asked, and a proof of control that proves nothing.
+//
+// A recorder on the prober rather than a resolver swapped into
+// net.DefaultResolver: a global written while an earlier test's connection
+// is still being dialled is a data race, and CI's race detector found one
+// (2026-12-20).
 func outsideScanner(asked map[string]*atomic.Bool) *Scanner {
-	for _, name := range []string{"logs", "lists", "responders", "services", "dns", "prober's own dialer"} {
+	for _, name := range []string{"logs", "lists", "responders", "services", "dns", "prober's own dialer", "prober's own lookup"} {
 		asked[name] = &atomic.Bool{}
 	}
 	refuse := func(name string) func(context.Context, string, string) (net.Conn, error) {
@@ -127,7 +133,11 @@ func outsideScanner(asked map[string]*atomic.Bool) *Scanner {
 	}
 	return &Scanner{
 		Prober: &tlsprobe.Prober{
-			Dial:         refuse("prober's own dialer"),
+			Dial: refuse("prober's own dialer"),
+			LookupAddrs: func(context.Context, string) ([]netip.Addr, error) {
+				asked["prober's own lookup"].Store(true)
+				return nil, errors.New("no network in tests")
+			},
 			TotalTimeout: 20 * time.Second,
 		},
 		Logs:       askedLogs{asked["logs"]},
@@ -162,17 +172,6 @@ func TestATLSCheckFromYourNetworkConnectsOnlyToTheAddressGiven(t *testing.T) {
 	asked := map[string]*atomic.Bool{}
 	s := outsideScanner(asked)
 	d := &insideDialer{server: server}
-
-	// Nor is this machine's resolver asked: a name on the operator's network
-	// is answered by internal mode alone. Swapped for one that records, for
-	// this test only; nothing in this package runs in parallel.
-	asked["machine's resolver"] = &atomic.Bool{}
-	was := net.DefaultResolver
-	net.DefaultResolver = &net.Resolver{PreferGo: true, Dial: func(context.Context, string, string) (net.Conn, error) {
-		asked["machine's resolver"].Store(true)
-		return nil, errors.New("no network in tests")
-	}}
-	t.Cleanup(func() { net.DefaultResolver = was })
 
 	out, err := s.ScanInside(context.Background(), "intranet.corp", DefaultPort, Inside{
 		Address: netip.MustParseAddr("10.0.0.9"),

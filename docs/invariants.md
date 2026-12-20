@@ -979,17 +979,28 @@ asked for, so a refused setting spends no code. Wrong answers count against
 the session as they do in "Confirm it's you", and the fifth ends it.
 Turning the mode off takes the session alone. The settings are one file,
 sealed under the data key and moved aside with the rest when the password is
-reset.
+reset. They are changed on This installation, which draws them from what the
+installation answers and keeps nothing in the browser; the page is shown the
+certificate authority's subject, fingerprint and date and never the
+certificate, and a change keeps the saved one without sending it. The
+private networks this machine sits on are offered there to the operator
+alone, and the never list is printed as the dialer holds it (N17).
 
 *Enforced in:* `internal/access.Gate.ConfirmChange`, `internal/inside`
-(`Settings.Handler`), `cmd/porchd` (`sealed`)
+(`Settings.Handler`), `cmd/porchd` (`sealed`),
+`internal/web/assets/installation.html`, `internal/web/assets/app.js`
+(`readInternal`, `internalRequest`)
 
 *Guarded by:* `TestAChangeNeedsThePasswordAndAFreshCode`,
 `TestNoSecondFactorNoChange`, `TestWrongAnswersToAChangeEndTheSession`,
 `TestAChangeIsSavedOnlyWithThePasswordAndACode`,
 `TestNoSecondFactorNoInternalMode`, `TestTurningOffNeedsOnlyTheSession`,
 `TestTheSettingsAreSealed`, `TestANewPasswordMovesWhatTheOldOneKeptAside`,
-`TestInternalModeExistsOnlyBehindThePasswordAndNotOnTheDemonstration`
+`TestInternalModeExistsOnlyBehindThePasswordAndNotOnTheDemonstration`,
+`TestAChangeKeepsTheAuthorityWithoutSendingIt`,
+`TestThePageIsOfferedTheNetworksThisMachineSitsOn`,
+`TestThePageNamesTheNeverListTheDialerHolds`,
+`TestTheSettingsPageAsksTheInstallationAndKeepsNothing`
 
 ### N19 — A check from your network names one host, and no range is ever walked
 

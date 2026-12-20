@@ -82,6 +82,117 @@
     </dl>
   </div>
 
+  <!--
+    Checks from your network (internal mode). Off until it is turned on, and
+    drawn from what this installation says rather than from anything kept in
+    the browser. Turning it on and every change to what it may reach ask for
+    the password and a code from the authenticator again, so a stolen
+    session alone cannot widen it (N18); turning it off asks for nothing
+    more. The page never holds the certificate authority's certificate: it
+    is shown its fingerprint, and a change keeps it unless a new one is
+    pasted or it is removed. The never list is written here because it is
+    fixed in the program (N17), and no setting reaches it.
+  -->
+  <h2 class="work-section" id="internal">Checks from your network</h2>
+  <div class="panel internal-panel" id="internal-panel">
+    <p class="internal-lead">Off by default. When on, Transport, Reach and SSH can each check one
+    host on your own network from this server, by its address or by a name
+    your resolver answers, and only inside the ranges below. Point them at
+    your own systems only.</p>
+    <dl class="state-grid">
+      <div class="state-row">
+        <dt>State</dt>
+        <dd><span id="internal-state">Not known until the page has asked this installation.</span></dd>
+      </div>
+      <div class="state-row">
+        <dt>Ranges</dt>
+        <dd id="internal-ranges">None.</dd>
+      </div>
+      <div class="state-row">
+        <dt>Resolver</dt>
+        <dd id="internal-resolver">None.</dd>
+      </div>
+      <div class="state-row">
+        <dt>Authority</dt>
+        <dd id="internal-ca">None.</dd>
+      </div>
+      <div class="state-row">
+        <dt>Never reached</dt>
+        <dd>This server itself: <code>127.0.0.0/8</code>, <code>::1</code> and its
+        own addresses. Link-local addresses and the cloud metadata services that
+        hand out a server's keys: <code>169.254.0.0/16</code>, <code>fe80::/10</code>,
+        <code>fd00:ec2::254</code>, <code>100.100.100.200</code>. What is not a host:
+        <code>0.0.0.0/8</code>, <code>::</code>, multicast (<code>224.0.0.0/4</code>,
+        <code>ff00::/8</code>) and the reserved <code>240.0.0.0/4</code>, broadcast
+        with it. Fixed in the program: no setting reaches them.</dd>
+      </div>
+    </dl>
+    <p class="internal-factor" id="internal-factor" hidden>Turn on two-step
+    sign-in under <a href="/security">Security</a> first: what internal mode may
+    reach changes only with the password and a code from it.</p>
+    <div class="internal-actions">
+      <button class="update-check" type="button" id="internal-change" disabled>Change</button>
+      <button class="update-check" type="button" id="internal-off" hidden>Turn off</button>
+    </div>
+    <p class="update-status" id="internal-status" role="status"></p>
+
+    <form class="internal-form" id="internal-form" autocomplete="off" hidden>
+      <label class="update-toggle">
+        <input type="checkbox" role="switch" id="internal-on">
+        <span class="update-switch" aria-hidden="true"></span>
+        <span><strong id="internal-on-state">Off.</strong> When on, a check from
+        your network may reach the ranges below.</span>
+      </label>
+
+      <div class="signin-field">
+        <label class="field-label" for="internal-ranges-field">Ranges</label>
+        <textarea class="field field-lines" id="internal-ranges-field" rows="3" spellcheck="false"
+          autocapitalize="off" placeholder="10.0.10.0/24" aria-describedby="internal-ranges-help"></textarea>
+        <p class="field-help" id="internal-ranges-help">One to a line, at most 16: each a
+        private network this server sits on, written as the network itself.</p>
+        <p class="internal-offer" id="internal-offer" hidden>This server sits on
+        <span id="internal-offer-list"></span></p>
+      </div>
+
+      <div class="signin-field">
+        <label class="field-label" for="internal-resolver-field">Resolver, if any</label>
+        <input class="field" type="text" id="internal-resolver-field" spellcheck="false"
+          autocapitalize="off" placeholder="10.0.10.2" aria-describedby="internal-resolver-help">
+        <p class="field-help" id="internal-resolver-help">Your DNS server for internal
+        names, an address inside the ranges. Without one, a check takes addresses
+        only; this server's own resolver is never asked.</p>
+      </div>
+
+      <div class="signin-field">
+        <label class="field-label" for="internal-ca-field">Certificate authority, if any</label>
+        <label class="internal-keep" id="internal-ca-kept" hidden>
+          <input type="checkbox" id="internal-ca-keep" checked>
+          <span>Keep <span id="internal-ca-kept-name"></span></span>
+        </label>
+        <textarea class="field field-lines" id="internal-ca-field" rows="4" spellcheck="false"
+          autocapitalize="off" placeholder="-----BEGIN CERTIFICATE-----" aria-describedby="internal-ca-help"></textarea>
+        <p class="field-help" id="internal-ca-help">Your own authority's certificate, in
+        PEM, trusted for checks from your network alone. Empty for none.</p>
+      </div>
+
+      <div class="signin-field">
+        <label class="field-label" for="internal-password">Password</label>
+        <input class="field" type="password" id="internal-password" autocomplete="current-password" required>
+      </div>
+      <div class="signin-field">
+        <label class="field-label" for="internal-code">Code from your authenticator app, or a recovery code</label>
+        <input class="field code-field" type="text" id="internal-code" inputmode="numeric"
+          autocomplete="one-time-code" maxlength="40" spellcheck="false" autocapitalize="off" required>
+      </div>
+
+      <div class="internal-actions">
+        <button class="submit" type="submit" id="internal-save">Save</button>
+        <button class="update-check" type="button" id="internal-cancel">Cancel</button>
+      </div>
+      <p class="update-status" id="internal-form-status" role="status"></p>
+    </form>
+  </div>
+
   <h2 class="work-section">How it runs</h2>
   <div class="panel">
     <dl class="state-grid">

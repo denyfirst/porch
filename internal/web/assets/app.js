@@ -6440,6 +6440,236 @@ if (updatesCheck && !DEMO_SITE) {
 }
 
 /*
+  Checks from your network, under This installation.
+
+  What internal mode may reach, as this installation says it, and the form
+  that changes it. The settings are asked for each time the page opens, and
+  nothing is kept in the browser. A change sends the whole of the settings
+  with the password and a code, and what is drawn afterwards is what the
+  installation saved. The certificate authority is shown by its subject,
+  fingerprint and date, never as the certificate: a change keeps it unless
+  Keep is unticked, and then the box says what replaces it, or that nothing
+  does.
+
+  A wrong password or code is answered 401, as a signed-out session is, so
+  the code decides: only a session that has ended goes to the sign-in page.
+*/
+const INTERNAL_RANGE = /^[0-9a-f.:]{2,45}\/\d{1,3}$/i;
+const INTERNAL_ADDRESS = /^[0-9a-f.:]{2,45}$/i;
+const INTERNAL_DAY = /^\d{4}-\d{2}-\d{2}$/;
+const INTERNAL_WAIT = 30000;
+
+// readInternal takes what this page needs from the answer, and nothing more.
+function readInternal(data) {
+  const d = data && typeof data === "object" ? data : {};
+  const list = (v, pattern) => (Array.isArray(v) ? v : [])
+    .filter((r) => typeof r === "string" && pattern.test(r))
+    .slice(0, 64);
+  const ca = d.ca && typeof d.ca === "object" && typeof d.ca.fingerprint === "string" ? {
+    fingerprint: d.ca.fingerprint.slice(0, 120),
+    subject: typeof d.ca.subject === "string" ? d.ca.subject.slice(0, 300) : "",
+    notAfter: typeof d.ca.notAfter === "string" && INTERNAL_DAY.test(d.ca.notAfter) ? d.ca.notAfter : "",
+    expired: d.ca.expired === true,
+  } : null;
+  return {
+    on: d.on === true,
+    ranges: list(d.ranges, INTERNAL_RANGE),
+    resolver: typeof d.resolver === "string" && INTERNAL_ADDRESS.test(d.resolver) ? d.resolver : "",
+    ca,
+    changed: typeof d.changed === "string" && INTERNAL_DAY.test(d.changed) ? d.changed : "",
+    factor: d.factor === true,
+    networks: list(d.networks, INTERNAL_RANGE),
+  };
+}
+
+async function internalRequest(method, path, body) {
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), INTERNAL_WAIT);
+  let response;
+  try {
+    response = await fetch(path, {
+      method,
+      headers: body ? { "Content-Type": "application/json" } : {},
+      body: body ? JSON.stringify(body) : undefined,
+      credentials: "same-origin",
+      cache: "no-store",
+      signal: abort.signal,
+    });
+  } catch {
+    throw new Error("The installation could not be reached. Nothing here can say whether it acted; try again.");
+  } finally {
+    clearTimeout(timer);
+  }
+  let data = null;
+  try {
+    data = await response.json();
+  } catch {
+    throw new Error("The installation sent something this page could not read.");
+  }
+  if (!response.ok) {
+    const error = data && data.error ? data.error : {};
+    if (error.code === "sign_in" || error.code === "signed_out") {
+      window.location.assign("/login");
+    }
+    throw new Error(typeof error.message === "string" ? error.message : "The installation did not answer as expected.");
+  }
+  return readInternal(data);
+}
+
+const internalPanel = document.getElementById("internal-panel");
+if (internalPanel && !DEMO_SITE) {
+  const status = document.getElementById("internal-status");
+  const change = document.getElementById("internal-change");
+  const off = document.getElementById("internal-off");
+  const form = document.getElementById("internal-form");
+  const on = document.getElementById("internal-on");
+  const onState = document.getElementById("internal-on-state");
+  const rangesField = document.getElementById("internal-ranges-field");
+  const offer = document.getElementById("internal-offer");
+  const offerList = document.getElementById("internal-offer-list");
+  const resolverField = document.getElementById("internal-resolver-field");
+  const caKept = document.getElementById("internal-ca-kept");
+  const caKeep = document.getElementById("internal-ca-keep");
+  const caField = document.getElementById("internal-ca-field");
+  const password = document.getElementById("internal-password");
+  const code = document.getElementById("internal-code");
+  const save = document.getElementById("internal-save");
+  const formStatus = document.getElementById("internal-form-status");
+  let shown = null;
+
+  const codes = (node, values, none) => {
+    clear(node);
+    if (!values.length) {
+      node.textContent = none;
+      return;
+    }
+    values.forEach((v, i) => {
+      if (i) node.appendChild(document.createTextNode(", "));
+      node.appendChild(el("code", null, v));
+    });
+  };
+
+  const authority = (ca) => ca.subject + ", " + ca.fingerprint
+    + (ca.notAfter ? (ca.expired ? ", ran out on " + ca.notAfter : ", until " + ca.notAfter) : "");
+
+  const show = (st) => {
+    shown = st;
+    document.getElementById("internal-state").textContent = (st.on ? "On." : "Off.")
+      + (st.changed ? " Last changed " + st.changed + "." : "");
+    codes(document.getElementById("internal-ranges"), st.ranges, "None.");
+    codes(document.getElementById("internal-resolver"), st.resolver ? [st.resolver] : [],
+      "None: a check from your network takes addresses only.");
+    document.getElementById("internal-ca").textContent = st.ca
+      ? authority(st.ca) + (st.ca.expired ? ". A certificate it signed no longer verifies against it." : ".")
+      : "None.";
+    document.getElementById("internal-factor").hidden = st.factor;
+    change.textContent = st.on ? "Change" : "Turn on";
+    change.disabled = !st.factor;
+    off.hidden = !st.on;
+  };
+
+  const closeForm = () => {
+    form.hidden = true;
+    password.value = "";
+    code.value = "";
+    formStatus.textContent = "";
+    change.hidden = false;
+  };
+
+  const offerNetworks = () => {
+    const listed = rangesField.value.split(/\s+/).filter(Boolean);
+    const left = shown.networks.filter((n) => !listed.includes(n));
+    clear(offerList);
+    left.forEach((n) => {
+      const add = el("button", "update-check internal-add", "+ " + n);
+      add.type = "button";
+      add.addEventListener("click", () => {
+        rangesField.value = [...rangesField.value.split("\n").map((l) => l.trim()).filter(Boolean), n].join("\n");
+        offerNetworks();
+      });
+      offerList.appendChild(add);
+    });
+    offer.hidden = left.length === 0;
+  };
+
+  const showCA = () => {
+    caField.hidden = Boolean(shown.ca) && caKeep.checked;
+  };
+
+  internalRequest("GET", "/api/v1/internal").then(show, (err) => {
+    status.textContent = err.message;
+  });
+
+  change.addEventListener("click", () => {
+    if (!shown) return;
+    on.checked = true;
+    onState.textContent = "On.";
+    rangesField.value = shown.ranges.join("\n");
+    resolverField.value = shown.resolver;
+    caKept.hidden = !shown.ca;
+    caKeep.checked = Boolean(shown.ca);
+    document.getElementById("internal-ca-kept-name").textContent = shown.ca ? authority(shown.ca) : "";
+    caField.value = "";
+    showCA();
+    offerNetworks();
+    status.textContent = "";
+    change.hidden = true;
+    form.hidden = false;
+    rangesField.focus();
+  });
+
+  on.addEventListener("change", () => {
+    onState.textContent = on.checked ? "On." : "Off.";
+  });
+  rangesField.addEventListener("input", offerNetworks);
+  caKeep.addEventListener("change", showCA);
+  document.getElementById("internal-cancel").addEventListener("click", closeForm);
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const keep = Boolean(shown.ca) && caKeep.checked;
+    save.disabled = true;
+    formStatus.textContent = "Saving…";
+    try {
+      const st = await internalRequest("PUT", "/api/v1/internal", {
+        password: password.value,
+        code: code.value.trim(),
+        on: on.checked,
+        ranges: rangesField.value.split("\n").map((l) => l.trim()).filter(Boolean),
+        resolver: resolverField.value.trim(),
+        ca: keep ? "" : caField.value.trim(),
+        keepCA: keep,
+      });
+      show(st);
+      closeForm();
+      status.textContent = "Saved.";
+    } catch (err) {
+      // A code is accepted once, and the password goes with it: both are
+      // asked for again rather than left in the form.
+      password.value = "";
+      code.value = "";
+      formStatus.textContent = err.message;
+    } finally {
+      save.disabled = false;
+    }
+  });
+
+  off.addEventListener("click", async () => {
+    off.disabled = true;
+    status.textContent = "Turning off…";
+    try {
+      show(await internalRequest("POST", "/api/v1/internal/off"));
+      closeForm();
+      status.textContent = "Off. Nothing on your network is reached until it is turned on again.";
+    } catch (err) {
+      status.textContent = err.message;
+    } finally {
+      off.disabled = false;
+    }
+  });
+}
+
+/*
   Watch, on an installation behind a password.
 
   The schedule, what it last found as numbers, and whether each channel is
