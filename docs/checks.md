@@ -2,7 +2,10 @@
 
 Porch has five graded checks and one inventory. Each reads what a server already
 shows to anyone. Nothing is guessed, no exploit is sent, no login is tried, and
-private, loopback, link-local and reserved addresses are refused.
+private, loopback, link-local and reserved addresses are refused, except a host
+on an installation's own network that internal mode admits
+([From your network](#from-your-network)). Loopback and link-local addresses
+are always refused.
 
 Where an answer is held somewhere else, Porch asks the source that holds it,
 directly from the machine it runs on, and only about a domain it was shown
@@ -341,6 +344,34 @@ because its SSH server is the machine it runs on. Watch does not run it.
 - **Only port 22 was asked.** The SSH server was looked for on port 22 at the first address of the name that answered. A server on another port, or only at another address, was not asked.
 - **One host key was read.** A server can hold several host keys. The one a client preferring Ed25519, then ECDSA, then RSA receives was read, and its signature over the exchange checked; the others are listed by type and not read.
 - **No login was tried.** The connection is closed once the key exchange has been answered: no user name, no authentication request, and nothing encrypted is sent. Which ways of logging in the server allows is therefore not known.
+
+## From your network
+
+On an installation with internal mode on, SSH, TLS (Transport) and Web
+(Reach) can check one host on the operator's own network
+([self-host.md](self-host.md#checks-from-your-network)). Each makes the
+connections it makes from the internet, to that one host at the one address
+internal mode located, with the same rule sets, and nothing else. What that
+leaves out:
+
+- **SSH** does not ask DNS for SSHFP records, so a fingerprint published there
+  is not compared.
+- **TLS** asks port 443 alone: not the twenty-one service ports, the
+  certificate transparency logs, the revocation lists and responders, CAA or
+  the HTTPS record. A certificate the operator's own authority vouches for is
+  reported as trusted by it, never by a public root, and the rules that bind
+  a public authority, random serial numbers and the browsers' logging policy,
+  are not applied to it.
+- **Web** reads a site by its name, on 443 and 80. It follows a redirect
+  only on the same name, and does not read the other form of the name, its
+  IPv6 addresses or the HSTS preload list. It trusts the public roots and the
+  operator's authority together, as a browser in the organisation does.
+- **Mail and DNS** do not check from the network yet: both reach other
+  parties' servers, and come after research of their own.
+
+A name is asked of the operator's own DNS server alone. A report from the
+network says so and names the range that admitted the connection; it is
+compared only with a report from the network.
 
 ## Names
 

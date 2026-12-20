@@ -85,6 +85,12 @@
     </p>
 
     <p>
+      <strong>Internal mode</strong>, once it is on: whether it is on, the
+      ranges it may reach, its DNS server, its certificate authority and the
+      hosts Watch checks there, sealed like the history.
+    </p>
+
+    <p>
       <strong>Two-step sign-in</strong>, once it is on: the authenticator's
       key and the recovery codes not yet used, sealed like the history, the
       codes only as a keyed hash. Wrong codes are counted in memory and never
@@ -94,9 +100,12 @@
     <h2 id="scans">What a scan does</h2>
 
     <p>
-      Only names whose domain publishes this installation's
+      From the internet, only names whose domain publishes this installation's
       record at <code>_porch-challenge.&lt;domain&gt;</code> are checked.
-      Private, loopback and reserved addresses are always refused.
+      Private, loopback and reserved addresses are refused, except a host on
+      this machine's own network that internal mode admits, below. Loopback,
+      link-local addresses and the cloud metadata services are always
+      refused.
     </p>
 
     <ul class="plain">
@@ -155,6 +164,18 @@
     </ul>
 
     <p>
+      <strong>From your network</strong>, only once whoever runs this
+      installation turns internal mode on, with the password and a code: SSH,
+      Transport or Reach of one host on this machine's own network, inside the
+      ranges they listed, on that check's own ports (22; 443; 443 and 80), and
+      nothing else. No range is walked. No proof record is asked, since none
+      can prove a private address: their list of ranges is the authority.
+      Nobody else is asked anything about the host: no log, no revocation
+      service, no public DNS, no list. A name is asked of their own DNS server
+      alone.
+    </p>
+
+    <p>
       No logins, no paths beyond the fixed list above, no exploits, no
       malformed packets. Each
       host has its own scan budget, whoever asks.
@@ -211,7 +232,8 @@
         you set Watch up with one, is sent a message when a daily check finds
         something new to look at, once a week when it found nothing, and when
         this installation restarts. The message says how many things and on
-        how many domains, and nothing else: no domain, no name, no finding.</li>
+        how many domains or hosts on this machine's network, and nothing else:
+        no domain, no name, no address, no finding.</li>
       <li><strong>Nothing, for an address range you name.</strong>
         Its reverse records are read through the resolver, and not one packet
         is sent to the addresses themselves. Ranges are read only for whoever

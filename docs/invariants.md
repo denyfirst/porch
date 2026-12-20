@@ -75,7 +75,7 @@ same place (N16).
 `internal/httpapi.Server.handleInside`, `internal/sshscan.Scanner.ScanInside`,
 `internal/scan.Scanner.ScanInside`, `certinfo.Options.YourAuthority`,
 `internal/webscan.Scanner.ScanInside`, `webprobe.Prober.OneHost`, and
-`internal/httpapi.FromNetwork`, which is what the pages offer the choice by
+`internal/httpapi.FromNetwork`, which is what the pages offer the choice by.
 
 *Guarded by:* `TestPrivateTargetsAreRefused`, `TestInternalModeStartsOff`,
 `TestEverySettingIsCheckedBeforeTheCodeIsSpent`,
@@ -1074,6 +1074,7 @@ out of the organisation's list is the other half of this.
 `TestEveryUndertakingCanBeCheckedAndIsNamed`,
 `TestTheUndertakingsAreNotCopiedIntoAnyPage`,
 `TestThePrivacyPageSaysWhichSourcesAreAsked`,
+`TestThePrivacyPageSaysWhatACheckFromYourNetworkDoes`,
 `TestThePagesAreToldWhatThisInstallationAsks`
 
 ### I1 — One implementation of target parsing
