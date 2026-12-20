@@ -2901,8 +2901,9 @@ function reportFrame(container, target, names, chosen, opts) {
   lead.appendChild(el("p", "report-meta", opts.when
     ? "Kept " + opts.when
     : "Checked " + new Date().toISOString().slice(0, 16).replace("T", " ") + " UTC, " +
-      (DEMO_SITE ? "by the demonstration's own server" : "from this installation")));
-  const proof = reportProof();
+      (DEMO_SITE ? "by the demonstration's own server"
+        : opts.network ? "from your network, by this installation" : "from this installation")));
+  const proof = opts.network ? "" : reportProof();
   if (proof && !opts.when) lead.appendChild(el("p", "report-meta", proof));
   cover.appendChild(lead);
 
@@ -3719,6 +3720,74 @@ function namesFrame(container, target, data, opts) {
 
 // ── The console ─────────────────────────────────────────────────────────
 
+
+/*
+  What internal mode is, as the installation says it: read by New check, to
+  offer a check from your network, and by This installation, which changes
+  it. Here, ahead of both, so the constants are set before either asks.
+*/
+const INTERNAL_RANGE = /^[0-9a-f.:]{2,45}\/\d{1,3}$/i;
+const INTERNAL_ADDRESS = /^[0-9a-f.:]{2,45}$/i;
+const INTERNAL_DAY = /^\d{4}-\d{2}-\d{2}$/;
+const INTERNAL_WAIT = 30000;
+
+// readInternal takes what this page needs from the answer, and nothing more.
+function readInternal(data) {
+  const d = data && typeof data === "object" ? data : {};
+  const list = (v, pattern) => (Array.isArray(v) ? v : [])
+    .filter((r) => typeof r === "string" && pattern.test(r))
+    .slice(0, 64);
+  const ca = d.ca && typeof d.ca === "object" && typeof d.ca.fingerprint === "string" ? {
+    fingerprint: d.ca.fingerprint.slice(0, 120),
+    subject: typeof d.ca.subject === "string" ? d.ca.subject.slice(0, 300) : "",
+    notAfter: typeof d.ca.notAfter === "string" && INTERNAL_DAY.test(d.ca.notAfter) ? d.ca.notAfter : "",
+    expired: d.ca.expired === true,
+  } : null;
+  return {
+    on: d.on === true,
+    ranges: list(d.ranges, INTERNAL_RANGE),
+    resolver: typeof d.resolver === "string" && INTERNAL_ADDRESS.test(d.resolver) ? d.resolver : "",
+    ca,
+    changed: typeof d.changed === "string" && INTERNAL_DAY.test(d.changed) ? d.changed : "",
+    factor: d.factor === true,
+    networks: list(d.networks, INTERNAL_RANGE),
+  };
+}
+
+async function internalRequest(method, path, body) {
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), INTERNAL_WAIT);
+  let response;
+  try {
+    response = await fetch(path, {
+      method,
+      headers: body ? { "Content-Type": "application/json" } : {},
+      body: body ? JSON.stringify(body) : undefined,
+      credentials: "same-origin",
+      cache: "no-store",
+      signal: abort.signal,
+    });
+  } catch {
+    throw new Error("The installation could not be reached. Nothing here can say whether it acted; try again.");
+  } finally {
+    clearTimeout(timer);
+  }
+  let data = null;
+  try {
+    data = await response.json();
+  } catch {
+    throw new Error("The installation sent something this page could not read.");
+  }
+  if (!response.ok) {
+    const error = data && data.error ? data.error : {};
+    if (error.code === "sign_in" || error.code === "signed_out") {
+      window.location.assign("/login");
+    }
+    throw new Error(typeof error.message === "string" ? error.message : "The installation did not answer as expected.");
+  }
+  return readInternal(data);
+}
+
 /*
   One target, several checks, one report.
 
@@ -3745,6 +3814,20 @@ const consoleTarget = document.getElementById("console-target");
 const consoleButton = document.getElementById("console-submit");
 const consoleResults = document.getElementById("console-results");
 
+// consoleFrom is where the checks are asked from as the form stands: the
+// internet, or the operator's own network, and then the ranges internal mode
+// may reach, as the installation said them.
+const consoleFrom = { network: false, ranges: [] };
+
+// fromNetworkCan says whether a check offered here can be asked from the
+// network: on New check, a card the page marked so (internal/httpapi
+// decides which); on a check's own page, its one check, since the page
+// offers the choice only where it can.
+function fromNetworkCan(name) {
+  const box = consoleForm && consoleForm.querySelector("input[name='check'][value='" + name + "']");
+  return Boolean(box) && (box.type === "hidden" || Boolean(box.closest("[data-network]")));
+}
+
 // consoleOffered is the checks this page offers, in the order they run: all
 // four on New check, one on a check's own page. A report drawn here names
 // these and no others, so a check's own page draws no board of four with
@@ -3756,8 +3839,25 @@ const consoleOffered = CHECK_ORDER.filter((name) =>
 // check, and on a check's own page its one hidden field, which has nothing to
 // tick and is always sent.
 function chosenBoxes() {
-  return Array.from(document.querySelectorAll("input[name='check']"))
+  const boxes = Array.from(document.querySelectorAll("input[name='check']"))
     .filter(box => (box.type === "hidden" || box.checked) && CHECKS[box.value]);
+  return consoleFrom.network ? boxes.filter(box => fromNetworkCan(box.value)) : boxes;
+}
+
+// askedFor is what a check is sent beside its target: from your network,
+// that it is from there; from the internet, the selectors the mail check
+// takes. One place, so a run, its recheck and the last run's recheck ask the
+// same thing.
+function askedFor(name, network) {
+  return network ? { from: "network" } : selectorsAsked(name);
+}
+
+// fromOf is where a report says it was checked from: "network" for a check
+// from the operator's own network, and empty for one from the internet.
+function fromOf(report) {
+  if (!report || typeof report !== "object") return "";
+  const from = report.from || (report.observed && typeof report.observed === "object" ? report.observed.from : "");
+  return from === "network" ? "network" : "";
 }
 
 // selectedChecks reads the boxes, in the order the console draws them.
@@ -4181,6 +4281,10 @@ if (domainTable) loadDomains();
 const domainChoices = document.getElementById("domain-choices");
 const DOMAIN_CARDS_AT_MOST = 6;
 
+// consoleNoDomain is set when no domain is proven, and what needs one is
+// hidden: a check from your network needs none, and shows it again.
+let consoleNoDomain = false;
+
 function chosenDomain() {
   const box = domainChoices.querySelector("input[name='domain']:checked");
   if (box) return box.value;
@@ -4211,7 +4315,8 @@ async function loadDomainChoices(changed) {
     const empty = document.getElementById("domain-empty");
     if (waiting > 0) empty.querySelector(".report-empty-title").textContent = "No domain is proven yet";
     empty.hidden = false;
-    for (const part of document.querySelectorAll("[data-needs-domain]")) part.hidden = true;
+    consoleNoDomain = true;
+    for (const part of document.querySelectorAll("[data-needs-domain]")) part.hidden = !consoleFrom.network;
     return;
   }
 
@@ -4314,6 +4419,7 @@ function consoleRunSays() {
   line.appendChild(el("strong", null, listed));
   line.appendChild(document.createTextNode(" on "));
   line.appendChild(el("strong", null, name));
+  if (consoleFrom.network) line.appendChild(document.createTextNode(", from your network"));
   line.appendChild(document.createTextNode(count === 1 ? "." : ", one after another."));
 }
 
@@ -4348,6 +4454,11 @@ if (consoleForm && domainChoices && consoleHost) {
   const suffix = document.getElementById("host-suffix");
   const says = document.getElementById("host-says");
   const update = () => {
+    // From your network the host is typed in a field of its own.
+    if (consoleFrom.network) {
+      consoleRunSays();
+      return;
+    }
     const domain = chosenDomain();
     const name = hostUnder(consoleHost.value, domain);
     suffix.textContent = "." + domain;
@@ -4360,6 +4471,106 @@ if (consoleForm && domainChoices && consoleHost) {
     document.getElementById("host-row").hidden = false;
     update();
   });
+  consoleForm.consoleDomainUpdate = update;
+}
+
+/*
+  From the internet, or from your network.
+
+  Offered on New check and on the pages of the checks that can be asked from
+  the operator's own network, once the installation says internal mode is
+  on; until it says anything, nothing is drawn. From the network a check
+  takes one host, by address or by a name the operator's resolver answers,
+  in place of a domain; no proof of control is asked, since the ranges are
+  the authority, and the checks that cannot be asked from there are put
+  away until the internet is chosen again. Internal mode decides, before
+  anything is sent, whether the host may be reached: this only keeps the
+  page from sending what is plainly not a host.
+*/
+const INSIDE_LABEL = "[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?";
+const INSIDE_HOST = new RegExp("^(?:\\d{1,3}(?:\\.\\d{1,3}){3}|[0-9a-f]*:[0-9a-f:.]*|" +
+  INSIDE_LABEL + "(?:\\." + INSIDE_LABEL + ")*)$");
+
+// insideHost is the host a check from the network runs against, or empty
+// where what was typed is not one.
+function insideHost(typed) {
+  const host = typed.trim().toLowerCase().replace(/\.$/, "");
+  return host.length <= 253 && INSIDE_HOST.test(host) ? host : "";
+}
+
+const fromChoice = document.getElementById("from-choice");
+if (consoleForm && fromChoice && !DEMO_SITE) {
+  const says = document.getElementById("from-says");
+  const network = fromChoice.querySelector("input[value='network']");
+  const internet = fromChoice.querySelector("input[value='internet']");
+  const inside = document.getElementById("console-inside");
+  const insideRow = document.getElementById("inside-row");
+  const insideSays = document.getElementById("inside-says");
+  const legend = consoleForm.querySelector("fieldset.composer-part:not(.composer-from) > legend.composer-step");
+  const single = Boolean(consoleForm.querySelector("input[type='hidden'][name='check']"));
+
+  const sayFrom = () => {
+    clear(says);
+    if (network.disabled) {
+      // One span, so the line's flex gap falls around the sentence and not
+      // inside it.
+      const line = el("span", null, "Your network: off. ");
+      // A fixed address on this installation, so drawn here rather than by
+      // link(), which takes only another site's and opens it apart.
+      const on = el("a", null, "Turn it on under This installation");
+      on.href = "/installation#internal";
+      line.appendChild(on);
+      line.appendChild(document.createTextNode("."));
+      says.appendChild(line);
+      return;
+    }
+    says.textContent = consoleFrom.network
+      ? "From this server, to one host inside " + consoleFrom.ranges.join(", ") + "." +
+        (single ? "" : " Mail and DNS are asked from the internet only, for now.")
+      : "As anybody on the internet sees your domains.";
+  };
+
+  const typed = () => {
+    const host = insideHost(inside.value);
+    insideSays.textContent = host || "no host: an address such as 10.0.10.12, or a name your resolver answers";
+    consoleTarget.value = host;
+    consoleRunSays();
+  };
+
+  const apply = () => {
+    consoleFrom.network = network.checked && !network.disabled;
+    const on = consoleFrom.network;
+    consoleForm.classList.toggle("from-network", on);
+    insideRow.hidden = !on;
+    if (legend && legend.lastChild) legend.lastChild.textContent = on ? "Host" : "Domain";
+    for (const part of document.querySelectorAll("[data-needs-domain]")) part.hidden = !on && consoleNoDomain;
+    document.getElementById("inside-ranges").textContent = consoleFrom.ranges.join(", ");
+    if (on) {
+      typed();
+    } else if (consoleForm.consoleDomainUpdate) {
+      consoleForm.consoleDomainUpdate();
+    } else {
+      consoleRunSays();
+    }
+    sayFrom();
+  };
+
+  internalRequest("GET", "/api/v1/internal").then((st) => {
+    consoleFrom.ranges = st.ranges;
+    network.disabled = !(st.on && st.ranges.length);
+    fromChoice.hidden = false;
+    apply();
+  }, () => {
+    // An installation that cannot say has no choice to offer: the checks
+    // are asked from the internet, as they always were.
+  });
+
+  network.addEventListener("change", () => {
+    apply();
+    if (consoleFrom.network) inside.focus();
+  });
+  internet.addEventListener("change", apply);
+  inside.addEventListener("input", typed);
 }
 
 if (form && domainChoices && input && input.type === "hidden") {
@@ -4430,9 +4641,15 @@ if (consoleForm) {
     }
 
     const target = consoleTarget.value.trim();
+    const fromNetwork = consoleFrom.network;
     if (!target) {
       clear(consoleResults);
       consoleResults.hidden = false;
+      if (fromNetwork) {
+        consoleResults.appendChild(failure("Name one host on your network: an address such as 10.0.10.12, or a name your resolver answers."));
+        document.getElementById("console-inside").focus();
+        return;
+      }
       const typed = consoleHost && consoleHost.value.trim();
       consoleResults.appendChild(failure(typed
         ? "A host is letters, digits and hyphens, such as www or mail."
@@ -4459,7 +4676,11 @@ if (consoleForm) {
     consoleResults.hidden = false;
 
     try {
-      if (!(await proven(target))) return;
+      // From the network no proof of control is asked: the operator's
+      // ranges are the authority, and the service refuses one anyway.
+      if (!fromNetwork) {
+        if (!(await proven(target))) return;
+      }
       if (run.signal.aborted) return;
 
       // This run replaces the session's last one from its start, so a page
@@ -4468,7 +4689,8 @@ if (consoleForm) {
       await sessionLast([]);
 
       // Awaited one at a time on purpose. See the note above.
-      const frame = reportFrame(consoleResults, target, consoleOffered, chosen);
+      const offered = fromNetwork ? consoleOffered.filter(fromNetworkCan) : consoleOffered;
+      const frame = reportFrame(consoleResults, target, offered, chosen, { network: fromNetwork });
       frame.remembers = true;
       // To the report as it starts, as the demonstration's form does: the
       // button is at the foot of a long form, and the report below it
@@ -4488,11 +4710,15 @@ if (consoleForm) {
           says.appendChild(el("strong", null, entry.spec.label));
           says.appendChild(document.createTextNode(" on "));
           says.appendChild(el("strong", null, target));
-          says.appendChild(document.createTextNode(", " + (i + 1) + " of " + frame.entries.length + "."));
+          says.appendChild(document.createTextNode((fromNetwork ? ", from your network, " : ", ") +
+            (i + 1) + " of " + frame.entries.length + "."));
         }
-        entry.again = () => check(target, entry.spec, selectorsAsked(entry.name));
-        await reportRun(frame, entry, () => check(target, entry.spec, selectorsAsked(entry.name), run.signal));
-        if (!run.signal.aborted) await reportSince(entry, target);
+        entry.again = () => check(target, entry.spec, askedFor(entry.name, fromNetwork));
+        await reportRun(frame, entry, () => check(target, entry.spec, askedFor(entry.name, fromNetwork), run.signal));
+        // What changed since the report before is read for a check from
+        // the internet alone: History does not yet keep the two apart, and a
+        // name read from inside against one read from outside is not a change.
+        if (!run.signal.aborted && !fromNetwork) await reportSince(entry, target);
         if (entry.data) await consoleRemember(frame, target, before);
       }
     } finally {
@@ -4597,11 +4823,14 @@ async function consoleLast() {
   const target = records[0].target;
   const run = records.filter((r) => r.target === target);
   const checks = consoleOffered.filter((name) => run.some((r) => r.check === name));
-  const frame = reportFrame(consoleResults, target, consoleOffered, checks, { when: run[0].date, last: true });
+  // A run from your network is asked again from there: the report says
+  // where it was checked from.
+  const network = fromOf(run[0].report) === "network";
+  const frame = reportFrame(consoleResults, target, consoleOffered, checks, { when: run[0].date, last: true, network });
   frame.remembers = true;
   for (const entry of frame.entries) {
     const record = run.find((r) => r.check === entry.name);
-    entry.again = () => check(target, entry.spec, selectorsAsked(entry.name));
+    entry.again = () => check(target, entry.spec, askedFor(entry.name, network));
     if (record) reportShow(frame, entry, record.report);
   }
 }
@@ -6454,67 +6683,6 @@ if (updatesCheck && !DEMO_SITE) {
   A wrong password or code is answered 401, as a signed-out session is, so
   the code decides: only a session that has ended goes to the sign-in page.
 */
-const INTERNAL_RANGE = /^[0-9a-f.:]{2,45}\/\d{1,3}$/i;
-const INTERNAL_ADDRESS = /^[0-9a-f.:]{2,45}$/i;
-const INTERNAL_DAY = /^\d{4}-\d{2}-\d{2}$/;
-const INTERNAL_WAIT = 30000;
-
-// readInternal takes what this page needs from the answer, and nothing more.
-function readInternal(data) {
-  const d = data && typeof data === "object" ? data : {};
-  const list = (v, pattern) => (Array.isArray(v) ? v : [])
-    .filter((r) => typeof r === "string" && pattern.test(r))
-    .slice(0, 64);
-  const ca = d.ca && typeof d.ca === "object" && typeof d.ca.fingerprint === "string" ? {
-    fingerprint: d.ca.fingerprint.slice(0, 120),
-    subject: typeof d.ca.subject === "string" ? d.ca.subject.slice(0, 300) : "",
-    notAfter: typeof d.ca.notAfter === "string" && INTERNAL_DAY.test(d.ca.notAfter) ? d.ca.notAfter : "",
-    expired: d.ca.expired === true,
-  } : null;
-  return {
-    on: d.on === true,
-    ranges: list(d.ranges, INTERNAL_RANGE),
-    resolver: typeof d.resolver === "string" && INTERNAL_ADDRESS.test(d.resolver) ? d.resolver : "",
-    ca,
-    changed: typeof d.changed === "string" && INTERNAL_DAY.test(d.changed) ? d.changed : "",
-    factor: d.factor === true,
-    networks: list(d.networks, INTERNAL_RANGE),
-  };
-}
-
-async function internalRequest(method, path, body) {
-  const abort = new AbortController();
-  const timer = setTimeout(() => abort.abort(), INTERNAL_WAIT);
-  let response;
-  try {
-    response = await fetch(path, {
-      method,
-      headers: body ? { "Content-Type": "application/json" } : {},
-      body: body ? JSON.stringify(body) : undefined,
-      credentials: "same-origin",
-      cache: "no-store",
-      signal: abort.signal,
-    });
-  } catch {
-    throw new Error("The installation could not be reached. Nothing here can say whether it acted; try again.");
-  } finally {
-    clearTimeout(timer);
-  }
-  let data = null;
-  try {
-    data = await response.json();
-  } catch {
-    throw new Error("The installation sent something this page could not read.");
-  }
-  if (!response.ok) {
-    const error = data && data.error ? data.error : {};
-    if (error.code === "sign_in" || error.code === "signed_out") {
-      window.location.assign("/login");
-    }
-    throw new Error(typeof error.message === "string" ? error.message : "The installation did not answer as expected.");
-  }
-  return readInternal(data);
-}
 
 const internalPanel = document.getElementById("internal-panel");
 if (internalPanel && !DEMO_SITE) {

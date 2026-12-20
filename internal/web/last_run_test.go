@@ -114,8 +114,10 @@ func TestACheckPageDrawsOnlyItsOwnCheck(t *testing.T) {
 		`const checks = consoleOffered.filter((name) => run.some((r) => r.check === name));`,
 		// And the report names only the checks the page offers: no board of
 		// four where one was offered, on a run or on the last run.
-		`reportFrame(consoleResults, target, consoleOffered, chosen);`,
-		`reportFrame(consoleResults, target, consoleOffered, checks, { when: run[0].date, last: true });`,
+		// From your network, only the checks that can be asked from there.
+		`const offered = fromNetwork ? consoleOffered.filter(fromNetworkCan) : consoleOffered;`,
+		`reportFrame(consoleResults, target, offered, chosen, { network: fromNetwork });`,
+		`reportFrame(consoleResults, target, consoleOffered, checks, { when: run[0].date, last: true, network });`,
 	} {
 		if !strings.Contains(src, want) {
 			t.Errorf("app.js does not carry %s", want)

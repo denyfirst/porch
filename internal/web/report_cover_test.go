@@ -44,7 +44,7 @@ func TestTheCoverSaysNothingInsecureOnlyOfWhatWasGraded(t *testing.T) {
 // report filled in out of sight (reported 2026-12-03).
 func TestANewCheckGoesToItsReport(t *testing.T) {
 	src := script(t)
-	at := strings.Index(src, "const frame = reportFrame(consoleResults, target, consoleOffered, chosen);")
+	at := strings.Index(src, "const frame = reportFrame(consoleResults, target, offered, chosen, { network: fromNetwork });")
 	if at < 0 {
 		t.Fatal("the console no longer draws its report in consoleResults")
 	}

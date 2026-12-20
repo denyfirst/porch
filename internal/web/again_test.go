@@ -50,7 +50,7 @@ func TestAFindingCanBeCheckedAgainByItsOwnCheck(t *testing.T) {
 	if !strings.Contains(functionBody(t, src, "reportRun"), "if (!entry.again) entry.again = run;") {
 		t.Error("reportRun no longer keeps how to run the check again")
 	}
-	if n := strings.Count(src, "entry.again = () => check(target, entry.spec, selectorsAsked(entry.name));"); n != 2 {
+	if n := strings.Count(src, "entry.again = () => check(target, entry.spec, askedFor(entry.name, "); n != 2 {
 		t.Errorf("New check sets how to ask again in %d of its two places", n)
 	}
 	if n := strings.Count(src, "frame.remembers = true;"); n != 2 {

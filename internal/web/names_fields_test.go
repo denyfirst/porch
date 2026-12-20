@@ -279,7 +279,11 @@ func TestEveryFieldThePageOffersIsSent(t *testing.T) {
 	}
 	for _, r := range readers {
 		gathered := strings.Contains(asked, r[1]+"()")
-		sent := regexp.MustCompile(`check\([^)]*\b` + r[1] + `\(`).MatchString(src)
+		// Or passed through askedFor, which New check sends with every check
+		// and its recheck alike.
+		sent := regexp.MustCompile(`check\([^)]*\b`+r[1]+`\(`).MatchString(src) ||
+			(strings.Contains(functionBody(t, src, "askedFor"), r[1]+"(") &&
+				regexp.MustCompile(`check\([^)]*\baskedFor\(`).MatchString(src))
 		if !gathered && !sent {
 			t.Errorf("%s reads a field and nothing sends what it read", r[1])
 		}
@@ -340,7 +344,8 @@ func TestTheSelectorFieldGoesOnlyToTheMailCheck(t *testing.T) {
 		t.Error("the selectors are read without asking which check is running, so they are sent " +
 			"to checks that refuse them")
 	}
-	if !strings.Contains(src, "check(target, entry.spec, selectorsAsked(entry.name), run.signal)") {
+	if !strings.Contains(functionBody(t, src, "askedFor"), "selectorsAsked(name)") ||
+		!strings.Contains(src, "check(target, entry.spec, askedFor(entry.name, fromNetwork), run.signal)") {
 		t.Error("nothing carries the selectors into the request")
 	}
 }

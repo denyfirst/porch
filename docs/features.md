@@ -235,13 +235,13 @@ Each line names a test that holds it.
   `TestAChangeIsSavedOnlyWithThePasswordAndACode`
   `TestEverySettingIsCheckedBeforeTheCodeIsSpent` `TestTurningOffNeedsOnlyTheSession`
   `TestAChangeKeepsTheAuthorityWithoutSendingIt` `TestThePageNamesTheNeverListTheDialerHolds`
-- SSH from your network (self-hosted, through the API for now): one host by
+- SSH from your network (self-hosted, on New check and the SSH page): one host by
   address or by a name the operator's resolver answers, read through internal
   mode's dialer at the address it located, the report saying so and in which
   range. Mail and DNS refuse a request from the network.
   `TestAnSSHCheckFromYourNetworkConnectsOnlyWhereInternalModeSays`
   `TestACheckFromYourNetworkAsksOneHost` `TestAServerOnYourNetworkIsReadThroughTheDialerGiven`
-- Transport from your network (self-hosted, through the API for now): one
+- Transport from your network (self-hosted, on New check and the Transport page): one
   host on 443, read through internal mode's dialer at the address it located,
   asking nobody but the host, so no name on your network leaves it; the
   report says where and in which range. Your certificate authority, where one
@@ -250,7 +250,7 @@ Each line names a test that holds it.
   `TestATLSCheckFromYourNetworkConnectsOnlyWhereInternalModeSays`
   `TestATLSCheckFromYourNetworkConnectsOnlyToTheAddressGiven`
   `TestYourCertificateAuthorityIsTrustedForAScanFromYourNetworkAlone`
-- Reach from your network (self-hosted, through the API for now): one site by
+- Reach from your network (self-hosted, on New check and the Reach page): one site by
   its name, on 443 and 80, read through internal mode's dialer at the address
   it located. A redirect is followed only on the same name; neither the other
   form of the name, its IPv6 addresses nor the HSTS preload list is asked.
@@ -260,6 +260,14 @@ Each line names a test that holds it.
   `TestAReachCheckFromYourNetworkConnectsOnlyWhereInternalModeSays`
   `TestAReachCheckFromYourNetworkConnectsOnlyToTheAddressGiven`
   `TestYourAuthorityIsAddedToTheRootsAReachCheckTrusts`
+- New check from your network (self-hosted): The internet or Your network,
+  offered once internal mode is on and only for the checks the service can
+  ask from there. From the network one host is typed in place of a domain, no
+  proof of control is asked, Mail and DNS are put away, and the report says
+  it was checked from your network; Check again asks from there too.
+  `TestNewCheckOffersYourNetworkWhereTheServiceAnswersIt`
+  `TestACheckFromYourNetworkSaysSoAndAsksNoProof`
+  `TestThePagesAreToldWhichChecksAnswerFromYourNetwork`
 - Check again, under a finding: the check it came from runs again, alone, and
   the report says whether the finding is still there.
   `TestAFindingCanBeCheckedAgainByItsOwnCheck`
