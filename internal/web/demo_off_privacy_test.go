@@ -49,7 +49,7 @@ func TestASelfHostedCopySaysWhatItDoes(t *testing.T) {
 // public name, which porchd does not start.
 func TestTheSelfHostedPrivacyPageFollowsTheConfiguration(t *testing.T) {
 	page := privacyOf(t, Installation{})
-	for _, want := range []string{"Only names whose domain publishes", "A verification secret", "/.well-known/porch-challenge", "The domain's own name servers"} {
+	for _, want := range []string{"From the internet, only names whose domain publishes", "A verification secret", "/.well-known/porch-challenge", "The domain's own name servers"} {
 		if !strings.Contains(page, want) {
 			t.Errorf("the page does not say %q", want)
 		}
@@ -199,5 +199,32 @@ func TestThePrivacyPageSaysWhatAnAddressRangeSends(t *testing.T) {
 		if !strings.Contains(page, want) {
 			t.Errorf("the page does not say %q:\n%s", want, page)
 		}
+	}
+}
+
+// An installation says what a check from its own network does and keeps,
+// since every installation can turn internal mode on: one host inside the
+// operator's ranges, on the check's own ports, asked of nobody else, and the
+// settings sealed. And it no longer says a private address is always refused,
+// which internal mode made untrue.
+func TestThePrivacyPageSaysWhatACheckFromYourNetworkDoes(t *testing.T) {
+	page := privacyOf(t, Installation{})
+	for _, want := range []string{
+		"except a host on this machine's own network that internal mode admits",
+		"Loopback, link-local addresses and the cloud metadata services are always refused.",
+		"From your network",
+		"one host on this machine's own network, inside the ranges they listed, on that check's own ports (22; 443; 443 and 80), and nothing else.",
+		"No range is walked.",
+		"Nobody else is asked anything about the host",
+		"A name is asked of their own DNS server alone.",
+		"the hosts Watch checks there, sealed like the history",
+		"no domain, no name, no address, no finding",
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("the page does not say %q", want)
+		}
+	}
+	if strings.Contains(page, "Private, loopback and reserved addresses are always refused.") {
+		t.Error("the page still says every private address is refused")
 	}
 }

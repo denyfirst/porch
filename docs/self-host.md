@@ -351,7 +351,8 @@ scans only domains it has been shown control of
 - **Starting over.** Delete `porch-data/secret` and restart. Every record
   published so far stops proving anything.
 - **What it does not prove** is who owns the addresses a name points at.
-  Private and reserved addresses are refused, and each host has a budget.
+  Private and reserved addresses are refused, and each host has a budget. A
+  host on your own network is checked through internal mode instead, below.
 
 Two questions go to the source that holds the answer, directly from your
 server, and only about proven domains: Cert Spotter, for certificates logged
@@ -451,6 +452,163 @@ beside it; turning the switch off and on again lists it under `denyfirst`.
   can already read everything the service holds, so it opens nothing new.
 - **Moving the access file aside** for a new password moves this file with the
   history, since it opens only with the old key.
+
+---
+
+## Checks from your network
+
+Internal mode lets this installation check a server on your own network, such
+as an intranet site or an internal SSH server, with the same checks, rule sets
+and words as a public one. It changes where Porch may look, never how: a weak
+cipher is weak at 10.0.10.20 as it is at a public address. It is off until you
+turn it on, and the demonstration has none.
+
+### Before you turn it on
+
+- **Two-step sign-in.** Internal mode is turned on, and what it may reach is
+  changed, only with the password and a fresh code. Turn two-step sign-in on
+  first, under **Security**. Turning internal mode off takes the session
+  alone.
+- **The container has to sit on your network.** In the compose file's own
+  network the container sees only Docker's bridge to this server, and This
+  installation offers nothing else. Give it an address of its own on your
+  network, as below.
+
+### Put the container on your network
+
+Put this in `docker-compose.override.yml`, beside the compose file, with your
+network's values in place of the examples:
+
+```yaml
+services:
+  porch:
+    command:
+      - "-listen"
+      - "172.30.250.2:8080"
+      - "-verification-secret-file"
+      - "/data/secret"
+      - "-access-file"
+      - "/data/access"
+    networks:
+      porch:
+        ipv4_address: 172.30.250.2
+        gw_priority: 1
+      lan:
+        ipv4_address: 10.0.10.250
+
+networks:
+  porch:
+    ipam:
+      config:
+        - subnet: 172.30.250.0/24
+  lan:
+    driver: ipvlan
+    driver_opts:
+      parent: eth0
+      ipvlan_mode: l2
+    ipam:
+      config:
+        - subnet: 10.0.10.0/24
+          gateway: 10.0.10.1
+```
+
+- **`lan`** is your network. `parent` is this server's interface on it, as
+  `ip -br addr` names it; `subnet` and `gateway` are the network's own; and
+  `10.0.10.250` is a free address on it that your DHCP server will not hand
+  out.
+- **`porch`** is the container's own link to this server, in place of the
+  compose file's. Its subnet is any private network nothing else on this
+  server uses.
+- **`-listen`** names that link's address. The service answers on the
+  loopback port as before, and never at its address on your network.
+- **`gw_priority: 1`** keeps the internet behind this server's firewall, as
+  before, rather than on your network's gateway. It needs Docker 28 or later.
+- Where your network refuses ipvlan, `driver: macvlan` with
+  `macvlan_mode: bridge` in place of the two ipvlan lines does the same, with
+  an address that has its own MAC.
+- A `command` here replaces the compose file's. With a certificate, as above,
+  listen on the same address at port 8443 and keep `-tls-cert` and
+  `-tls-key`.
+
+Then `sudo docker compose up -d`. This installation now offers two networks:
+list your network's. The other is the container's own link to this server.
+
+**A VPN such as Tailscale, or a cloud network that gives a container no
+address of its own**: run the container on this server's network instead.
+
+```yaml
+services:
+  porch:
+    network_mode: host
+    command:
+      - "-listen"
+      - "127.0.0.1:8080"
+      - "-verification-secret-file"
+      - "/data/secret"
+      - "-access-file"
+      - "/data/access"
+```
+
+The service then listens on this server's own loopback, where the published
+port was, and the SSH tunnel is unchanged. What it gives up: the container
+shares this server's network. Porch never connects to a loopback address,
+but a fault in it would reach every service this server keeps on 127.0.0.1.
+Use it only where the first way cannot work.
+
+### Turning it on
+
+Under **This installation**, **Checks from your network**, press **Change**:
+
+- **Ranges**: the networks a check may reach, at most 16, each written as the
+  network itself, such as `10.0.10.0/24`. Each is a private network this
+  server sits on, and the page offers them. Private is RFC 1918,
+  `100.64.0.0/10` where VPNs number hosts, and `fc00::/7`.
+- **Resolver, if any**: your DNS server for internal names, at an address
+  inside a range. Internal names are asked of it alone, over TCP; this
+  server's own resolver is never asked, since it can pass an internal name on
+  to a public one. Left empty, a check from your network takes addresses.
+- **Certificate authority, if any**: your own authority's certificate, in
+  PEM. It is trusted for checks from your network and for nothing else, and
+  shown by its fingerprint.
+- Then the password and a code.
+
+**Never reached, whatever the ranges say**: this server itself, link-local
+addresses and the cloud metadata services (169.254.169.254, fd00:ec2::254,
+100.100.100.200), and what is not a host. The page prints the list as the
+program holds it, and no setting reaches it.
+
+### What a check from your network does
+
+- **On New check**, choose **Your network** under From, and name one host: an
+  address, or a name your resolver answers. Each check's own page offers the
+  same. SSH, Transport and Reach check from your network; Mail and DNS do
+  not yet. Reach reads a site by its name, so it needs one.
+- **One host, never a range.** A range is refused before anything is asked,
+  and nothing walks a network or lists what answers.
+- **It connects to that host and to nothing else**, on the check's own ports:
+  22 for SSH, 443 for Transport, 443 and 80 for Reach. So it asks nobody what
+  a public check asks others: no certificate transparency log, no revocation
+  list or responder, no public DNS, no HSTS preload list. Reach follows a
+  redirect only on the same name.
+- **A certificate your authority vouches for** is reported as trusted by it,
+  never by a public root, and the rules that bind a public authority, such as
+  random serial numbers and the browsers' logging policy, are not applied to
+  it.
+- **The report says it was checked from your network**, and which range
+  admitted it. History lists these reports apart, each is compared only with
+  one checked from your network before it, and the Overview reads none of
+  them. Watch can check each host every day, under **On your network**.
+
+### What it keeps
+
+- **`porch-data/internal.sealed`**: whether it is on, the ranges, the
+  resolver, the certificate authority and the hosts Watch checks, sealed under
+  the same key as History, and moved aside with the rest when the password is
+  reset.
+- **Reports** go to History, as every report does.
+- **Nothing about a host on your network leaves this server.** A Watch
+  message counts hosts and names none, and the update check sends nothing
+  about checks.
 
 ---
 
@@ -664,7 +822,9 @@ place of the `ghcr.io` line, with `pull_policy: never`.
 
   The container may then reach other machines on your network as well as the
   internet. Porch itself refuses private, loopback and reserved addresses
-  before it connects, whatever a name resolves to.
+  before it connects, whatever a name resolves to, except a host internal
+  mode admits, inside the ranges you listed ([Checks from your
+  network](#checks-from-your-network)).
 
 ---
 

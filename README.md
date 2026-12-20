@@ -21,6 +21,7 @@ privacy team. Try it on our own domain at
 | Web | HTTPS redirects, HSTS, cookies, security headers, mixed content |
 | Mail | SPF, DKIM, DMARC, MTA-STS, TLS-RPT, DANE, STARTTLS on the mail servers |
 | DNS | name servers, delegation, DNSSEC, zone transfers |
+| SSH | key exchanges, host key, ciphers and MACs, SSHFP, before any login |
 | Names | the names under a domain, from certificate logs and DNS |
 
 Every finding links the RFC or guideline it rests on, and every report says
@@ -35,10 +36,14 @@ API path and flag, held to the code by a test.
   keeps none. Nothing reports back: the one thing a copy asks about itself,
   whether a newer signed release exists, it asks GitHub when you tell it to.
 - **Only your own domains.** A copy checks a domain only after the domain
-  publishes a TXT record proving control.
+  publishes a TXT record proving control. Inside your own network, an
+  installation checks one host you name at a time, only within the ranges
+  you list with your password and a code ([internal
+  mode](docs/self-host.md#checks-from-your-network)).
 - **Nothing intrusive.** No exploits, no malformed packets, no port sweeps,
-  no private addresses. The one port check is a fixed list of services that
-  should never face the internet, one connection each, nothing sent.
+  no range walks, and no private address outside the ranges you list. The
+  one port check is a fixed list of services that should never face the
+  internet, one connection each, nothing sent.
 - **Nothing to trust blindly.** Go's standard library only, no third-party
   code. Releases are signed and can be rebuilt byte for byte.
 
