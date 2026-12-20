@@ -175,8 +175,11 @@ func (l askedLeaks) Probe(context.Context, string) leaks.Result {
 
 // outside is a scanner with every way past the host configured, each
 // recording whether it was asked: the prober's own dialer, the lookup of
-// the name's IPv6 addresses, the leak prober's own dialer, the HSTS preload
-// list, and a proof of control that proves nothing.
+// the name's IPv6 addresses, which stands where this machine's resolver
+// would be asked, the leak prober's own dialer, the HSTS preload list, and a
+// proof of control that proves nothing. Recorders on the scanner rather than
+// a resolver swapped into net.DefaultResolver, which races a connection
+// still being dialled (2026-12-20).
 func outside(asked map[string]*atomic.Bool) *Scanner {
 	for _, name := range []string{"prober's own dialer", "IPv6 lookup", "leak prober's own dialer", "preload list"} {
 		asked[name] = &atomic.Bool{}
@@ -225,16 +228,6 @@ func TestAReachCheckFromYourNetworkConnectsOnlyToTheAddressGiven(t *testing.T) {
 	asked := map[string]*atomic.Bool{}
 	s := outside(asked)
 	d := &insideDialer{site: st}
-
-	// This machine's resolver, swapped for one that records, for this test
-	// only; nothing in this package runs in parallel.
-	asked["machine's resolver"] = &atomic.Bool{}
-	was := net.DefaultResolver
-	net.DefaultResolver = &net.Resolver{PreferGo: true, Dial: func(context.Context, string, string) (net.Conn, error) {
-		asked["machine's resolver"].Store(true)
-		return nil, errors.New("no network in tests")
-	}}
-	t.Cleanup(func() { net.DefaultResolver = was })
 
 	out, err := s.ScanInside(context.Background(), "intranet.corp", Inside{
 		Address: netip.MustParseAddr("10.0.0.9"),
