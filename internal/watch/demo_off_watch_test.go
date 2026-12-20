@@ -276,7 +276,7 @@ func TestAMessageSaysNothingAboutWhatItFound(t *testing.T) {
 	res := s.run(context.Background())
 
 	texts := ch.all()
-	if len(texts) != 1 || texts[0] != MessageFound(1, 1) || texts[0] != "porch: 1 thing to look at on 1 domain. Sign in to read it." {
+	if len(texts) != 1 || texts[0] != MessageFound(1, 1, 0) || texts[0] != "porch: 1 thing to look at on 1 domain. Sign in to read it." {
 		t.Fatalf("sent %q for %+v", texts, res)
 	}
 	for _, never := range []string{"example", "secret", "version.", "TLS", "Certificate", "insecure", "weak", ".org", ".net"} {
@@ -284,8 +284,8 @@ func TestAMessageSaysNothingAboutWhatItFound(t *testing.T) {
 			t.Errorf("the message carries %q", never)
 		}
 	}
-	if got := MessageFound(3, 2); got != "porch: 3 things to look at on 2 domains. Sign in to read them." {
-		t.Errorf("MessageFound(3, 2) = %q", got)
+	if got := MessageFound(3, 2, 0); got != "porch: 3 things to look at on 2 domains. Sign in to read them." {
+		t.Errorf("MessageFound(3, 2, 0) = %q", got)
 	}
 }
 
@@ -381,7 +381,7 @@ func TestAQuietWeekIsSaidOnceAWeek(t *testing.T) {
 		day = day.Add(24 * time.Hour)
 	}
 	got := ch.all()
-	if len(got) != 2 || got[0] != MessageQuiet(1) || got[1] != MessageQuiet(1) {
+	if len(got) != 2 || got[0] != MessageQuiet(1, 0) || got[1] != MessageQuiet(1, 0) {
 		t.Errorf("two quiet weeks sent %q", got)
 	}
 }

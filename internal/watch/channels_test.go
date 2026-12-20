@@ -169,7 +169,7 @@ func TestMailGoesOnlyOverTLS(t *testing.T) {
 
 	// 587, STARTTLS offered: everything after the greeting is encrypted.
 	srv := serveSMTP(t, cert, smtpOptions{startTLS: true, acceptAuth: true})
-	if err := mail("587", srv, "the-password").Send(context.Background(), MessageFound(2, 1)); err != nil {
+	if err := mail("587", srv, "the-password").Send(context.Background(), MessageFound(2, 1, 0)); err != nil {
 		t.Fatalf("a submission over STARTTLS: %v", err)
 	}
 	for _, line := range srv.lines() {
@@ -178,7 +178,7 @@ func TestMailGoesOnlyOverTLS(t *testing.T) {
 		}
 	}
 	data := srv.message()
-	for _, want := range []string{"From: porch <porch@example.net>\r\n", "To: <me@example.net>\r\n", "Subject: " + MessageFound(2, 1) + "\r\n", "\r\n\r\n" + MessageFound(2, 1)} {
+	for _, want := range []string{"From: porch <porch@example.net>\r\n", "To: <me@example.net>\r\n", "Subject: " + MessageFound(2, 1, 0) + "\r\n", "\r\n\r\n" + MessageFound(2, 1, 0)} {
 		if !strings.Contains(data, want) {
 			t.Errorf("the message lacks %q:\n%s", want, data)
 		}

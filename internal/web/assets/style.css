@@ -6763,6 +6763,11 @@ button.overview-name:focus-visible { outline: 2px solid var(--tool); outline-off
 .watch-name-parent::after { height: 0.625rem; }
 .watch-name-parent .update-switch { position: relative; z-index: 1; }
 
+/* On your network: the hosts apart from the domains, each with the checks
+   Watch would repeat on it under its name. */
+.watch-network[hidden] { display: none; }
+.watch-host-checks { display: block; margin-top: 0.125rem; font-size: 0.8125rem; font-weight: 400; color: var(--ink-soft); }
+
 /* A channel: its name in the label column, whether it is set up, and its
    steps folded beneath, opened and shut by the row itself. */
 .watch-ways { padding-top: 0.75rem; padding-bottom: 0.75rem; }

@@ -64,9 +64,10 @@ leaves which of them vouched to TLS. Mail and DNS refuse a request from the
 network, and a private address as N1 says. What a check from the network
 finds is kept apart from what the internet sees: History keeps where each
 report was checked from and lists the two apart, a report is compared only
-with one checked from the same place, and neither the Overview nor Watch,
-which read the proven domains from the internet, reads a report from the
-network.
+with one checked from the same place, and the Overview reads no report from
+the network. Watch checks a domain from the internet and a host on the
+network from the network, each compared only with what was seen from the
+same place (N16).
 
 *Enforced by:* the absence of any other option in `internal/httpapi`;
 `internal/inside` (`Settings.Check`, `Settings.Locate`),
@@ -85,6 +86,7 @@ network.
 `TestOnlySSHTransportAndReachAreCheckedFromYourNetwork`,
 `TestWhereAReportWasCheckedFromIsKeptWithIt`,
 `TestAReportFromYourNetworkIsNotWhatWatchReadsFromTheInternet`,
+`TestAHostOnYourNetworkIsComparedWithYourNetworkAndNeverNamed`,
 `TestHistoryAndTheOverviewKeepYourNetworkApart`,
 `TestThePagesAreToldWhichChecksAnswerFromYourNetwork`,
 `TestNewCheckOffersYourNetworkWhereTheServiceAnswersIt`,
@@ -908,8 +910,20 @@ spend from a budget key of their own. It runs only while somebody has signed
 in since the service started, because the key that seals what is kept is in
 memory only (P6); after a restart it sends one message saying so.
 
+Where internal mode is on it also checks each host on the operator's network
+that the operator chose, host by host and off until chosen, from the network,
+through the same API as a check from the network on the page, so the ranges,
+the never list and the one host apply (N2, N17, N19). On each it repeats the
+checks a report from the network is kept about for it, of Transport, Reach and
+SSH, and no other; while internal mode is off nothing on the network is asked.
+A host is offered only where a report from the network is kept about it, at
+most 20 are chosen, and the choice is kept in internal mode's sealed settings,
+which a change of them keeps and only the choice itself changes.
+
 Its messages are four fixed sentences that carry counts and nothing else: no
-domain, no name, no finding, no verdict. They go only to channels the
+domain, no name, no address, no finding, no verdict. A host on the network is
+counted apart from the domains and never named, since the message leaves the
+network to say it. They go only to channels the
 operator wrote into files beside the access file, readable by the service
 alone, and no page can set or read a channel. The page walks through setting
 one up with the guide's own lines to copy, which ask for the token or the
@@ -928,10 +942,12 @@ checked against its name; one that offers neither is sent nothing. Not on the
 demonstration (N6).
 
 *Enforced in:* `internal/watch` (`Service.Run`, `Service.run`,
-`Service.check`, `newThings`, `MessageFound`, `MessageQuiet`,
+`Service.check`, `Service.watchedHosts`, `Service.WatchHost`, `newThings`,
+`MessageFound`, `MessageQuiet`,
 `Telegram.Send`, `Mail.Send`, `LoadChannels`, `readChannelFile`,
-`Service.Handler`), `internal/access.Gate.Unlocked`, `cmd/porchd` (Watch is
-made only where there is a gate and no demonstration),
+`Service.Handler`), `internal/inside` (`Settings.SetWatch`,
+`Settings.Watched`, `Settings.Save`), `internal/access.Gate.Unlocked`,
+`cmd/porchd` (Watch is made only where there is a gate and no demonstration),
 `internal/web/assets/watch.html`, `internal/web/assets/app.js` (`readWatch`)
 
 *Guarded by:* `TestARunAsksTheAPIAsThePageWould`,
@@ -954,7 +970,14 @@ made only where there is a gate and no demonstration),
 `TestTheWatchScriptShowsNoSecretAndKeepsNothing`,
 `TestWatchWalksThroughSettingAChannelUpWithTheGuidesLines`,
 `TestARestartRemembersHowMuchARunCheckedAndNotWhatItFound`,
-`TestAfterARestartWatchSaysHowMuchItCheckedAndNotWhatItFound`
+`TestAfterARestartWatchSaysHowMuchItCheckedAndNotWhatItFound`,
+`TestWatchChecksAHostOnYourNetworkOnlyWhereChosen`,
+`TestWatchAsksAHostOnYourNetworkAsThePageAsksIt`,
+`TestAHostOnYourNetworkIsComparedWithYourNetworkAndNeverNamed`,
+`TestARestartRemembersHowManyHostsWereCheckedAndNotWhich`,
+`TestAHostOnYourNetworkIsChosenOnlyFromThisPage`,
+`TestTheHostsWatchChecksAreKeptSealedAndBounded`,
+`TestWatchOffersHostsOnYourNetworkApart`
 
 ### N17 — The never list is fixed in the binary and no setting reaches it
 

@@ -42,11 +42,15 @@ func TestTheGuideSaysWordForWordWhatWatchSends(t *testing.T) {
 	_, section, _ := strings.Cut(string(guide), "### What a message says")
 	section, _, _ = strings.Cut(section, "\n### ")
 	for _, want := range []string{
-		"“" + watch.MessageFound(2, 1) + "”",
-		"“" + watch.MessageQuiet(3) + "”",
+		"“" + watch.MessageFound(2, 1, 0) + "”",
+		"“" + watch.MessageFound(3, 1, 1) + "”",
+		"“" + watch.MessageFound(1, 0, 1) + "”",
+		"“" + watch.MessageQuiet(3, 0) + "”",
+		"“" + watch.MessageQuiet(3, 2) + "”",
 		"“" + watch.MessageRestarted + "”",
 		"“" + watch.MessageTest + "”",
-		"No domain, no name, no finding and no verdict is in any message",
+		"No domain, no name, no address, no finding and no verdict is in any message",
+		"A host on your network is counted and never named",
 	} {
 		if !strings.Contains(strings.Join(strings.Fields(section), " "), want) {
 			t.Errorf("the guide's Watch section lacks %s", want)
@@ -58,7 +62,7 @@ func TestTheGuideSaysWordForWordWhatWatchSends(t *testing.T) {
 		"<h1>Watch</h1>",
 		`<a class="rail-item" href="/watch" aria-current="page">`,
 		`<script src="/app.js"></script>`,
-		"No message carries a domain, a name, a finding or a verdict.",
+		"No message carries a domain, a name, an address, a finding or a verdict.",
 		`<a href="https://github.com/denyfirst/porch/blob/main/docs/self-host.md#watch">the guide</a>`,
 	} {
 		if !strings.Contains(page, want) {
@@ -230,5 +234,56 @@ func TestWatchWalksThroughSettingAChannelUpWithTheGuidesLines(t *testing.T) {
 		if !strings.Contains(module, want) {
 			t.Errorf("the channels do not say where they have got to: no %s", want)
 		}
+	}
+}
+
+// Watch offers the hosts on your network apart from the domains, host by
+// host, each with the checks it would repeat from a closed list that is
+// Watch's own; while internal mode is off a host that is off cannot be
+// turned on, and one that is on can be turned off. The choice goes to the
+// installation alone, one host and on or off, and the page says that no
+// message names a host.
+func TestWatchOffersHostsOnYourNetworkApart(t *testing.T) {
+	page := guardedAs(t, "/watch")
+	for _, want := range []string{
+		`<section class="watch-network" id="watch-network" aria-labelledby="watch-network-title" hidden>`,
+		`<h2 class="work-section" id="watch-network-title">On your network</h2>`,
+		`<ul class="watch-name-list" id="watch-hosts" hidden></ul>`,
+		"Each host starts off.",
+		"A message counts the hosts with something to look at, and never names one.",
+		"A host turned on under On your network",
+	} {
+		if !strings.Contains(strings.Join(strings.Fields(page), " "), want) {
+			t.Errorf("the Watch page lacks %s", want)
+		}
+	}
+	if strings.Index(page, `id="watch-names"`) > strings.Index(page, `id="watch-hosts"`) {
+		t.Error("the hosts on your network come before the domains")
+	}
+	module := watchModule(t)
+	for _, want := range []string{
+		`const WATCH_HOST = /^[a-z0-9.:-]{1,253}$/;`,
+		`.filter((h) => h && typeof h.name === "string" && WATCH_HOST.test(h.name))`,
+		`.filter((c) => typeof c === "string" && Object.hasOwn(WATCH_HOST_CHECKS, c))`,
+		`internal: d.internal === true,`,
+		`hosts: readWatchHosts(d.hosts),`,
+		`box.disabled = !state.internal && !h.on;`,
+		`section.hidden = !state.internal && hosts.length === 0;`,
+		`showWatch(readWatch(await watchRequest("POST", "/api/v1/watch/hosts", { host: host, on: want })));`,
+		`showWatchHosts(state);`,
+	} {
+		if !strings.Contains(module, want) {
+			t.Errorf("the Watch script no longer contains %s", want)
+		}
+	}
+	_, list, _ := strings.Cut(module, "const WATCH_HOST_CHECKS = {")
+	list, _, _ = strings.Cut(list, "};")
+	var keys []string
+	for _, part := range strings.Split(list, ",") {
+		key, _, _ := strings.Cut(strings.TrimSpace(part), ":")
+		keys = append(keys, key)
+	}
+	if strings.Join(keys, ",") != strings.Join(watch.NetworkChecks, ",") {
+		t.Errorf("the page names the checks %v, and Watch repeats %v", keys, watch.NetworkChecks)
 	}
 }

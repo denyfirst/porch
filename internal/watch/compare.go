@@ -208,9 +208,11 @@ func newThings(before *reading, now reading) int {
 // ── What a message says ─────────────────────────────────────────────────
 
 // Every message Watch sends is one of these, and none carries a domain, a
-// name, a finding or a verdict: only that something needs looking at, how
-// many things, and on how many domains. Whoever carries it learns that
-// something changed; what changed is behind the password.
+// name, an address, a finding or a verdict: only that something needs
+// looking at, how many things, and on how many domains or hosts on the
+// operator's network. Whoever carries it learns that something changed; what
+// changed is behind the password. A host on the network is never named,
+// since the message leaves the network to say it.
 const (
 	// MessageRestarted is sent when porchd starts with Watch on: nothing is
 	// checked until somebody signs in, because the key is in memory only.
@@ -221,17 +223,31 @@ const (
 )
 
 // MessageFound says how many things there are to look at, on how many
-// domains.
-func MessageFound(things, domains int) string {
+// domains and on how many hosts on the operator's network.
+func MessageFound(things, domains, hosts int) string {
 	return "porch: " + count(things, "thing", "things") + " to look at on " +
-		count(domains, "domain", "domains") + ". Sign in to read " + pick(things, "it", "them") + "."
+		where(domains, hosts) + ". Sign in to read " + pick(things, "it", "them") + "."
 }
 
 // MessageQuiet is the weekly word that Watch is watching and found nothing
 // new: a silence that is a result, said, so that it is never mistaken for a
 // silence that is a failure.
-func MessageQuiet(domains int) string {
-	return "porch: a week of watching " + count(domains, "domain", "domains") + ", and nothing new to look at."
+func MessageQuiet(domains, hosts int) string {
+	return "porch: a week of watching " + where(domains, hosts) + ", and nothing new to look at."
+}
+
+// where counts the domains and the hosts on the operator's network, each
+// only where there is one, and the domains where there is neither.
+func where(domains, hosts int) string {
+	network := count(hosts, "host", "hosts") + " on your network"
+	switch {
+	case hosts == 0:
+		return count(domains, "domain", "domains")
+	case domains == 0:
+		return network
+	default:
+		return count(domains, "domain", "domains") + " and " + network
+	}
 }
 
 func count(n int, one, many string) string {

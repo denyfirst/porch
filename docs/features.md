@@ -100,6 +100,7 @@ Served by `internal/httpapi`, `internal/access`, `internal/watch`,
 - `/api/v1/watch/` — the prefix of Watch's paths.
 - `/api/v1/watch/settings` — what Watch checks, and where it says so.
 - `/api/v1/watch/names` — which domains Watch checks.
+- `/api/v1/watch/hosts` — which hosts on your network Watch checks.
 - `/api/v1/watch/run` — a run now.
 - `/api/v1/watch/test` — a test message to every channel.
 - `/api/v1/internal` — internal mode's settings, and a change to them with
@@ -203,9 +204,9 @@ Each line names a test that holds it.
 - What changed between two reports, compared only where it means something.
   `TestAReportIsComparedOnlyWhereTheComparisonMeansSomething`
 - The history, sealed, newest first and bounded, with what was checked from
-  your network in a list of its own; the Overview and Watch read the
-  internet's reports alone, and a report is compared only with one checked
-  from the same place.
+  your network in a list of its own; the Overview reads the internet's
+  reports alone, and a report is compared only with one checked from the
+  same place.
   `TestTheHistoryIsNewestFirstAndBounded` `TestNothingOnDiskIsReadable`
   `TestWhereAReportWasCheckedFromIsKeptWithIt` `TestHistoryAndTheOverviewKeepYourNetworkApart`
   `TestAReportFromYourNetworkIsNotWhatWatchReadsFromTheInternet`
@@ -213,6 +214,11 @@ Each line names a test that holds it.
   `TestTheDomainListAddsListsAndRemoves` `TestDomainsOffersAProof`
 - Watch: only what was chosen, on its schedule.
   `TestWatchChecksOnlyWhatWasChosen` `TestWhenTheScheduleLooks`
+- Watch on your network: each host chosen apart, off until chosen, checked
+  from your network with what was checked there before, and never named in
+  a message.
+  `TestWatchChecksAHostOnYourNetworkOnlyWhereChosen` `TestAHostOnYourNetworkIsComparedWithYourNetworkAndNeverNamed`
+  `TestTheHostsWatchChecksAreKeptSealedAndBounded` `TestWatchOffersHostsOnYourNetworkApart`
 - Watch's messages by Telegram, never naming the token.
   `TestTelegramSendsAndNeverSaysItsToken`
 - Watch's messages by mail, over TLS only.
