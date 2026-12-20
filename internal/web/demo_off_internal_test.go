@@ -104,7 +104,7 @@ func TestACheckFromYourNetworkSaysSoAndAsksNoProof(t *testing.T) {
 	}
 	for _, want := range []string{
 		"      if (!fromNetwork) {\n        if (!(await proven(target))) return;\n      }",
-		"if (!run.signal.aborted && !fromNetwork) await reportSince(entry, target);",
+		"if (!run.signal.aborted) await reportSince(entry, target, fromNetwork);",
 		`const network = fromOf(run[0].report) === "network";`,
 		`entry.again = () => check(target, entry.spec, askedFor(entry.name, network));`,
 		`internalRequest("GET", "/api/v1/internal").then((st) => {`,
@@ -114,5 +114,38 @@ func TestACheckFromYourNetworkSaysSoAndAsksNoProof(t *testing.T) {
 		if !strings.Contains(src, want) {
 			t.Errorf("app.js does not say %q", want)
 		}
+	}
+}
+
+// History keeps what was checked from your network in a list of its own, and
+// the Overview answers the proven domains without it; a report is compared,
+// remembered for the session and checked again only beside one checked from
+// the same place.
+func TestHistoryAndTheOverviewKeepYourNetworkApart(t *testing.T) {
+	history := workspaceWith(t, "/history")
+	for _, want := range []string{`id="history-network" aria-labelledby="history-network-title" hidden`, `id="history-network-rows"`, `<th scope="col">Host</th>`} {
+		if !strings.Contains(history, want) {
+			t.Errorf("History does not carry %s", want)
+		}
+	}
+	src := script(t)
+	for _, want := range []string{
+		`{ table: "history-table", rows: "history-rows", kept: historyEntries.filter(e => !sameFrom(e, true)) },`,
+		`{ table: "history-network-table", rows: "history-network-rows", kept: historyEntries.filter(e => sameFrom(e, true)) },`,
+		`showHistory(historyEntries);`,
+		`if (!e || typeof e.id !== "string" || !CHECK_ORDER.includes(e.check) || sameFrom(e, true)) continue;`,
+		`" checked from your network "`,
+		`frame.network = Boolean(opts.network);`,
+		`await reportSince(entry, frame.target, frame.network);`,
+		`await sessionReplace(frame.target, entry.name, before, frame.network);`,
+		`sameFrom(e, frame.network))`,
+		`{ when: record.date, network: entry.from === "network" });`,
+	} {
+		if !strings.Contains(src, want) {
+			t.Errorf("app.js does not say %q", want)
+		}
+	}
+	if !strings.Contains(functionBody(t, src, "sessionReplace"), "sameFrom(e, network)") {
+		t.Error("checking again remembers a report from the other place")
 	}
 }

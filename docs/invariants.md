@@ -61,7 +61,12 @@ as trusted by it, never by a public root, and the rules that bind a public
 authority are not applied to it. Reach trusts the public roots and it
 together, as a browser in the operator's organisation does, says so, and
 leaves which of them vouched to TLS. Mail and DNS refuse a request from the
-network, and a private address as N1 says.
+network, and a private address as N1 says. What a check from the network
+finds is kept apart from what the internet sees: History keeps where each
+report was checked from and lists the two apart, a report is compared only
+with one checked from the same place, and neither the Overview nor Watch,
+which read the proven domains from the internet, reads a report from the
+network.
 
 *Enforced by:* the absence of any other option in `internal/httpapi`;
 `internal/inside` (`Settings.Check`, `Settings.Locate`),
@@ -78,6 +83,9 @@ network, and a private address as N1 says.
 `TestAnAddressIsLocatedOnlyWhereInternalModeMayReach`,
 `TestANameIsAskedOfTheOperatorsResolverAlone`,
 `TestOnlySSHTransportAndReachAreCheckedFromYourNetwork`,
+`TestWhereAReportWasCheckedFromIsKeptWithIt`,
+`TestAReportFromYourNetworkIsNotWhatWatchReadsFromTheInternet`,
+`TestHistoryAndTheOverviewKeepYourNetworkApart`,
 `TestThePagesAreToldWhichChecksAnswerFromYourNetwork`,
 `TestNewCheckOffersYourNetworkWhereTheServiceAnswersIt`,
 `TestAReachCheckFromYourNetworkConnectsOnlyWhereInternalModeSays`,

@@ -29,6 +29,24 @@
     </table>
   </div>
 
+  <!--
+    What was checked from your network, in a list of its own. A host read
+    from inside is kept apart from the names the internet sees: a report is
+    compared only with one checked from the same place, and the Overview
+    answers the proven domains from the internet's reports alone.
+  -->
+  <section class="history-network" id="history-network" aria-labelledby="history-network-title" hidden>
+    <h2 class="work-section" id="history-network-title">From your network</h2>
+    <div class="panel history">
+      <table class="rows history-table" id="history-network-table" hidden>
+        <thead>
+          <tr><th scope="col">Date</th><th scope="col">Host</th><th scope="col">Check</th><th scope="col">Verdict</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr>
+        </thead>
+        <tbody id="history-network-rows"></tbody>
+      </table>
+    </div>
+  </section>
+
   <div class="console-results" id="history-report" hidden></div>
 
   <p class="work-help">

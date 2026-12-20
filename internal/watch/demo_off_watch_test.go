@@ -552,3 +552,37 @@ func TestTheHandlerAnswersOnlyItsOwnPagesAndSaysNoSecret(t *testing.T) {
 		t.Error("an answer may be cached")
 	}
 }
+
+// Watch checks from the internet, so a report kept from the operator's own
+// network is neither what a run compares against nor where a name to watch
+// is offered from: a host read from inside and a name read from outside are
+// not one thing seen twice.
+func TestAReportFromYourNetworkIsNotWhatWatchReadsFromTheInternet(t *testing.T) {
+	h := &history{
+		entries: []vault.Entry{
+			{ID: "outside", Check: "tls", Target: "new.example", Date: "2026-12-01", Seq: 1},
+			{ID: "inside", Check: "tls", Target: "new.example", From: "network", Date: "2026-12-02", Seq: 2},
+			{ID: "inside-name", Check: "tls", Target: "intranet.new.example", From: "network", Date: "2026-12-02", Seq: 3},
+		},
+		reports: map[string][]byte{
+			"outside": []byte(report("strong")),
+			"inside":  []byte(report("weak", "tls.old|An old version")),
+		},
+	}
+	a := &api{reply: func(check, _ string) (int, string) {
+		if check == "tls" {
+			return 200, report("weak", "tls.old|An old version")
+		}
+		return 200, clean
+	}}
+	s := newService(t, a, domains{{Name: "new.example"}}, h, nil)
+
+	for _, n := range s.names() {
+		if n.Name == "intranet.new.example" {
+			t.Error("a name kept only from your network is offered to watch from the internet")
+		}
+	}
+	if res := s.run(context.Background()); res.Things != 1 {
+		t.Errorf("a run counted %d new things; against the report from the internet the old version is one", res.Things)
+	}
+}

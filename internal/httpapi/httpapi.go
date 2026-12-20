@@ -1137,7 +1137,7 @@ func (s *Server) runCheck(ctx context.Context, w http.ResponseWriter, c check, t
 	// the copy is not the requester's problem to be told about.
 	if s.keeper != nil {
 		if body, err := json.Marshal(out.body); err == nil {
-			if err := s.keeper.Keep(c.name, t.displayName(), string(out.verdict), out.policy, body); err != nil {
+			if err := s.keeper.Keep(c.name, t.displayName(), t.from, string(out.verdict), out.policy, body); err != nil {
 				fmt.Fprintln(notKeptLog, notKept(err))
 			}
 		}
@@ -1390,9 +1390,11 @@ type livenessChecker interface {
 	Check(ctx context.Context, names []string) []liveness.Name
 }
 
-// Keeper keeps a report whole. internal/vault is the one there is.
+// Keeper keeps a report whole, with where it was checked from: "network"
+// from the operator's own network, empty from the internet. internal/vault
+// is the one there is.
 type Keeper interface {
-	Keep(check, target, verdict, policy string, report []byte) error
+	Keep(check, target, from, verdict, policy string, report []byte) error
 }
 
 // KeepReports tells this service to keep every report it answers with, whole,

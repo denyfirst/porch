@@ -60,12 +60,12 @@ func (l *located) DialContext(ctx context.Context, network, address string) (net
 
 // kept records what the history was given.
 type kept struct {
-	check, target string
-	report        []byte
+	check, target, from string
+	report              []byte
 }
 
-func (k *kept) Keep(check, target, _, _ string, report []byte) error {
-	k.check, k.target, k.report = check, target, report
+func (k *kept) Keep(check, target, from, _, _ string, report []byte) error {
+	k.check, k.target, k.from, k.report = check, target, from, report
 	return nil
 }
 
@@ -171,7 +171,7 @@ func TestAnSSHCheckFromYourNetworkConnectsOnlyWhereInternalModeSays(t *testing.T
 	if len(got.Observed.Rows) == 0 || got.Observed.Rows[0].Label != "Checked from" || got.Observed.Rows[0].Value != "your network, inside 10.0.0.0/24" {
 		t.Errorf("the first row is %+v", got.Observed.Rows)
 	}
-	if k.check != "ssh" || k.target != "intranet.corp" || !strings.Contains(string(k.report), `"from":"network"`) {
+	if k.check != "ssh" || k.target != "intranet.corp" || k.from != "network" || !strings.Contains(string(k.report), `"from":"network"`) {
 		t.Errorf("History kept %s %s %.80s", k.check, k.target, k.report)
 	}
 }
@@ -220,7 +220,7 @@ func TestATLSCheckFromYourNetworkConnectsOnlyWhereInternalModeSays(t *testing.T)
 	if !said {
 		t.Errorf("the notes do not say where it was checked from: %+v", got.TLS.Notes)
 	}
-	if k.check != "tls" || !strings.Contains(string(k.report), `"from":"network"`) {
+	if k.check != "tls" || k.from != "network" || !strings.Contains(string(k.report), `"from":"network"`) {
 		t.Errorf("History kept %s %s %.80s", k.check, k.target, k.report)
 	}
 
@@ -295,7 +295,7 @@ func TestAReachCheckFromYourNetworkConnectsOnlyWhereInternalModeSays(t *testing.
 	if got.Host != "intranet.corp" || got.From != "network" || got.Range != "10.0.0.0/24" {
 		t.Errorf("the report says %+v", got)
 	}
-	if k.check != "web" || !strings.Contains(string(k.report), `"from":"network"`) {
+	if k.check != "web" || k.from != "network" || !strings.Contains(string(k.report), `"from":"network"`) {
 		t.Errorf("History kept %s %s %.80s", k.check, k.target, k.report)
 	}
 
