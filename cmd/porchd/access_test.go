@@ -318,7 +318,7 @@ func TestANewPasswordMovesWhatTheOldOneKeptAside(t *testing.T) {
 		t.Errorf("a first password said something was moved: %q", said.String())
 	}
 	history, domains := stores(dir, oldKey)
-	if err := history.Keep("tls", "old.example", "strong", "p", []byte(`{}`)); err != nil {
+	if err := history.Keep("tls", "old.example", "", "strong", "p", []byte(`{}`)); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := domains.Add("old.example"); err != nil {

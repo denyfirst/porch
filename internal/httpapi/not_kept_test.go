@@ -57,7 +57,7 @@ func TestAResultNotKeptIsSaidWithoutTheTarget(t *testing.T) {
 // target's name in the path of the error.
 type refusingKeeper struct{ path string }
 
-func (k refusingKeeper) Keep(check, target, verdict, policy string, report []byte) error {
+func (k refusingKeeper) Keep(check, target, from, verdict, policy string, report []byte) error {
 	return &os.PathError{Op: "open", Path: filepath.Join(k.path, check, target+".sealed"), Err: os.ErrPermission}
 }
 

@@ -52,8 +52,10 @@ func TestAReportIsComparedOnlyWhereTheComparisonMeansSomething(t *testing.T) {
 		t.Error("changesBlock lists findings before it has asked whether both reports measured anything")
 	}
 
-	// The same check, the same host.
-	at(`if (other.id === entry.id || other.check !== entry.check || other.target !== entry.target) continue;`)
+	// The same check, the same host, checked from the same place: a host read
+	// from your network is never compared with a name read from the internet.
+	at("if (other.id === entry.id || other.check !== entry.check || other.target !== entry.target ||\n        !sameFrom(other, entry.from === \"network\")) continue;")
+	at(`return (entry && entry.from === "network") === Boolean(network);`)
 
 	// Asked for when a report is opened, through the gate, and not when the
 	// list is drawn: the list is one request, as it was.
@@ -65,11 +67,13 @@ func TestAReportIsComparedOnlyWhereTheComparisonMeansSomething(t *testing.T) {
 	// And under a check just run on New check, through the same comparison,
 	// on the same three conditions: the same check, the same host, and a rule
 	// set on both. Those two places and no third.
-	since := source[at("async function reportSince(entry, target) {"):]
+	since := source[at("async function reportSince(entry, target, network) {"):]
 	since = since[:strings.Index(since, "\n}\n")]
 	for _, want := range []string{
 		`if (!data || typeof data.policy !== "string" || data.policy === "") return;`,
 		`e.check === entry.name && String(e.target).toLowerCase() === host`,
+		// And checked from the same place.
+		`sameFrom(e, network)`,
 		`const previous = earlierEntry(newest, same);`,
 		`if (!previous || !previous.policy) return;`,
 		`historyRequest("GET", "/api/v1/history/" + previous.id)`,

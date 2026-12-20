@@ -2890,6 +2890,9 @@ function reportFrame(container, target, names, chosen, opts) {
   container.hidden = false;
 
   const frame = { entries: [], items: [] };
+  // Where its reports were checked from, so what is read beside them from
+  // History is read from the same place: the internet, or your network.
+  frame.network = Boolean(opts.network);
   // The heads of a report drawn before this one are gone with it.
   if (heldHeads) heldHeads.disconnect();
 
@@ -2899,7 +2902,7 @@ function reportFrame(container, target, names, chosen, opts) {
   lead.appendChild(el("p", "report-eyebrow", opts.last ? "Your last check" : "Porch report"));
   lead.appendChild(el("h2", "report-domain", target));
   lead.appendChild(el("p", "report-meta", opts.when
-    ? "Kept " + opts.when
+    ? "Kept " + opts.when + (opts.network ? ", checked from your network" : "")
     : "Checked " + new Date().toISOString().slice(0, 16).replace("T", " ") + " UTC, " +
       (DEMO_SITE ? "by the demonstration's own server"
         : opts.network ? "from your network, by this installation" : "from this installation")));
@@ -3567,21 +3570,22 @@ async function reportAgain(frame, entry, f) {
   }
   reportTally(frame);
   if (entry.data) {
-    await reportSince(entry, frame.target);
-    if (frame.remembers && before !== null) await sessionReplace(frame.target, entry.name, before);
+    await reportSince(entry, frame.target, frame.network);
+    if (frame.remembers && before !== null) await sessionReplace(frame.target, entry.name, before, frame.network);
   }
 }
 
 // sessionReplace points the run New check remembers for this sign-in at the
 // report checking again kept, in place of the one it replaces, and leaves
 // the rest of the run as it was.
-async function sessionReplace(target, check, before) {
+async function sessionReplace(target, check, before, network) {
   if (DEMO_SITE) return;
   try {
     const list = await historyRequest("GET", "/api/v1/history");
     const entries = (list && list.entries) || [];
     const kept = entries.filter((e) => e && typeof e.id === "string" && Number(e.seq) > before &&
-      e.check === check && String(e.target).toLowerCase() === String(target).toLowerCase())
+      e.check === check && String(e.target).toLowerCase() === String(target).toLowerCase() &&
+      sameFrom(e, network))
       .sort((a, b) => b.seq - a.seq)[0];
     if (!kept) return;
     const last = await historyRequest("GET", "/api/v1/session/last");
@@ -4715,10 +4719,8 @@ if (consoleForm) {
         }
         entry.again = () => check(target, entry.spec, askedFor(entry.name, fromNetwork));
         await reportRun(frame, entry, () => check(target, entry.spec, askedFor(entry.name, fromNetwork), run.signal));
-        // What changed since the report before is read for a check from
-        // the internet alone: History does not yet keep the two apart, and a
-        // name read from inside against one read from outside is not a change.
-        if (!run.signal.aborted && !fromNetwork) await reportSince(entry, target);
+        // What changed since the report before, checked from the same place.
+        if (!run.signal.aborted) await reportSince(entry, target, fromNetwork);
         if (entry.data) await consoleRemember(frame, target, before);
       }
     } finally {
@@ -4787,7 +4789,8 @@ async function consoleRemember(frame, target, before) {
   }
   const added = ((list && list.entries) || [])
     .filter((e) => e && typeof e.id === "string" && Number(e.seq) > before &&
-      answered.includes(e.check) && String(e.target).toLowerCase() === target.toLowerCase())
+      answered.includes(e.check) && String(e.target).toLowerCase() === target.toLowerCase() &&
+      sameFrom(e, frame.network))
     .sort((a, b) => b.seq - a.seq);
   const ids = [];
   for (const name of answered) {
@@ -4849,14 +4852,14 @@ if (consoleForm) consoleLast();
   the earlier one. Only behind the password, where reports are kept, and a
   failure to read the history costs the comparison and nothing else.
 */
-async function reportSince(entry, target) {
+async function reportSince(entry, target, network) {
   const data = entry.data;
   if (!data || typeof data.policy !== "string" || data.policy === "") return;
   try {
     const list = await historyRequest("GET", "/api/v1/history");
     const host = String(target).toLowerCase();
     const same = ((list && list.entries) || []).filter(e => e && typeof e.id === "string" &&
-      e.check === entry.name && String(e.target).toLowerCase() === host);
+      e.check === entry.name && String(e.target).toLowerCase() === host && sameFrom(e, network));
     if (same.length < 2) return;
     const newest = same.reduce((a, b) => (b.date > a.date || (b.date === a.date && b.seq > a.seq)) ? b : a);
     const previous = earlierEntry(newest, same);
@@ -5065,12 +5068,22 @@ function changesBlock(changes, now, before, beforeDate) {
   return box;
 }
 
+// sameFrom says whether a kept report was checked from where network says:
+// your network, or the internet, as every report kept before internal mode
+// was. The two are never read against each other: a host read from inside
+// and a name read from outside are not one thing seen twice.
+function sameFrom(entry, network) {
+  return (entry && entry.from === "network") === Boolean(network);
+}
+
 // earlierEntry is the report kept before this one for the same check and
-// host, or null. Seq orders reports kept on the same date.
+// host, checked from the same place, or null. Seq orders reports kept on the
+// same date.
 function earlierEntry(entry, entries) {
   let best = null;
   for (const other of entries || historyEntries) {
-    if (other.id === entry.id || other.check !== entry.check || other.target !== entry.target) continue;
+    if (other.id === entry.id || other.check !== entry.check || other.target !== entry.target ||
+        !sameFrom(other, entry.from === "network")) continue;
     const earlier = other.date < entry.date || (other.date === entry.date && other.seq < entry.seq);
     if (!earlier) continue;
     if (!best || other.date > best.date || (other.date === best.date && other.seq > best.seq)) best = other;
@@ -5126,7 +5139,8 @@ function historyRow(entry) {
       // it was kept rather than when it was checked.
       let frame = null;
       if (view) {
-        frame = reportFrame(historyReport, entry.target, [record.check], [record.check], { when: record.date });
+        frame = reportFrame(historyReport, entry.target, [record.check], [record.check],
+          { when: record.date, network: entry.from === "network" });
         reportShow(frame, frame.entries[0], record.report);
       }
       // The report kept before this one for the same check and host, set
@@ -5170,7 +5184,9 @@ function historyRow(entry) {
       row.remove();
       clear(historyReport);
       historyReport.hidden = true;
-      if (!document.getElementById("history-rows").children.length) showHistory([]);
+      // Drawn anew from what is left, so a list emptied by this is put
+      // away and the other is left as it was.
+      showHistory(historyEntries);
       historyStatus("Deleted.");
     } catch (err) {
       historyStatus(err.message);
@@ -5186,14 +5202,25 @@ function historyStatus(text) {
   status.hidden = !text;
 }
 
+// showHistory draws what is kept in two lists: what was checked from the
+// internet, and what was checked from your network, each newest first. The
+// second is there only where something is in it.
 function showHistory(entries) {
-  const table = document.getElementById("history-table");
-  const rows = document.getElementById("history-rows");
-  clear(rows);
   historyEntries = entries.filter(entry => entry && typeof entry.id === "string");
-  for (const entry of entries) rows.appendChild(historyRow(entry));
-  table.hidden = entries.length === 0;
-  document.getElementById("history-empty").hidden = entries.length !== 0;
+  const lists = [
+    { table: "history-table", rows: "history-rows", kept: historyEntries.filter(e => !sameFrom(e, true)) },
+    { table: "history-network-table", rows: "history-network-rows", kept: historyEntries.filter(e => sameFrom(e, true)) },
+  ];
+  for (const list of lists) {
+    const rows = document.getElementById(list.rows);
+    if (!rows) continue;
+    clear(rows);
+    for (const entry of list.kept) rows.appendChild(historyRow(entry));
+    document.getElementById(list.table).hidden = list.kept.length === 0;
+  }
+  const network = document.getElementById("history-network");
+  if (network) network.hidden = lists[1].kept.length === 0;
+  document.getElementById("history-empty").hidden = historyEntries.length !== 0;
 }
 
 // What the history holds besides the list: files this password does not open,
@@ -5550,9 +5577,18 @@ async function overviewLoad() {
   // Each kept report of a check the table reads, under the proven domain it
   // is about and the name it is on. Names reports grade nothing and answer
   // no question.
+  // A report from your network is kept apart: the proven domains are
+  // answered from what the internet sees of them, and a host read from
+  // inside, under the same name or not, is not one of their answers.
   const owned = new Map(proven.map((d) => [d, new Map()]));
+  const inside = kept.filter((e) => e && typeof e.id === "string" && CHECK_ORDER.includes(e.check) && sameFrom(e, true));
+  if (inside.length) {
+    notes.push((inside.length === 1 ? "1 report" : inside.length + " reports") + " checked from your network " +
+      (inside.length === 1 ? "is" : "are") + " kept apart and not in this overview. History lists " +
+      (inside.length === 1 ? "it" : "them") + " under From your network.");
+  }
   for (const e of kept) {
-    if (!e || typeof e.id !== "string" || !CHECK_ORDER.includes(e.check)) continue;
+    if (!e || typeof e.id !== "string" || !CHECK_ORDER.includes(e.check) || sameFrom(e, true)) continue;
     const owner = overviewOwner(e.target, proven);
     if (!owner) continue;
     const name = String(e.target).toLowerCase();

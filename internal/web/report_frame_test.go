@@ -29,7 +29,7 @@ func TestEachCheckHasARowAndAStateOfItsOwn(t *testing.T) {
 		`const frame = reportFrame(consoleResults, target, offered, chosen, { network: fromNetwork });`,
 		`const frame = reportFrame(porchResults, target, DEMO_ORDER, chosen);`,
 		`const frame = reportFrame(result, domainOnly(target), [CHECK_NAME], [CHECK_NAME]);`,
-		`frame = reportFrame(historyReport, entry.target, [record.check], [record.check], { when: record.date });`,
+		"frame = reportFrame(historyReport, entry.target, [record.check], [record.check],\n          { when: record.date, network: entry.from === \"network\" });",
 		`await reportRun(frame, entry, () => check(target, entry.spec));`,
 	} {
 		if !strings.Contains(src, want) {

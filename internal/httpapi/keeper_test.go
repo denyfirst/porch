@@ -11,8 +11,8 @@ import (
 )
 
 type keptReport struct {
-	check, target, verdict, policy string
-	report                         []byte
+	check, target, from, verdict, policy string
+	report                               []byte
 }
 
 type fakeKeeper struct {
@@ -20,8 +20,8 @@ type fakeKeeper struct {
 	err  error
 }
 
-func (k *fakeKeeper) Keep(check, target, verdict, policy string, report []byte) error {
-	k.kept = append(k.kept, keptReport{check, target, verdict, policy, report})
+func (k *fakeKeeper) Keep(check, target, from, verdict, policy string, report []byte) error {
+	k.kept = append(k.kept, keptReport{check, target, from, verdict, policy, report})
 	return k.err
 }
 
@@ -40,7 +40,7 @@ func TestEveryReportAnsweredIsKeptWhole(t *testing.T) {
 		t.Fatalf("%d reports kept for one answered", len(k.kept))
 	}
 	got := k.kept[0]
-	if got.check != "web" || got.target != "kept.test" || got.policy != policy.WebVersion {
+	if got.check != "web" || got.target != "kept.test" || got.from != "" || got.policy != policy.WebVersion {
 		t.Errorf("the report was kept under %s %s %q %s", got.check, got.target, got.verdict, got.policy)
 	}
 	if !bytes.Equal(bytes.TrimSpace(got.report), bytes.TrimSpace(w.Body.Bytes())) {

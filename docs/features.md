@@ -202,8 +202,13 @@ Each line names a test that holds it.
   `TestTheOverviewAsksNothingNew`
 - What changed between two reports, compared only where it means something.
   `TestAReportIsComparedOnlyWhereTheComparisonMeansSomething`
-- The history, sealed, newest first and bounded.
+- The history, sealed, newest first and bounded, with what was checked from
+  your network in a list of its own; the Overview and Watch read the
+  internet's reports alone, and a report is compared only with one checked
+  from the same place.
   `TestTheHistoryIsNewestFirstAndBounded` `TestNothingOnDiskIsReadable`
+  `TestWhereAReportWasCheckedFromIsKeptWithIt` `TestHistoryAndTheOverviewKeepYourNetworkApart`
+  `TestAReportFromYourNetworkIsNotWhatWatchReadsFromTheInternet`
 - The domain list and its proof.
   `TestTheDomainListAddsListsAndRemoves` `TestDomainsOffersAProof`
 - Watch: only what was chosen, on its schedule.
@@ -264,7 +269,8 @@ Each line names a test that holds it.
   offered once internal mode is on and only for the checks the service can
   ask from there. From the network one host is typed in place of a domain, no
   proof of control is asked, Mail and DNS are put away, and the report says
-  it was checked from your network; Check again asks from there too.
+  it was checked from your network; Check again asks from there too, and what
+  changed is read against the report kept before it from your network.
   `TestNewCheckOffersYourNetworkWhereTheServiceAnswersIt`
   `TestACheckFromYourNetworkSaysSoAndAsksNoProof`
   `TestThePagesAreToldWhichChecksAnswerFromYourNetwork`
