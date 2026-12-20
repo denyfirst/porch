@@ -31,6 +31,7 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -106,7 +107,20 @@ type State struct {
 
 	// Changed is the date of the last change.
 	Changed string `json:"changed,omitempty"`
+
+	// Watch are the hosts on the operator's network that Watch checks once
+	// a day, each as a check from the network names it: kept here, sealed
+	// beside the ranges, because the hosts are as private as the network.
+	// Only SetWatch changes them; a change of the settings keeps them.
+	Watch []string `json:"watch,omitempty"`
 }
+
+// MaxWatch bounds the hosts on the operator's network Watch checks: each is
+// a few checks a day, half a minute apart.
+const MaxWatch = 20
+
+// ErrTooManyHosts is a host more than MaxWatch for Watch to check.
+var ErrTooManyHosts = fmt.Errorf("at most %d hosts on your network are checked every day", MaxWatch)
 
 // Load reads the settings. A missing file is internal mode off.
 func (s *Settings) Load() (State, error) {
@@ -175,7 +189,9 @@ func (s *Settings) Check(st State) (State, error) {
 	return out, nil
 }
 
-// Save keeps st, which Check has read, dated today.
+// Save keeps st, which Check has read, dated today. The hosts Watch checks
+// are kept as they are: a change of the settings is not a choice of what
+// Watch checks, and settings that could not be read had none to keep.
 func (s *Settings) Save(st State) error {
 	if demo.Enabled {
 		return ErrDemonstration
@@ -187,6 +203,59 @@ func (s *Settings) Save(st State) error {
 	st.Changed = s.today()
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	st.Watch = nil
+	if kept, err := s.read(gcm); err == nil {
+		st.Watch = kept.Watch
+	}
+	return s.write(gcm, st)
+}
+
+// Watched is whether internal mode is on, and the hosts Watch checks from the
+// operator's network.
+func (s *Settings) Watched() (bool, []string, error) {
+	st, err := s.Load()
+	if err != nil {
+		return false, nil, err
+	}
+	return st.On, st.Watch, nil
+}
+
+// SetWatch turns Watch's daily check of one host on the operator's network on
+// or off. The session alone is enough, as it is for a domain: a host chosen
+// here is checked from the network exactly as a check the session could ask
+// for itself, through the same ranges and the same never list, which only
+// the password and a fresh code change (N18). Whether the host is one Watch
+// may offer is for Watch to say; this keeps the choice.
+func (s *Settings) SetWatch(host string, on bool) error {
+	if demo.Enabled {
+		return ErrDemonstration
+	}
+	host, err := watchHost(host)
+	if err != nil {
+		return err
+	}
+	gcm, err := s.sealer()
+	if err != nil {
+		return err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	st, err := s.read(gcm)
+	if err != nil {
+		return err
+	}
+	at := slices.Index(st.Watch, host)
+	switch {
+	case on && at >= 0, !on && at < 0:
+		return nil
+	case on && len(st.Watch) >= MaxWatch:
+		return ErrTooManyHosts
+	case on:
+		st.Watch = append(st.Watch, host)
+		slices.Sort(st.Watch)
+	default:
+		st.Watch = slices.Delete(st.Watch, at, at+1)
+	}
 	return s.write(gcm, st)
 }
 
@@ -211,6 +280,20 @@ func (s *Settings) Off() (State, error) {
 	st.On = false
 	st.Changed = s.today()
 	return st, s.write(gcm, st)
+}
+
+// watchHost is one host as a check from the network writes it: an address,
+// or a name with no port, path or scheme. A range is not a host (N19).
+func watchHost(raw string) (string, error) {
+	host := strings.ToLower(strings.TrimSuffix(strings.TrimSpace(raw), "."))
+	if addr, err := netip.ParseAddr(host); err == nil && addr.Zone() == "" {
+		return addr.Unmap().String(), nil
+	}
+	if host == "" || len(host) > 253 || strings.Trim(host, "abcdefghijklmnopqrstuvwxyz0123456789.-") != "" ||
+		strings.HasPrefix(host, ".") || strings.Contains(host, "..") {
+		return "", errors.New("a host on your network is one address or one name, never a range, a port or a path")
+	}
+	return host, nil
 }
 
 // CA is what a page shows of the operator's certificate authority: enough to

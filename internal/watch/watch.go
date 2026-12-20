@@ -20,12 +20,23 @@
 // on disk. After a restart nothing is checked until somebody signs in, and the
 // channels are told so straight away.
 //
+// # On the operator's network
+//
+// Where internal mode is on, each host on the operator's network that the
+// operator chose is checked too, from the network, with the checks a report
+// from the network is kept about for it: Transport, Reach and SSH, those of
+// them somebody ran on it. Each through the same API, asked as the page asks
+// a check from the network, so the ranges, the never list and the one host
+// apply (N2, N17, N19); compared only with what was seen from the network;
+// chosen host by host, off until chosen, and kept sealed in internal mode's
+// own settings. While internal mode is off nothing on the network is asked.
+//
 // # What it says
 //
-// That something needs looking at, how many things and on how many domains,
-// and nothing else: no domain, no name, no finding, no verdict. Whoever
-// carries the message learns that something changed. What changed is behind
-// the password (P6).
+// That something needs looking at, how many things and on how many domains
+// or hosts on the network, and nothing else: no domain, no name, no address,
+// no finding, no verdict. Whoever carries the message learns that something
+// changed. What changed is behind the password (P6).
 //
 // Not on the demonstration, which connects only to hosts this project owns
 // and keeps nothing (N6): Run and every send refuse there, and porchd builds
@@ -46,12 +57,29 @@ import (
 	"time"
 
 	"github.com/denyfirst/porch/internal/demo"
+	"github.com/denyfirst/porch/internal/policy"
 	"github.com/denyfirst/porch/internal/vault"
 )
 
 // Checks are the checks a scheduled run makes on each domain, in the order a
 // report draws them.
 var Checks = []string{"tls", "web", "mail", "dns"}
+
+// NetworkChecks are the checks a scheduled run may repeat on a host on the
+// operator's network, in the order a report draws them: of these, the ones a
+// report from the network is kept about for the host. Each is one the
+// service answers from the network (httpapi.FromNetwork); a test holds the
+// two equal. SSH is among them, as it is not for a domain: a host is chosen
+// here after SSH existed, and only where somebody checked it with SSH.
+var NetworkChecks = []string{"tls", "web", "ssh"}
+
+// NetworkHosts is internal mode's choice of the hosts on the operator's
+// network Watch checks (internal/inside.Settings), kept sealed beside the
+// ranges: which hosts are watched is as private as the network.
+type NetworkHosts interface {
+	Watched() (on bool, hosts []string, err error)
+	SetWatch(host string, on bool) error
+}
 
 // DomainLister is the domain list (internal/vault.Domains).
 type DomainLister interface {
@@ -73,6 +101,14 @@ type HistoryReader interface {
 
 // ErrNotOffered is a name the Watch page does not offer.
 var ErrNotOffered = errors.New("that name is not one Watch offers: a proven domain, or a name under one that a report is kept about")
+
+// ErrHostNotOffered is a host on the operator's network the page does not
+// offer, and ErrInternalOff one turned on while internal mode is off, when
+// nothing could check it.
+var (
+	ErrHostNotOffered = errors.New("that host is not one Watch offers: a host on your network that a report checked from it is kept about")
+	ErrInternalOff    = errors.New("internal mode is off, and nothing on your network is checked while it is")
+)
 
 // What starting a run can be refused with.
 var (
@@ -97,15 +133,19 @@ const (
 	date    = "2006-01-02"
 )
 
-// Result is what one run found, as numbers.
+// Result is what one run found, as numbers. Hosts are those on the
+// operator's network, counted apart from the domains, as the message says
+// them.
 type Result struct {
-	Date       string `json:"date"`
-	Domains    int    `json:"domains"`
-	Checks     int    `json:"checks"`
-	NotRun     int    `json:"notRun"`
-	Things     int    `json:"things"`
-	WithThings int    `json:"domainsWithThings"`
-	Sent       bool   `json:"sent"`
+	Date            string `json:"date"`
+	Domains         int    `json:"domains"`
+	Hosts           int    `json:"hosts"`
+	Checks          int    `json:"checks"`
+	NotRun          int    `json:"notRun"`
+	Things          int    `json:"things"`
+	WithThings      int    `json:"domainsWithThings"`
+	HostsWithThings int    `json:"hostsWithThings"`
+	Sent            bool   `json:"sent"`
 
 	// Remembered is a run read back after a restart: how much it checked,
 	// and not what it found, which was never written down outside History.
@@ -129,6 +169,22 @@ type State struct {
 	// domain, and under it each name a report is kept about or that is
 	// chosen already. Behind the password, like the domain list itself.
 	Names []Name `json:"names"`
+
+	// Internal is whether internal mode is on, and Hosts the hosts on the
+	// operator's network the page offers: each a report checked from the
+	// network is kept about, or that is chosen already. Behind the password,
+	// like the network itself.
+	Internal bool   `json:"internal"`
+	Hosts    []Host `json:"hosts"`
+}
+
+// Host is one host on the operator's network the Watch page offers, whether
+// Watch checks it, and the checks it would repeat: those a report from the
+// network is kept about for it, in NetworkChecks' order.
+type Host struct {
+	Name   string   `json:"name"`
+	On     bool     `json:"on"`
+	Checks []string `json:"checks"`
 }
 
 // Name is one name the Watch page offers, and whether Watch checks it.
@@ -149,6 +205,11 @@ type Service struct {
 	History  HistoryReader
 	Unlocked func() bool
 	Settings *Settings
+
+	// Network is internal mode's choice of hosts on the operator's network;
+	// nil where there is no internal mode, and nothing on a network is then
+	// checked or offered.
+	Network NetworkHosts
 
 	Channels      []Channel
 	ChannelStates []ChannelState
@@ -219,7 +280,7 @@ func (s *Service) State() State {
 		last := *s.last
 		out.Last = &last
 	} else if r := f.Ran; r != nil {
-		out.Last = &Result{Date: r.Date, Domains: r.Domains, Checks: r.Checks, NotRun: r.NotRun, Remembered: true}
+		out.Last = &Result{Date: r.Date, Domains: r.Domains, Hosts: r.Hosts, Checks: r.Checks, NotRun: r.NotRun, Remembered: true}
 	}
 	if f.On {
 		out.Next = s.next
@@ -227,10 +288,12 @@ func (s *Service) State() State {
 	return out
 }
 
-// page is what the Watch page is told: the state, and the names it offers.
+// page is what the Watch page is told: the state, the names it offers, and
+// the hosts on the operator's network.
 func (s *Service) page() State {
 	st := s.State()
 	st.Names = s.names()
+	st.Internal, st.Hosts = s.hosts()
 	return st
 }
 
@@ -389,42 +452,49 @@ func (s *Service) run(ctx context.Context) Result {
 
 	today := s.today()
 	res := Result{Date: today}
-	domains := s.watched()
-	res.Domains = len(domains)
+	var entries []vault.Entry
+	if list, _, err := s.History.List(); err == nil {
+		entries = list
+	}
+	var passes []pass
+	for _, domain := range s.watched() {
+		passes = append(passes, pass{target: domain, checks: Checks})
+		res.Domains++
+	}
+	for _, host := range s.watchedHosts(entries) {
+		passes = append(passes, host)
+		res.Hosts++
+	}
 
-	// The newest report kept before this run, for each check on each domain.
-	// Watch checks from the internet, so a report from the operator's own
-	// network is not what it compares against: a host read from inside and
-	// a name read from outside are not one thing seen twice.
+	// The newest report kept before this run, for each check of each name,
+	// by where it was checked from. A domain is compared with what the
+	// internet saw of it and a host on the network with what the network
+	// saw: a host read from inside and a name read from outside are not one
+	// thing seen twice.
 	before := map[string]vault.Entry{}
-	if entries, _, err := s.History.List(); err == nil {
-		for _, e := range entries {
-			if e.From != "" {
-				continue
-			}
-			k := e.Check + "\x00" + strings.ToLower(e.Target)
-			if old, ok := before[k]; !ok || e.Date > old.Date || (e.Date == old.Date && e.Seq > old.Seq) {
-				before[k] = e
-			}
+	for _, e := range entries {
+		k := keyOf(e.From, e.Check, e.Target)
+		if old, ok := before[k]; !ok || e.Date > old.Date || (e.Date == old.Date && e.Seq > old.Seq) {
+			before[k] = e
 		}
 	}
 
 	first := true
-	for _, domain := range domains {
+	for _, p := range passes {
 		things := 0
-		for _, check := range Checks {
+		for _, check := range p.checks {
 			if !first && !s.pause(ctx) {
 				return res
 			}
 			first = false
 			var prior *reading
-			if e, ok := before[check+"\x00"+domain]; ok {
+			if e, ok := before[keyOf(p.from, check, p.target)]; ok {
 				if rec, err := s.History.Get(e.ID); err == nil {
 					r := read(rec.Report)
 					prior = &r
 				}
 			}
-			status, body := s.check(ctx, check, domain)
+			status, body := s.check(ctx, check, p.target, p.from)
 			if ctx.Err() != nil {
 				return res
 			}
@@ -433,33 +503,164 @@ func (s *Service) run(ctx context.Context) Result {
 			case status == http.StatusOK:
 				things += newThings(prior, read(body))
 			case refusedForGood(body):
-				// The domain is no longer one this installation may check:
+				// The name is no longer one this installation may check:
 				// its proof is gone. That is something to look at.
 				res.NotRun++
 				things++
 			default:
-				// Busy, timed out, or this machine's network: nothing about
-				// the domain, and counted on the page as not run.
+				// Busy, timed out, this machine's network, or a host
+				// internal mode cannot locate today: nothing about the
+				// name, and counted on the page as not run.
 				res.NotRun++
 			}
 		}
 		if things > 0 {
 			res.Things += things
-			res.WithThings++
+			if p.from == "" {
+				res.WithThings++
+			} else {
+				res.HostsWithThings++
+			}
 		}
 	}
-	_ = s.Settings.ran(today, Ran{Domains: res.Domains, Checks: res.Checks, NotRun: res.NotRun})
+	_ = s.Settings.ran(today, Ran{Domains: res.Domains, Hosts: res.Hosts, Checks: res.Checks, NotRun: res.NotRun})
 
 	switch {
 	case res.Things > 0:
-		res.Sent = s.send(ctx, MessageFound(res.Things, res.WithThings))
-	case res.Domains > 0 && s.quietDue(today):
-		res.Sent = s.send(ctx, MessageQuiet(res.Domains))
+		res.Sent = s.send(ctx, MessageFound(res.Things, res.WithThings, res.HostsWithThings))
+	case res.Domains+res.Hosts > 0 && s.quietDue(today):
+		res.Sent = s.send(ctx, MessageQuiet(res.Domains, res.Hosts))
 	}
 	s.mu.Lock()
 	s.last = &res
 	s.mu.Unlock()
 	return res
+}
+
+// pass is one name a run checks: what it is, where from (empty for the
+// internet, policy.FromNetwork for the operator's network), and with which
+// checks.
+type pass struct {
+	target, from string
+	checks       []string
+}
+
+// keyOf is where a kept report is looked up: by where it was checked from,
+// the check and the name.
+func keyOf(from, check, target string) string {
+	return from + "\x00" + check + "\x00" + strings.ToLower(target)
+}
+
+// networkChecks is, for each host on the operator's network a report from
+// the network is kept about, the checks those reports are of, in
+// NetworkChecks' order.
+func networkChecks(entries []vault.Entry) map[string][]string {
+	kept := map[string]map[string]bool{}
+	for _, e := range entries {
+		if e.From != policy.FromNetwork || !slices.Contains(NetworkChecks, e.Check) {
+			continue
+		}
+		host := strings.ToLower(e.Target)
+		if kept[host] == nil {
+			kept[host] = map[string]bool{}
+		}
+		kept[host][e.Check] = true
+	}
+	out := map[string][]string{}
+	for host, checks := range kept {
+		for _, c := range NetworkChecks {
+			if checks[c] {
+				out[host] = append(out[host], c)
+			}
+		}
+	}
+	return out
+}
+
+// watchedHosts are the hosts on the operator's network a run checks: each
+// one chosen, with the checks a report from the network is kept about for
+// it. None while internal mode is off, or where there is no internal mode:
+// a check from the network is then never asked. A host chosen with nothing
+// kept about it has nothing to repeat.
+func (s *Service) watchedHosts(entries []vault.Entry) []pass {
+	if s.Network == nil {
+		return nil
+	}
+	on, chosen, err := s.Network.Watched()
+	if err != nil || !on {
+		return nil
+	}
+	kept := networkChecks(entries)
+	var out []pass
+	for _, host := range chosen {
+		host = strings.ToLower(host)
+		if checks := kept[host]; len(checks) > 0 {
+			out = append(out, pass{target: host, from: policy.FromNetwork, checks: checks})
+		}
+	}
+	return out
+}
+
+// hosts are what the page offers to check every day on the operator's
+// network, and whether internal mode is on: each host a report checked from
+// the network is kept about, and each chosen already, so that one can always
+// be turned off.
+func (s *Service) hosts() (bool, []Host) {
+	out := []Host{}
+	if s.Network == nil {
+		return false, out
+	}
+	on, chosen, err := s.Network.Watched()
+	if err != nil {
+		return false, out
+	}
+	var entries []vault.Entry
+	if list, _, err := s.History.List(); err == nil {
+		entries = list
+	}
+	kept := networkChecks(entries)
+	names := map[string]bool{}
+	for host := range kept {
+		names[host] = true
+	}
+	watched := map[string]bool{}
+	for _, host := range chosen {
+		host = strings.ToLower(host)
+		names[host] = true
+		watched[host] = true
+	}
+	sorted := make([]string, 0, len(names))
+	for host := range names {
+		sorted = append(sorted, host)
+	}
+	slices.Sort(sorted)
+	for _, host := range sorted {
+		checks := kept[host]
+		if checks == nil {
+			checks = []string{}
+		}
+		out = append(out, Host{Name: host, On: watched[host], Checks: checks})
+	}
+	return on, out
+}
+
+// WatchHost turns the daily check of one offered host on the operator's
+// network on or off. A host the page does not offer is ErrHostNotOffered,
+// and turning one on while internal mode is off is ErrInternalOff; turning
+// one off is always allowed.
+func (s *Service) WatchHost(host string, on bool) error {
+	host = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(host)), ".")
+	internal, offered := s.hosts()
+	for _, h := range offered {
+		if h.Name != host {
+			continue
+		}
+		if on && !internal {
+			return ErrInternalOff
+		}
+		return s.Network.SetWatch(host, on)
+	}
+	return ErrHostNotOffered
 }
 
 // watched are the names Watch checks: each domain on the list that is not
@@ -571,11 +772,13 @@ func (s *Service) Watch(name string, on bool) error {
 	return ErrNotOffered
 }
 
-// check runs one check through the API, as the page would ask it.
-func (s *Service) check(ctx context.Context, check, domain string) (int, []byte) {
+// check runs one check through the API, as the page would ask it: from the
+// internet, or from the operator's network where from says so.
+func (s *Service) check(ctx context.Context, check, target, from string) (int, []byte) {
 	body, err := json.Marshal(struct {
 		Target string `json:"target"`
-	}{domain})
+		From   string `json:"from,omitempty"`
+	}{target, from})
 	if err != nil {
 		return 0, nil
 	}

@@ -3,9 +3,11 @@ package watch
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -42,6 +44,36 @@ func (s *said) all() []string {
 
 type domains []vault.Domain
 
+// network is internal mode's choice of hosts: on or off, the hosts chosen,
+// and what each change asked.
+type network struct {
+	mu      sync.Mutex
+	on      bool
+	hosts   []string
+	refuses error
+	set     []string
+}
+
+func (n *network) Watched() (bool, []string, error) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	return n.on, append([]string(nil), n.hosts...), nil
+}
+
+func (n *network) SetWatch(host string, on bool) error {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if n.refuses != nil {
+		return n.refuses
+	}
+	n.set = append(n.set, fmt.Sprintf("%s %t", host, on))
+	n.hosts = slices.DeleteFunc(n.hosts, func(h string) bool { return h == host })
+	if on {
+		n.hosts = append(n.hosts, host)
+	}
+	return nil
+}
+
 func (d domains) List() ([]vault.Domain, error) { return d, nil }
 
 type history struct {
@@ -63,6 +95,10 @@ func (h *history) Get(id string) (vault.Record, error) {
 // asked is one request the API was sent.
 type asked struct {
 	method, path, contentType, remote, target string
+
+	// from is where the request asked the check to be made from: empty for
+	// the internet, as the page leaves it.
+	from string
 }
 
 // api answers each check with the report reply returns for it, and records
@@ -77,11 +113,12 @@ func (a *api) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	body, _ := io.ReadAll(r.Body)
 	var req struct {
 		Target string `json:"target"`
+		From   string `json:"from"`
 	}
 	_ = json.Unmarshal(body, &req)
 	check := strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/api/v1/"), "/scan")
 	a.mu.Lock()
-	a.asked = append(a.asked, asked{r.Method, r.URL.Path, r.Header.Get("Content-Type"), r.RemoteAddr, req.Target})
+	a.asked = append(a.asked, asked{r.Method, r.URL.Path, r.Header.Get("Content-Type"), r.RemoteAddr, req.Target, req.From})
 	a.mu.Unlock()
 	status, report := a.reply(check, req.Target)
 	w.Header().Set("Content-Type", "application/json")

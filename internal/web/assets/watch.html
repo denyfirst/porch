@@ -30,8 +30,9 @@
             <span><strong id="watch-switch-state">Off.</strong> When on, this installation
             runs Transport, Reach, Mail and DNS once a day on what is turned on under
             What it checks, keeps each report in History, and sends a message when
-            something new needs looking at. SSH is not among them: it runs only when
-            you ask, from New check.</span>
+            something new needs looking at. SSH is not among them for a domain: it runs
+            only when you ask, from New check. A host turned on under On your network
+            is checked from your network with what was checked there before.</span>
           </label>
         </dd>
       </div>
@@ -87,6 +88,28 @@
     A name under a domain is offered here once a check of it is kept in History.
     A domain proven from now on, and every name under one, starts off.
   </p>
+
+  <!--
+    On your network: each host a check from your network is kept about, with
+    a switch each and the checks Watch would repeat on it, those of
+    Transport, Reach and SSH somebody ran on it from there. Apart from the
+    domains, as History keeps them. Shown where internal mode is on, or a
+    host is chosen; every host starts off. The choice is kept sealed in
+    internal mode's own settings, and no message names a host or its address,
+    since a message leaves the network to say it (decided on 2026-12-18).
+  -->
+  <section class="watch-network" id="watch-network" aria-labelledby="watch-network-title" hidden>
+    <h2 class="work-section" id="watch-network-title">On your network</h2>
+    <div class="panel watch-names">
+      <p class="watch-names-empty" id="watch-hosts-note" hidden></p>
+      <ul class="watch-name-list" id="watch-hosts" hidden></ul>
+    </div>
+    <p class="work-help">
+      A host is offered here once a check of it from your network is kept in History,
+      and Watch repeats those checks, from your network. Each host starts off. A
+      message counts the hosts with something to look at, and never names one.
+    </p>
+  </section>
 
   <!--
     The channels, one row each, drawn alike: its name, whether it is set up,
@@ -206,7 +229,7 @@ unset SERVER FROM TO USER_NAME PASSWORD</code></pre>
     read as a manual).
   -->
   <p class="work-help">
-    No message carries a domain, a name, a finding or a verdict. Where the channel
+    No message carries a domain, a name, an address, a finding or a verdict. Where the channel
     files live, and each message word for word, are in
     <a href="https://github.com/denyfirst/porch/blob/main/docs/self-host.md#watch">the guide</a>.
   </p>

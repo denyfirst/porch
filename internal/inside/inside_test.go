@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"encoding/pem"
 	"errors"
+	"fmt"
 	"math/big"
 	"net/http"
 	"net/http/httptest"
@@ -349,5 +350,71 @@ func TestAChangeKeepsTheAuthorityWithoutSendingIt(t *testing.T) {
 	removed := readView(t, f.send(http.MethodPut, Path, change{Password: "p", Code: "4", On: true, Ranges: []string{"10.0.0.0/24"}}, "same-origin"))
 	if removed.CA != nil {
 		t.Error("a change that neither kept nor sent an authority kept one")
+	}
+}
+
+// The hosts Watch checks on the network are kept in the same sealed file,
+// changed with the session alone and only by SetWatch: one host at a time,
+// never a range, at most MaxWatch of them. A change of the settings and
+// turning the mode off keep them as they are, and nothing about them is in
+// the clear.
+func TestTheHostsWatchChecksAreKeptSealedAndBounded(t *testing.T) {
+	f := newFixture(t)
+	readView(t, f.send(http.MethodPut, Path, change{Password: "p", Code: "1", On: true, Ranges: []string{"10.0.0.0/24"}}, "same-origin"))
+	for _, host := range []string{"10.0.0.20", "Intranet.Corp.", "fd12:3456:789a:1::20"} {
+		if err := f.s.SetWatch(host, true); err != nil {
+			t.Fatalf("choosing %s: %v", host, err)
+		}
+	}
+	if err := f.s.SetWatch("10.0.0.20", true); err != nil {
+		t.Errorf("choosing a host chosen already: %v", err)
+	}
+	on, hosts, err := f.s.Watched()
+	if err != nil || !on || strings.Join(hosts, " ") != "10.0.0.20 fd12:3456:789a:1::20 intranet.corp" {
+		t.Fatalf("Watch is told %v %v %v", on, hosts, err)
+	}
+	raw, _ := os.ReadFile(f.s.Path)
+	for _, clear := range []string{"10.0.0", "intranet", "corp", "fd12", "watch"} {
+		if bytes.Contains(raw, []byte(clear)) {
+			t.Errorf("the sealed settings carry %q in the clear", clear)
+		}
+	}
+	for _, refused := range []string{"10.0.0.0/24", "", "intranet.corp:443", "https://intranet.corp", "intra net", "fe80::1%eth0", ".corp", "a..corp"} {
+		if err := f.s.SetWatch(refused, true); err == nil {
+			t.Errorf("%q was kept as a host to watch", refused)
+		}
+	}
+
+	// A change of the settings, and the mode turned off, keep the choice.
+	readView(t, f.send(http.MethodPut, Path, change{Password: "p", Code: "1", On: true, Ranges: []string{"10.0.0.0/25"}}, "same-origin"))
+	if _, hosts, _ := f.s.Watched(); len(hosts) != 3 {
+		t.Errorf("a change of the settings left %v", hosts)
+	}
+	readView(t, f.send(http.MethodPost, OffPath, nil, "same-origin"))
+	if on, hosts, _ := f.s.Watched(); on || len(hosts) != 3 {
+		t.Errorf("turned off, Watch is told %v %v", on, hosts)
+	}
+
+	if err := f.s.SetWatch("intranet.corp", false); err != nil {
+		t.Fatal(err)
+	}
+	if _, hosts, _ := f.s.Watched(); strings.Join(hosts, " ") != "10.0.0.20 fd12:3456:789a:1::20" {
+		t.Errorf("turned off, a host is still watched: %v", hosts)
+	}
+	for i := 2; i < MaxWatch; i++ {
+		if err := f.s.SetWatch(fmt.Sprintf("10.0.0.%d", 100+i), true); err != nil {
+			t.Fatalf("host %d: %v", i, err)
+		}
+	}
+	if err := f.s.SetWatch("10.0.0.99", true); !errors.Is(err, ErrTooManyHosts) {
+		t.Errorf("a host more than %d: %v", MaxWatch, err)
+	}
+	if err := f.s.SetWatch("10.0.0.20", false); err != nil {
+		t.Errorf("turning one off at the bound: %v", err)
+	}
+
+	f.s.Key = func() []byte { return nil }
+	if err := f.s.SetWatch("10.0.0.21", true); !errors.Is(err, ErrLocked) {
+		t.Errorf("locked, a host was chosen: %v", err)
 	}
 }
