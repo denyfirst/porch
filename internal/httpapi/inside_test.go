@@ -340,3 +340,20 @@ func TestAReachCheckFromYourNetworkTrustsTheAuthorityInternalModeHandsOver(t *te
 		t.Errorf("the site under the authority handed over was not read over HTTPS: %s", w.Body)
 	}
 }
+
+// What the pages are told about which checks can be asked from the network
+// is what this service answers: Transport, Reach and SSH, and no other.
+func TestThePagesAreToldWhichChecksAnswerFromYourNetwork(t *testing.T) {
+	var got []string
+	for _, name := range checkNames {
+		if FromNetwork(name) {
+			got = append(got, name)
+		}
+	}
+	if strings.Join(got, " ") != "tls web ssh" {
+		t.Errorf("from the network: %v", got)
+	}
+	if FromNetwork("names") || FromNetwork("") {
+		t.Error("a name that is no check answers from the network")
+	}
+}

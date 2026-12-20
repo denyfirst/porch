@@ -365,6 +365,13 @@ var checkReaches = map[string]string{
 // refuses the words full, deep and active, because each quietly authorises
 // something this project has already declined to do, and a control labelled
 // "Full scan" would undo that argument in the one place a user actually looks.
+// FromNetwork reports whether this check can be asked from the operator's
+// own network, as the service answers it: New check and the check's own page
+// offer the choice there and nowhere else.
+func (c consoleCheck) FromNetwork() bool {
+	return httpapi.FromNetwork(c.ID)
+}
+
 func consoleChecks() []consoleCheck {
 	return []consoleCheck{
 		{"tls", "Transport", "TLS versions, ciphers and the certificate", policy.TLSVersion, "", false},

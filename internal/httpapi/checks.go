@@ -146,6 +146,20 @@ type refusal struct {
 	message string
 }
 
+// FromNetwork reports whether the check of that name can be asked from the
+// operator's own network (internal mode). It is read from the checks
+// themselves, so a page that offers the choice offers it exactly where this
+// service answers it.
+func FromNetwork(name string) bool {
+	s := &Server{}
+	for _, c := range []check{s.tlsCheck(), s.webCheck(), s.mailCheck(), s.dnsCheck(), s.sshCheck()} {
+		if c.name == name {
+			return c.runInside != nil
+		}
+	}
+	return false
+}
+
 // tlsCheck measures the handshake and the certificate behind it.
 func (s *Server) tlsCheck() check {
 	answer := func(result *scan.Result, err error) (outcome, error) {

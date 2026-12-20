@@ -78,6 +78,31 @@
       against is said under the field as it is typed, and is the one value
       the form sends.
     -->
+    {{if or (not .Single) .Single.FromNetwork}}
+    <!--
+      Where the checks are asked from: the internet, unless the operator
+      chooses their own network. That is offered once internal mode is on,
+      under This installation, and only for the checks this installation can
+      ask from there (internal/httpapi.FromNetwork). Drawn by app.js from what
+      the installation says, and hidden until it has said; it is a fieldset
+      so a run locks it with the rest of the form.
+    -->
+    <fieldset class="composer-part composer-from" id="from-choice" hidden>
+      <legend class="composer-from-label">Check from</legend>
+      <div class="from-options">
+        <label class="from-option">
+          <input type="radio" name="from" value="internet" checked>
+          <span>The internet</span>
+        </label>
+        <label class="from-option">
+          <input type="radio" name="from" value="network" disabled>
+          <span>Your network</span>
+        </label>
+      </div>
+      <p class="composer-scope from-says" id="from-says"></p>
+    </fieldset>
+    {{end}}
+
     <fieldset class="composer-part">
       <legend class="composer-step"><span class="composer-num">01</span>Domain</legend>
       <div class="check-grid domain-grid" id="domain-choices">
@@ -105,6 +130,29 @@
         <p class="composer-scope" id="host-says-line">
           <span class="scope-dot scope-dot-on" aria-hidden="true"></span><span>Checks <strong id="host-says"></strong>.
           Only a domain this installation has been shown control of is checked.</span>
+        </p>
+      </div>
+      <!--
+        From your network, one host instead of a domain: an address, or a
+        name the operator's resolver answers. Internal mode decides whether
+        it may be reached, before anything is sent; this field only keeps
+        the page from sending what is plainly not a host.
+      -->
+      <div class="host-row inside-row" id="inside-row" hidden>
+        <label class="field-label" for="console-inside">A host on your network</label>
+        <input
+          class="field"
+          type="text"
+          id="console-inside"
+          placeholder="10.0.10.12, intranet.corp"
+          spellcheck="false"
+          autocapitalize="off"
+          autocorrect="off"
+          enterkeyhint="go"
+          aria-describedby="inside-says-line">
+        <p class="composer-scope" id="inside-says-line">
+          <span class="scope-dot scope-dot-on" aria-hidden="true"></span><span>Checks <strong id="inside-says"></strong>
+          from this server, inside <span id="inside-ranges"></span> and nowhere else.</span>
         </p>
       </div>
       <div class="domain-empty" id="domain-empty" hidden>
@@ -153,7 +201,7 @@
           <span class="check-policy">{{.Policy}}</span>
         </a>
         {{else}}
-        <label class="check">
+        <label class="check"{{if .FromNetwork}} data-network{{end}}>
           <input type="checkbox" name="check" value="{{.ID}}" checked>
           <span class="check-box" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
           <span class="check-name">{{.Label}}</span>
@@ -179,7 +227,7 @@
         check is among the ones chosen, so a field filled in and left behind
         is not a caller believing something happened.
       -->
-      <div class="field-group">
+      <div class="field-group" id="selectors-group">
         <label class="field-label" for="selectors">DKIM selectors, for the mail check</label>
         <div class="field-row">
           <input
