@@ -3,6 +3,7 @@ package vault
 import (
 	"bytes"
 	"crypto/rand"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -27,7 +28,7 @@ const report = `{"target":"example.com","verdict":"strong","findings":[]}`
 // A report kept comes back whole, and the list says what it is about.
 func TestAKeptReportComesBackWhole(t *testing.T) {
 	v, _ := newVault(t)
-	if err := v.Keep("tls", "example.com", "strong", "porch-tls-v7", []byte(report)); err != nil {
+	if err := v.Keep("tls", "example.com", "", "strong", "porch-tls-v7", []byte(report)); err != nil {
 		t.Fatal(err)
 	}
 	entries, _, err := v.List()
@@ -48,7 +49,7 @@ func TestAKeptReportComesBackWhole(t *testing.T) {
 // not the target in a file's name.
 func TestNothingOnDiskIsReadable(t *testing.T) {
 	v, key := newVault(t)
-	if err := v.Keep("tls", "secret-estate.example", "insecure", "porch-tls-v7", []byte(`{"target":"secret-estate.example"}`)); err != nil {
+	if err := v.Keep("tls", "secret-estate.example", "", "insecure", "porch-tls-v7", []byte(`{"target":"secret-estate.example"}`)); err != nil {
 		t.Fatal(err)
 	}
 	files, _ := os.ReadDir(v.Dir)
@@ -79,7 +80,7 @@ func TestNothingOnDiskIsReadable(t *testing.T) {
 // another key does not open.
 func TestWithoutTheKeyNothingIsKeptOrRead(t *testing.T) {
 	locked := &Vault{Dir: filepath.Join(t.TempDir(), "history"), Key: func() []byte { return nil }}
-	if err := locked.Keep("tls", "example.com", "strong", "p", []byte(report)); !errors.Is(err, ErrLocked) {
+	if err := locked.Keep("tls", "example.com", "", "strong", "p", []byte(report)); !errors.Is(err, ErrLocked) {
 		t.Errorf("a vault with no key kept a report: %v", err)
 	}
 	if _, err := os.Stat(locked.Dir); !os.IsNotExist(err) {
@@ -87,7 +88,7 @@ func TestWithoutTheKeyNothingIsKeptOrRead(t *testing.T) {
 	}
 
 	v, _ := newVault(t)
-	_ = v.Keep("tls", "example.com", "strong", "p", []byte(report))
+	_ = v.Keep("tls", "example.com", "", "strong", "p", []byte(report))
 	entries, _, _ := v.List()
 
 	other := make([]byte, 32)
@@ -105,8 +106,8 @@ func TestWithoutTheKeyNothingIsKeptOrRead(t *testing.T) {
 // authenticated with it.
 func TestAReportMovedToAnotherNameDoesNotOpen(t *testing.T) {
 	v, _ := newVault(t)
-	_ = v.Keep("tls", "a.example", "strong", "p", []byte(`{"n":1}`))
-	_ = v.Keep("tls", "b.example", "weak", "p", []byte(`{"n":2}`))
+	_ = v.Keep("tls", "a.example", "", "strong", "p", []byte(`{"n":1}`))
+	_ = v.Keep("tls", "b.example", "", "weak", "p", []byte(`{"n":2}`))
 	entries, _, _ := v.List()
 	a, b := v.path(entries[0].ID), v.path(entries[1].ID)
 	body, _ := os.ReadFile(a)
@@ -121,8 +122,8 @@ func TestAReportMovedToAnotherNameDoesNotOpen(t *testing.T) {
 // Delete removes the file for good, and an identifier cannot name a path.
 func TestDeleteRemovesTheReportAndOnlyIt(t *testing.T) {
 	v, _ := newVault(t)
-	_ = v.Keep("tls", "a.example", "strong", "p", []byte(`{"n":1}`))
-	_ = v.Keep("web", "a.example", "weak", "p", []byte(`{"n":2}`))
+	_ = v.Keep("tls", "a.example", "", "strong", "p", []byte(`{"n":1}`))
+	_ = v.Keep("web", "a.example", "", "weak", "p", []byte(`{"n":2}`))
 	entries, _, _ := v.List()
 
 	if err := v.Delete(entries[0].ID); err != nil {
@@ -150,7 +151,7 @@ func TestTheHistoryIsNewestFirstAndBounded(t *testing.T) {
 	v.Today = func() string { return day }
 	for i, d := range []string{"2026-09-01", "2026-09-01", "2026-09-02", "2026-09-03"} {
 		day = d
-		if err := v.Keep("tls", "n"+string(rune('a'+i))+".example", "strong", "p", []byte(`{}`)); err != nil {
+		if err := v.Keep("tls", "n"+string(rune('a'+i))+".example", "", "strong", "p", []byte(`{}`)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -173,7 +174,7 @@ func TestTheHistoryIsNewestFirstAndBounded(t *testing.T) {
 // pages only.
 func TestTheHandlerListsOpensAndDeletes(t *testing.T) {
 	v, _ := newVault(t)
-	_ = v.Keep("tls", "example.com", "strong", "p", []byte(report))
+	_ = v.Keep("tls", "example.com", "", "strong", "p", []byte(report))
 	entries, _, _ := v.List()
 	h := v.Handler()
 
@@ -253,7 +254,7 @@ func TestOnlyThisPackagesNamesAreNames(t *testing.T) {
 func TestAFileNameSaysNothingAndADateIsOnlyADate(t *testing.T) {
 	v, _ := newVault(t)
 	for range 2 {
-		if err := v.Keep("tls", "same.example", "strong", "p", []byte(`{}`)); err != nil {
+		if err := v.Keep("tls", "same.example", "", "strong", "p", []byte(`{}`)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -283,7 +284,7 @@ func TestWhatTheListCannotShowIsCountedAndNeverTrimmed(t *testing.T) {
 	old, _ := newVault(t)
 	old.Limit = 2
 	for range 2 {
-		if err := old.Keep("tls", "old.example", "strong", "p", []byte(report)); err != nil {
+		if err := old.Keep("tls", "old.example", "", "strong", "p", []byte(report)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -295,7 +296,7 @@ func TestWhatTheListCannotShowIsCountedAndNeverTrimmed(t *testing.T) {
 		t.Fatal(err)
 	}
 	for range 3 {
-		if err := v.Keep("tls", "new.example", "strong", "p", []byte(report)); err != nil {
+		if err := v.Keep("tls", "new.example", "", "strong", "p", []byte(report)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -324,7 +325,7 @@ func TestWhatTheListCannotShowIsCountedAndNeverTrimmed(t *testing.T) {
 	// A removal that fails leaves the report counted over the bound, and the
 	// next report kept tries again.
 	remove = func(string) error { return errors.New("refused") }
-	err = v.Keep("tls", "new.example", "strong", "p", []byte(report))
+	err = v.Keep("tls", "new.example", "", "strong", "p", []byte(report))
 	remove = os.Remove
 	if err != nil {
 		t.Fatalf("the report was kept and Keep said %v", err)
@@ -332,7 +333,7 @@ func TestWhatTheListCannotShowIsCountedAndNeverTrimmed(t *testing.T) {
 	if entries, st, _ := v.List(); len(entries) != 3 || st.OverBound != 1 {
 		t.Errorf("after a failed removal: %d listed, status %+v, want 3 and one over the bound", len(entries), st)
 	}
-	if err := v.Keep("tls", "new.example", "strong", "p", []byte(report)); err != nil {
+	if err := v.Keep("tls", "new.example", "", "strong", "p", []byte(report)); err != nil {
 		t.Fatal(err)
 	}
 	if entries, st, _ := v.List(); len(entries) != 2 || st.OverBound != 0 {
@@ -344,5 +345,39 @@ func TestWhatTheListCannotShowIsCountedAndNeverTrimmed(t *testing.T) {
 	v.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/history", nil))
 	if !strings.Contains(rec.Body.String(), `"status":{"unreadable":3,`) {
 		t.Errorf("the list does not carry the status: %s", rec.Body.String())
+	}
+}
+
+// Where a report was checked from is kept with it, in the list and in the
+// record, and a report from the internet says nothing of it, as every report
+// kept before internal mode existed.
+func TestWhereAReportWasCheckedFromIsKeptWithIt(t *testing.T) {
+	v, _ := newVault(t)
+	if err := v.Keep("tls", "intranet.corp", "network", "strong", "p", []byte(report)); err != nil {
+		t.Fatal(err)
+	}
+	if err := v.Keep("tls", "example.com", "", "strong", "p", []byte(report)); err != nil {
+		t.Fatal(err)
+	}
+	entries, _, err := v.List()
+	if err != nil || len(entries) != 2 {
+		t.Fatalf("%d reports: %v", len(entries), err)
+	}
+	from := map[string]string{}
+	for _, e := range entries {
+		from[e.Target] = e.From
+	}
+	if from["intranet.corp"] != "network" || from["example.com"] != "" {
+		t.Errorf("the list says %v", from)
+	}
+	for _, e := range entries {
+		rec, err := v.Get(e.ID)
+		if err != nil || rec.From != e.From {
+			t.Errorf("%s: the record says %q: %v", e.Target, rec.From, err)
+		}
+		listed, _ := json.Marshal(e)
+		if e.From == "" && strings.Contains(string(listed), `"from"`) {
+			t.Errorf("a report from the internet says where it was from: %s", listed)
+		}
 	}
 }

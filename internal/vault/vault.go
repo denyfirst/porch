@@ -59,9 +59,17 @@ var ErrNotFound = errors.New("there is no such report")
 
 // Entry is what the list shows of one report.
 type Entry struct {
-	ID      string `json:"id"`
-	Check   string `json:"check"`
-	Target  string `json:"target"`
+	ID     string `json:"id"`
+	Check  string `json:"check"`
+	Target string `json:"target"`
+
+	// From is "network" for a report made from the operator's own network
+	// (internal mode), and empty for one from the internet, as every report
+	// kept before internal mode existed was. The two are kept apart wherever
+	// History is read: a host read from inside and a name read from outside
+	// are not one thing seen twice.
+	From string `json:"from,omitempty"`
+
 	Date    string `json:"date"`
 	Verdict string `json:"verdict"`
 	Policy  string `json:"policy"`
@@ -110,8 +118,9 @@ type Vault struct {
 }
 
 // Keep seals one report and writes it, dropping the oldest past the bound.
-// The signature is internal/httpapi's Keeper.
-func (v *Vault) Keep(check, target, verdict, policy string, report []byte) error {
+// The signature is internal/httpapi's Keeper. from is where it was checked
+// from: "network", or empty for the internet.
+func (v *Vault) Keep(check, target, from, verdict, policy string, report []byte) error {
 	if len(report) > maxReport || !json.Valid(report) {
 		return errors.New("the report is not one this vault keeps")
 	}
@@ -142,6 +151,7 @@ func (v *Vault) Keep(check, target, verdict, policy string, report []byte) error
 			ID:      id,
 			Check:   check,
 			Target:  target,
+			From:    from,
 			Date:    v.today(),
 			Verdict: verdict,
 			Policy:  policy,

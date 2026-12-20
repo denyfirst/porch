@@ -393,9 +393,15 @@ func (s *Service) run(ctx context.Context) Result {
 	res.Domains = len(domains)
 
 	// The newest report kept before this run, for each check on each domain.
+	// Watch checks from the internet, so a report from the operator's own
+	// network is not what it compares against: a host read from inside and
+	// a name read from outside are not one thing seen twice.
 	before := map[string]vault.Entry{}
 	if entries, _, err := s.History.List(); err == nil {
 		for _, e := range entries {
+			if e.From != "" {
+				continue
+			}
 			k := e.Check + "\x00" + strings.ToLower(e.Target)
 			if old, ok := before[k]; !ok || e.Date > old.Date || (e.Date == old.Date && e.Seq > old.Seq) {
 				before[k] = e
@@ -509,7 +515,9 @@ func (s *Service) names() []Name {
 	}
 	if entries, _, err := s.History.List(); err == nil {
 		for _, e := range entries {
-			if !slices.Contains(Checks, e.Check) {
+			// A name is offered from what was kept about it from the
+			// internet, which is where Watch checks it from.
+			if !slices.Contains(Checks, e.Check) || e.From != "" {
 				continue
 			}
 			name := strings.ToLower(e.Target)
