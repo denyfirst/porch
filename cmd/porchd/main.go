@@ -691,6 +691,11 @@ func run() int {
 			root.Handle(inside.Path, internal.Handler())
 			root.Handle(inside.Prefix, internal.Handler())
 			api.UseInternalMode(internal)
+
+			// Watch checks the hosts on the network the operator chose there,
+			// from the network, through the API above, and keeps the choice
+			// in internal mode's sealed settings.
+			watcher.Network = internal
 		}
 	}
 

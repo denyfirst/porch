@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/denyfirst/porch/internal/inside"
 	"github.com/denyfirst/porch/internal/vault"
 )
 
@@ -18,6 +19,7 @@ import (
 //	POST /api/v1/watch/test      send the test message on every channel
 //	POST /api/v1/watch/run       run now, in the background
 //	POST /api/v1/watch/names     {"name": "example.org", "on": true|false}
+//	POST /api/v1/watch/hosts     {"host": "10.0.10.20", "on": true|false}
 //
 // A write is refused unless this installation's own page sent it: the
 // browser says so in Sec-Fetch-Site, which a script cannot set. No answer
@@ -77,6 +79,38 @@ func (s *Service) Handler() http.Handler {
 				return
 			case errors.Is(err, vault.ErrTooManyNames):
 				refuse(w, http.StatusBadRequest, "too_many", fmt.Sprintf("Watch checks at most %d names under one domain.", vault.MaxWatchNames))
+				return
+			case err != nil:
+				refuse(w, http.StatusInternalServerError, "unavailable", "The choice could not be kept.")
+				return
+			}
+			writeJSON(w, http.StatusOK, s.page())
+
+		case r.URL.Path == "/api/v1/watch/hosts" && post:
+			if !strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
+				refuse(w, http.StatusUnsupportedMediaType, "unsupported_media", "Send application/json.")
+				return
+			}
+			var body struct {
+				Host *string `json:"host"`
+				On   *bool   `json:"on"`
+			}
+			dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 512))
+			dec.DisallowUnknownFields()
+			if err := dec.Decode(&body); err != nil || body.Host == nil || body.On == nil {
+				refuse(w, http.StatusBadRequest, "invalid_body", `Send {"host": a host on your network the page offers, "on": true or false}.`)
+				return
+			}
+			err := s.WatchHost(*body.Host, *body.On)
+			switch {
+			case errors.Is(err, ErrHostNotOffered):
+				refuse(w, http.StatusNotFound, "not_offered", "That host is not one Watch offers: a host on your network that a report checked from it is kept about.")
+				return
+			case errors.Is(err, ErrInternalOff):
+				refuse(w, http.StatusConflict, "internal_off", "Internal mode is off. Turn it on under This installation before Watch checks a host on your network.")
+				return
+			case errors.Is(err, inside.ErrTooManyHosts):
+				refuse(w, http.StatusBadRequest, "too_many", fmt.Sprintf("Watch checks at most %d hosts on your network.", inside.MaxWatch))
 				return
 			case err != nil:
 				refuse(w, http.StatusInternalServerError, "unavailable", "The choice could not be kept.")

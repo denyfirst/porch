@@ -6886,6 +6886,10 @@ const watchBox = document.getElementById("watch");
 const WATCH_DAY = /^\d{4}-\d{2}-\d{2}$/;
 const WATCH_CHANNELS = ["Telegram", "Mail"];
 const WATCH_NAME = /^[a-z0-9.-]{1,253}$/;
+// A host on your network is an address or a name, as a check from your
+// network writes it; the checks Watch repeats on one, from a closed list.
+const WATCH_HOST = /^[a-z0-9.:-]{1,253}$/;
+const WATCH_HOST_CHECKS = { tls: "Transport", web: "Reach", ssh: "SSH" };
 
 // readWatchNames takes the names the page offers, each a name as a domain is
 // written and nothing else; the Overview reads them too.
@@ -6900,6 +6904,20 @@ function readWatchNames(list) {
     }));
 }
 
+// readWatchHosts takes the hosts on your network the page offers, each an
+// address or a name and nothing else, with the checks Watch would repeat on
+// it.
+function readWatchHosts(list) {
+  return (Array.isArray(list) ? list : [])
+    .filter((h) => h && typeof h.name === "string" && WATCH_HOST.test(h.name))
+    .slice(0, 2000)
+    .map((h) => ({
+      name: h.name,
+      on: h.on === true,
+      checks: (Array.isArray(h.checks) ? h.checks : []).filter((c) => typeof c === "string" && Object.hasOwn(WATCH_HOST_CHECKS, c)),
+    }));
+}
+
 // readWatch takes what this page needs from the answer, and nothing more.
 function readWatch(data) {
   const d = data && typeof data === "object" ? data : {};
@@ -6908,10 +6926,12 @@ function readWatch(data) {
   const last = d.last && typeof d.last === "object" ? {
     date: dayOf(d.last.date),
     domains: n(d.last.domains),
+    hosts: n(d.last.hosts),
     checks: n(d.last.checks),
     notRun: n(d.last.notRun),
     things: n(d.last.things),
     withThings: n(d.last.domainsWithThings),
+    withHosts: n(d.last.hostsWithThings),
     sent: d.last.sent === true,
     remembered: d.last.remembered === true,
   } : null;
@@ -6933,6 +6953,8 @@ function readWatch(data) {
       })),
     sendProblem: typeof d.sendProblem === "string" ? d.sendProblem.slice(0, 300) : "",
     names: readWatchNames(d.names),
+    internal: d.internal === true,
+    hosts: readWatchHosts(d.hosts),
   };
 }
 
@@ -6998,12 +7020,21 @@ function watchLocal() {
   return new Date().getTimezoneOffset() === 0 ? "" : "Times are this browser's, on a 24-hour clock.";
 }
 
+// watchCounts says how many domains and hosts on your network, each only
+// where there is one, as the messages count them.
+function watchCounts(domains, hosts) {
+  return [
+    domains ? domains + (domains === 1 ? " domain" : " domains") : "",
+    hosts ? hosts + (hosts === 1 ? " host on your network" : " hosts on your network") : "",
+  ].filter(Boolean);
+}
+
 function watchLastSays(state) {
   const r = state.last;
   if (!r) return state.lastRun ? "On " + state.lastRun + "." : "None yet.";
-  if (!r.domains) return "On " + r.date + ": no proven domain to check. Domains proves one.";
+  if (!r.domains && !r.hosts) return "On " + r.date + ": no proven domain to check. Domains proves one.";
   const parts = [
-    "On " + r.date + ": " + r.domains + (r.domains === 1 ? " domain, " : " domains, ") +
+    "On " + r.date + ": " + watchCounts(r.domains, r.hosts).join(", ") + ", " +
       r.checks + (r.checks === 1 ? " check." : " checks."),
   ];
   if (r.notRun) parts.push(r.notRun + (r.notRun === 1 ? " check" : " checks") + " could not run.");
@@ -7014,8 +7045,8 @@ function watchLastSays(state) {
     return parts.join(" ");
   }
   parts.push(r.things
-    ? r.things + (r.things === 1 ? " thing" : " things") + " to look at on " + r.withThings +
-      (r.withThings === 1 ? " domain" : " domains") + (r.sent ? ", and a message was sent." : ", and no message could be sent.")
+    ? r.things + (r.things === 1 ? " thing" : " things") + " to look at on " + watchCounts(r.withThings, r.withHosts).join(" and ") +
+      (r.sent ? ", and a message was sent." : ", and no message could be sent.")
     : "Nothing new to look at.");
   return parts.join(" ");
 }
@@ -7057,18 +7088,94 @@ function showWatchNames(names) {
   empty.textContent = names.length ? "" : "No domain is proven yet. Domains has the record each needs.";
 }
 
-// watchChooseName turns one name on or off. Not kept is shown as not kept.
-async function watchChooseName(box, name) {
+// showWatchHosts draws what Watch checks on your network, apart from the
+// domains: each host a check from your network is kept about, with a switch,
+// the checks it would repeat, and whether it is checked every day. Shown
+// where internal mode is on or a host is chosen. While internal mode is off
+// nothing there is checked, a host that is off cannot be turned on, and one
+// that is on can always be turned off.
+function showWatchHosts(state) {
+  const section = document.getElementById("watch-network");
+  const list = document.getElementById("watch-hosts");
+  const note = document.getElementById("watch-hosts-note");
+  const hosts = state.hosts;
+  const had = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.host : "";
+  section.hidden = !state.internal && hosts.length === 0;
+  clear(list);
+  for (const h of hosts) {
+    const item = el("li", "watch-name watch-host");
+    const label = el("label", "update-toggle watch-name-toggle");
+    const box = el("input");
+    box.type = "checkbox";
+    box.setAttribute("role", "switch");
+    box.checked = h.on;
+    box.disabled = !state.internal && !h.on;
+    box.dataset.host = h.name;
+    label.appendChild(box);
+    const knob = el("span", "update-switch");
+    knob.setAttribute("aria-hidden", "true");
+    label.appendChild(knob);
+    const text = el("span", "watch-name-text", h.name);
+    text.appendChild(el("span", "watch-host-checks",
+      h.checks.length ? h.checks.map((c) => WATCH_HOST_CHECKS[c]).join(", ") : "Nothing kept to check again"));
+    label.appendChild(text);
+    label.appendChild(el("span", "watch-name-state", h.on ? (state.internal ? "Every day" : "Paused") : "Off"));
+    item.appendChild(label);
+    list.appendChild(item);
+    box.addEventListener("change", () => watchChooseHost(box, h.name));
+    if (had && had === h.name) box.focus();
+  }
+  list.hidden = hosts.length === 0;
+  note.textContent = !state.internal
+    ? "Internal mode is off, so nothing on your network is checked. It is turned on under This installation."
+    : hosts.length ? "" : "No host on your network yet. Check one from your network under New check, and it is offered here.";
+  note.hidden = !note.textContent;
+}
+
+// watchChooseHost turns one host on your network on or off. Not kept is
+// shown as not kept.
+async function watchChooseHost(box, host) {
   const status = document.getElementById("watch-status");
   const want = box.checked;
+  const had = document.activeElement === box;
   box.disabled = true;
   try {
-    showWatch(readWatch(await watchRequest("POST", "/api/v1/watch/names", { name: name, on: want })));
+    showWatch(readWatch(await watchRequest("POST", "/api/v1/watch/hosts", { host: host, on: want })));
     status.textContent = "";
+    watchRefocus("watch-hosts", "host", host, had);
   } catch (err) {
     box.checked = !want;
     box.disabled = false;
     status.textContent = err.message;
+    if (had) box.focus();
+  }
+}
+
+// watchRefocus gives the keyboard back to the switch it was on, once the
+// list is drawn again: a switch is held still while its choice is sent, and
+// one held still lets go of the keyboard.
+function watchRefocus(list, key, value, had) {
+  if (!had) return;
+  for (const b of document.getElementById(list).querySelectorAll("input")) {
+    if (b.dataset[key] === value) b.focus();
+  }
+}
+
+// watchChooseName turns one name on or off. Not kept is shown as not kept.
+async function watchChooseName(box, name) {
+  const status = document.getElementById("watch-status");
+  const want = box.checked;
+  const had = document.activeElement === box;
+  box.disabled = true;
+  try {
+    showWatch(readWatch(await watchRequest("POST", "/api/v1/watch/names", { name: name, on: want })));
+    status.textContent = "";
+    watchRefocus("watch-names", "name", name, had);
+  } catch (err) {
+    box.checked = !want;
+    box.disabled = false;
+    status.textContent = err.message;
+    if (had) box.focus();
   }
 }
 
@@ -7101,6 +7208,7 @@ function showWatch(state) {
   }
   document.getElementById("watch-test").disabled = !state.channels.some((c) => c.configured);
   showWatchNames(state.names);
+  showWatchHosts(state);
 
   const problem = document.getElementById("watch-send-problem");
   problem.textContent = state.sendProblem ? "The last message did not reach every channel. " + state.sendProblem : "";

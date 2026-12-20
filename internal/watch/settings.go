@@ -16,11 +16,11 @@ import (
 // message.
 //
 // A small file beside the access file, written whole and renamed into place,
-// readable by this user alone. It holds no domain, no name and no finding:
-// what Watch found is in History, sealed under the password, and nowhere
-// else. Off when the file is missing, unreadable or says anything else: the
-// schedule that connects to servers every day is the one that has to be
-// chosen, never the one a broken file falls into.
+// readable by this user alone. It holds no domain, no name, no host and no
+// finding: what Watch found is in History, sealed under the password, and
+// nowhere else. Off when the file is missing, unreadable or says anything
+// else: the schedule that connects to servers every day is the one that has
+// to be chosen, never the one a broken file falls into.
 type Settings struct {
 	// Path is the file. Empty keeps everything in memory, for tests.
 	Path string
@@ -52,11 +52,13 @@ type settingsFile struct {
 	Ran *Ran `json:"ran,omitempty"`
 }
 
-// Ran is how much one run checked: on which day, how many domains, how many
-// checks, and how many of those could not run. Nothing about the domains.
+// Ran is how much one run checked: on which day, how many domains and hosts
+// on the operator's network, how many checks, and how many of those could
+// not run. Nothing about the domains or the hosts.
 type Ran struct {
 	Date    string `json:"date"`
 	Domains int    `json:"domains"`
+	Hosts   int    `json:"hosts,omitempty"`
 	Checks  int    `json:"checks"`
 	NotRun  int    `json:"notRun"`
 }
@@ -105,7 +107,7 @@ func (f settingsFile) valid() bool {
 		if !day.MatchString(r.Date) {
 			return false
 		}
-		for _, n := range []int{r.Domains, r.Checks, r.NotRun} {
+		for _, n := range []int{r.Domains, r.Hosts, r.Checks, r.NotRun} {
 			if n < 0 || n > maxCount {
 				return false
 			}

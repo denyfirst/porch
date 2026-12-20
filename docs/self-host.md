@@ -459,8 +459,9 @@ beside it; turning the switch off and on again lists it under `denyfirst`.
 Under **Watch**, turn on **Every day** and choose the hour, in UTC. Once a
 day, a few minutes past it, the installation runs Transport, Reach, Mail and
 DNS on what is turned on under **What it checks**, and sends a message when
-something new needs looking at. SSH is not among them: it runs only when you
-ask, from **New check** or its own page.
+something new needs looking at. SSH is not among them for a domain: it runs
+only when you ask, from **New check** or its own page. A host turned on under
+**On your network** is checked from your network, as below.
 
 - **What it checks** is chosen name by name: each proven domain, and under
   it each name a check of which is kept in History. A domain proven before
@@ -469,6 +470,18 @@ ask, from **New check** or its own page.
   somebody chose. The choice is kept in the sealed domain list, never in the
   clear, and at most 20 names under one domain are watched. The Overview
   marks each name Watch checks with **Watched daily**.
+- **On your network**, where internal mode is on, is chosen host by host:
+  each host a check of which from your network is kept in History. Watch
+  repeats on it, from your network, the checks kept about it from there:
+  Transport, Reach or SSH, whichever somebody ran. SSH is among them here,
+  since a host is chosen only after somebody checked it. Each goes through
+  the same service as a check from your network on **New check**, held to
+  the same ranges and never list, and is compared only with what was seen
+  from your network. Every host starts off; at most 20 are watched; the
+  choice is kept sealed in internal mode's own settings, never in the clear.
+  While internal mode is off nothing on your network is checked, and a host
+  turned on says **Paused**. A host your resolver gives no address for that
+  day, or one now outside your ranges, counts as a check that could not run.
 
 - **It checks as New check does.** Each check goes through the same service,
   with the same proof of control, limits and budgets, about half a minute
@@ -490,23 +503,30 @@ ask, from **New check** or its own page.
   nothing. A finding that went away is in History, and sends nothing.
 - **Run now** and **Send a test message** are on the page.
 - **What it keeps on disk**, in `porch-data/watch.json`: whether it is on, its
-  hour, the days it ran and last sent a message, and how many domains and
-  checks the last run took, so the page can still say so after a restart.
-  Never what it found: that is in History, under the password.
+  hour, the days it ran and last sent a message, and how many domains, hosts
+  on your network and checks the last run took, so the page can still say so
+  after a restart. Never what it found, and never which hosts: those are in
+  History and in internal mode's settings, under the password.
 
 ### What a message says
 
-How many things there are to look at, and on how many domains, and nothing
-else. No domain, no name, no finding and no verdict is in any message:
-Telegram, or whoever carries the mail, learns that something changed, and
-what changed is on the Overview, behind your password. A name under a domain
-counts as a domain. These are all four, word for word:
+How many things there are to look at, and on how many domains or hosts on
+your network, and nothing else. No domain, no name, no address, no finding
+and no verdict is in any message: Telegram, or whoever carries the mail,
+learns that something changed, and what changed is on the Overview or in
+History, behind your password. A name under a domain counts as a domain. A
+host on your network is counted and never named, since the message leaves
+your network to say it. These are all four, word for word:
 
 - “porch: 2 things to look at on 1 domain. Sign in to read them.” When a run
-  finds something new.
+  finds something new. Where it is on hosts on your network, they are counted
+  after the domains: “porch: 3 things to look at on 1 domain and 1 host on
+  your network. Sign in to read them.”, or “porch: 1 thing to look at on 1
+  host on your network. Sign in to read it.”
 - “porch: a week of watching 3 domains, and nothing new to look at.” Once a
   week when nothing was sent, so that a quiet week is never mistaken for a
-  broken one.
+  broken one; “porch: a week of watching 3 domains and 2 hosts on your
+  network, and nothing new to look at.” where hosts are watched too.
 - “porch restarted, and checks nothing until somebody signs in.” When porchd
   starts with Watch on.
 - “porch: a test message. Watch can reach you here.” When you press **Send a
