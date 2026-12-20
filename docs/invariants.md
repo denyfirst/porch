@@ -68,7 +68,8 @@ network, and a private address as N1 says.
 `safedial.CheckInsideRange`, `safedial.CheckInside`,
 `internal/httpapi.Server.handleInside`, `internal/sshscan.Scanner.ScanInside`,
 `internal/scan.Scanner.ScanInside`, `certinfo.Options.YourAuthority`,
-`internal/webscan.Scanner.ScanInside`, `webprobe.Prober.OneHost`
+`internal/webscan.Scanner.ScanInside`, `webprobe.Prober.OneHost`, and
+`internal/httpapi.FromNetwork`, which is what the pages offer the choice by
 
 *Guarded by:* `TestPrivateTargetsAreRefused`, `TestInternalModeStartsOff`,
 `TestEverySettingIsCheckedBeforeTheCodeIsSpent`,
@@ -77,6 +78,8 @@ network, and a private address as N1 says.
 `TestAnAddressIsLocatedOnlyWhereInternalModeMayReach`,
 `TestANameIsAskedOfTheOperatorsResolverAlone`,
 `TestOnlySSHTransportAndReachAreCheckedFromYourNetwork`,
+`TestThePagesAreToldWhichChecksAnswerFromYourNetwork`,
+`TestNewCheckOffersYourNetworkWhereTheServiceAnswersIt`,
 `TestAReachCheckFromYourNetworkConnectsOnlyWhereInternalModeSays`,
 `TestAReachCheckFromYourNetworkConnectsOnlyToTheAddressGiven`,
 `TestAReachCheckFromYourNetworkTrustsTheAuthorityInternalModeHandsOver`,

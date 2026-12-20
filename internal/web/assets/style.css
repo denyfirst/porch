@@ -5043,6 +5043,81 @@ main > .band:last-child { border-bottom: 0; }
 .composer .field { background: var(--input); }
 .composer .checks { margin: 0; }
 
+/*
+  Where the checks are asked from: two choices, one of them pressed, in a
+  row of their own above the steps, since it decides what the first step
+  asks for. A radio group drawn as a segmented control: the inputs stay the
+  controls, for the keyboard and for screen readers.
+*/
+.composer-from {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1rem;
+  padding: 0.9rem 1.5rem;
+}
+
+.composer-from[hidden] { display: none; }
+
+.composer-from-label {
+  float: left;
+  padding: 0;
+  font-size: 0.74rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--ink-faint);
+}
+
+.from-options {
+  display: inline-flex;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.from-option { position: relative; }
+
+.from-option { cursor: pointer; }
+
+/* The input is kept for the keyboard and for screen readers, and drawn as
+   the label beside it, as the switches are. */
+.from-option input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.from-option:has(input:disabled) { cursor: not-allowed; }
+
+.from-option span {
+  display: block;
+  padding: 0.45rem 0.9rem;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.from-option + .from-option span { border-left: 1px solid var(--rule); }
+.from-option input:checked + span { color: #ffffff; background: var(--accent); }
+.from-option input:disabled + span { color: var(--ink-faint); }
+.from-option input:focus-visible + span { outline: 2px solid var(--tool); outline-offset: -2px; }
+
+.composer-from .from-says { flex: 1 1 18rem; min-width: 0; }
+
+/* From your network, what belongs to a domain is put away, and so are the
+   checks that cannot be asked from there. */
+.from-network #domain-choices,
+.from-network #domain-status,
+.from-network #host-row,
+.from-network #domain-empty,
+.from-network #selectors-group,
+.from-network .checks .check-grid > .check:not([data-network]) { display: none; }
+
 .composer-scope {
   display: flex;
   align-items: center;

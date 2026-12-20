@@ -45,12 +45,17 @@ func TestTheSettingsPageAsksTheInstallationAndKeepsNothing(t *testing.T) {
 			t.Errorf("app.js does not say %s", want)
 		}
 	}
-	start := strings.Index(src, "const INTERNAL_RANGE")
-	end := strings.Index(src, "Watch, on an installation behind a password.")
-	if start < 0 || end < start {
-		t.Fatal("the settings script is not where it was")
+	part := ""
+	for _, span := range [][2]string{
+		{"const INTERNAL_RANGE", "const consoleForm"},
+		{"const internalPanel", "Watch, on an installation behind a password."},
+	} {
+		start, end := strings.Index(src, span[0]), strings.Index(src, span[1])
+		if start < 0 || end < start {
+			t.Fatalf("the settings script is not where it was: %s", span[0])
+		}
+		part += src[start:end]
 	}
-	part := src[start:end]
 	for _, banned := range []string{"localStorage", "sessionStorage", "innerHTML", "document.cookie", "response.status === 401"} {
 		if strings.Contains(part, banned) {
 			t.Errorf("the settings script uses %s", banned)
@@ -58,5 +63,56 @@ func TestTheSettingsPageAsksTheInstallationAndKeepsNothing(t *testing.T) {
 	}
 	if regexp.MustCompile(`ca\.(pem|text|certificate)`).MatchString(part) {
 		t.Error("the settings script reads a certificate it should never be given")
+	}
+}
+
+// New check offers a check from your network, and marks the checks that can
+// be asked from there, as the service answers them (httpapi.FromNetwork):
+// Transport, Reach and SSH. The pages of those three offer it too, and the
+// pages of Mail and DNS do not.
+func TestNewCheckOffersYourNetworkWhereTheServiceAnswersIt(t *testing.T) {
+	console := workspaceWith(t, "/")
+	if !strings.Contains(console, `id="from-choice" hidden`) || !strings.Contains(console, `id="console-inside"`) {
+		t.Error("New check does not offer a check from your network")
+	}
+	marked := regexp.MustCompile(`<label class="check" data-network> <input type="checkbox" name="check" value="([a-z]+)" checked>`)
+	var got []string
+	for _, m := range marked.FindAllStringSubmatch(console, -1) {
+		got = append(got, m[1])
+	}
+	if strings.Join(got, " ") != "tls web ssh" {
+		t.Errorf("New check marks %v as asked from your network", got)
+	}
+	for path, offered := range map[string]bool{
+		"/check/tls": true, "/check/web": true, "/check/ssh": true,
+		"/check/mail": false, "/check/dns": false,
+	} {
+		if has := strings.Contains(workspaceWith(t, path), `id="from-choice"`); has != offered {
+			t.Errorf("%s offers a check from your network: %v, want %v", path, has, offered)
+		}
+	}
+}
+
+// A check from your network says so in what it sends, and in its recheck and
+// the last run's recheck alike; no proof of control is asked for it, its
+// report is not compared with one from the internet, and the choice is drawn
+// only from what the installation says.
+func TestACheckFromYourNetworkSaysSoAndAsksNoProof(t *testing.T) {
+	src := script(t)
+	if !strings.Contains(functionBody(t, src, "askedFor"), `return network ? { from: "network" } : selectorsAsked(name);`) {
+		t.Error("a check from your network does not say so")
+	}
+	for _, want := range []string{
+		"      if (!fromNetwork) {\n        if (!(await proven(target))) return;\n      }",
+		"if (!run.signal.aborted && !fromNetwork) await reportSince(entry, target);",
+		`const network = fromOf(run[0].report) === "network";`,
+		`entry.again = () => check(target, entry.spec, askedFor(entry.name, network));`,
+		`internalRequest("GET", "/api/v1/internal").then((st) => {`,
+		`network.disabled = !(st.on && st.ranges.length);`,
+		`return consoleFrom.network ? boxes.filter(box => fromNetworkCan(box.value)) : boxes;`,
+	} {
+		if !strings.Contains(src, want) {
+			t.Errorf("app.js does not say %q", want)
+		}
 	}
 }
