@@ -8,12 +8,14 @@ import (
 	"encoding/pem"
 	"errors"
 	"net/http"
+	"net/netip"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/denyfirst/porch/internal/access"
 	"github.com/denyfirst/porch/internal/demo"
+	"github.com/denyfirst/porch/internal/safedial"
 )
 
 // Paths are the routes Handler answers.
@@ -37,6 +39,11 @@ type view struct {
 	// Factor is whether the second factor is on, without which nothing here
 	// can be changed.
 	Factor bool `json:"factor"`
+
+	// Networks are the private networks this machine sits on that a range
+	// may be, so the page can offer them rather than have them typed. Only
+	// the signed-in operator sees them; nothing else here reads them.
+	Networks []string `json:"networks"`
 }
 
 type caView struct {
@@ -46,7 +53,9 @@ type caView struct {
 }
 
 // change is what a change sends: the whole of the settings as they should
-// be, with the password and a code.
+// be, with the password and a code. KeepCA keeps the certificate authority
+// already saved, which the page never holds: it is shown its fingerprint,
+// not the certificate (N18).
 type change struct {
 	Password string   `json:"password"`
 	Code     string   `json:"code"`
@@ -54,6 +63,7 @@ type change struct {
 	Ranges   []string `json:"ranges"`
 	Resolver string   `json:"resolver"`
 	CA       string   `json:"ca"`
+	KeepCA   bool     `json:"keepCA"`
 }
 
 // Handler answers internal mode's paths, behind the gate, which lets no
@@ -138,9 +148,26 @@ func (s *Settings) change(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// The certificate authority already saved, where the change keeps it:
+	// read here, so the one checked and saved is the one that was kept.
+	ca := body.CA
+	if body.KeepCA {
+		if strings.TrimSpace(ca) != "" {
+			refuse(w, http.StatusBadRequest, "invalid_settings",
+				"Keep the certificate authority, or send a new one: not both.")
+			return
+		}
+		saved, err := s.Load()
+		if err != nil {
+			failed(w, err)
+			return
+		}
+		ca = saved.CA
+	}
+
 	// The settings before the code: a range this machine cannot reach is
 	// said without spending a code the app will not show again.
-	st, err := s.Check(State{On: body.On, Ranges: body.Ranges, Resolver: body.Resolver, CA: body.CA})
+	st, err := s.Check(State{On: body.On, Ranges: body.Ranges, Resolver: body.Resolver, CA: ca})
 	if err != nil {
 		refuse(w, http.StatusBadRequest, "invalid_settings", err.Error())
 		return
@@ -210,7 +237,8 @@ func (s *Settings) answer(w http.ResponseWriter, st State) {
 		failed(w, err)
 		return
 	}
-	v := view{On: st.On, Ranges: st.Ranges, Resolver: st.Resolver, Changed: st.Changed, Factor: factor}
+	v := view{On: st.On, Ranges: st.Ranges, Resolver: st.Resolver, Changed: st.Changed, Factor: factor,
+		Networks: s.offered()}
 	if v.Ranges == nil {
 		v.Ranges = []string{}
 	}
@@ -219,6 +247,28 @@ func (s *Settings) answer(w http.ResponseWriter, st State) {
 	}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(v)
+}
+
+// offered is each private network this machine sits on, written as the
+// network itself, that a range may be: the page offers them, and Check
+// accepts each. None where the networks cannot be read; the page then asks
+// for a range to be typed, and Check says why one is refused.
+func (s *Settings) offered() []string {
+	out := []string{}
+	networks, err := s.networks()
+	if err != nil {
+		return out
+	}
+	seen := map[netip.Prefix]bool{}
+	for _, n := range networks {
+		p := n.Masked()
+		if seen[p] || safedial.CheckInsideRange(p, networks) != nil {
+			continue
+		}
+		seen[p] = true
+		out = append(out, p.String())
+	}
+	return out
 }
 
 // describeCA is a saved certificate as the page shows it, including one

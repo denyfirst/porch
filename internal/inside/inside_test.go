@@ -297,3 +297,57 @@ func TestTheSettingsAreSealed(t *testing.T) {
 		t.Error("the settings opened under another key")
 	}
 }
+
+// The page is offered each private network this machine sits on that a range
+// may be, written as the network itself; a public network, this machine's
+// own loopback and link-local are not offered, and nothing is offered where
+// the networks cannot be read.
+func TestThePageIsOfferedTheNetworksThisMachineSitsOn(t *testing.T) {
+	f := newFixture(t)
+	f.s.Networks = func() ([]netip.Prefix, error) {
+		return []netip.Prefix{
+			netip.MustParsePrefix("10.0.0.5/24"), netip.MustParsePrefix("10.0.0.6/24"),
+			netip.MustParsePrefix("203.0.113.5/24"), netip.MustParsePrefix("127.0.0.1/8"),
+			netip.MustParsePrefix("169.254.10.1/16"), netip.MustParsePrefix("fd12:3456:789a:1::5/64"),
+		}, nil
+	}
+	v := readView(t, f.send(http.MethodGet, Path, nil, "same-origin"))
+	if got := strings.Join(v.Networks, " "); got != "10.0.0.0/24 fd12:3456:789a:1::/64" {
+		t.Errorf("offered %q", got)
+	}
+
+	f.s.Networks = func() ([]netip.Prefix, error) { return nil, errors.New("no interfaces") }
+	if v := readView(t, f.send(http.MethodGet, Path, nil, "same-origin")); len(v.Networks) != 0 {
+		t.Errorf("offered %v where the networks could not be read", v.Networks)
+	}
+}
+
+// A change may keep the certificate authority already saved without sending
+// it, since the page is shown its fingerprint and never the certificate; a
+// change that both keeps one and sends one is refused before the code is
+// spent.
+func TestAChangeKeepsTheAuthorityWithoutSendingIt(t *testing.T) {
+	f := newFixture(t)
+	now := time.Now()
+	ca := certificate(t, true, now.Add(-time.Hour), now.Add(time.Hour))
+	first := readView(t, f.send(http.MethodPut, Path, change{Password: "p", Code: "1", On: true, Ranges: []string{"10.0.0.0/24"}, CA: ca}, "same-origin"))
+	if first.CA == nil {
+		t.Fatal("the authority was not saved")
+	}
+
+	kept := readView(t, f.send(http.MethodPut, Path, change{Password: "p", Code: "2", On: true, Ranges: []string{"10.0.0.0/25"}, KeepCA: true}, "same-origin"))
+	if kept.CA == nil || kept.CA.Fingerprint != first.CA.Fingerprint || strings.Join(kept.Ranges, " ") != "10.0.0.0/25" {
+		t.Errorf("kept %+v, want the same authority beside the new range", kept)
+	}
+
+	f.asked = nil
+	w := f.send(http.MethodPut, Path, change{Password: "p", Code: "3", On: true, Ranges: []string{"10.0.0.0/24"}, CA: ca, KeepCA: true}, "same-origin")
+	if errorCode(w) != "invalid_settings" || len(f.asked) != 0 {
+		t.Errorf("keeping and sending: %d %s, asked %v", w.Code, w.Body, f.asked)
+	}
+
+	removed := readView(t, f.send(http.MethodPut, Path, change{Password: "p", Code: "4", On: true, Ranges: []string{"10.0.0.0/24"}}, "same-origin"))
+	if removed.CA != nil {
+		t.Error("a change that neither kept nor sent an authority kept one")
+	}
+}
