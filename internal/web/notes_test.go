@@ -8,17 +8,17 @@ import (
 	"github.com/denyfirst/porch/internal/policy"
 )
 
-// What a report measured starts open, Observed and Not established alike, and
-// each still says what it holds on a summary a reader may fold.
+// What a report measured starts folded, Observed and Not established alike,
+// and each says what it holds on its summary, so folding is not hiding.
 //
 // Folded from 2026-11-20, asked for then ("all of them closed; whoever wants
-// to, reads them"), until the report redesign put what to fix first: with the
-// findings on top, the measured notes below them are read by whoever scrolls
-// on, and a fold there only hid them. Open for every verdict alike: a fold
-// that opened for one verdict and not another said something about the
-// verdict that the verdict already says. And an ungraded report still says on
-// its face, in words, that nothing could be graded and why.
-func TestEveryMeasuredNoteStartsOpenAndSaysWhatItHolds(t *testing.T) {
+// to, reads them"); opened by the report redesign in v0.48.0; folded again
+// from 2026-12-21, asked for again, once each check had a page of its own and
+// the reasoning under the rows read as a wall. Folded for every verdict alike:
+// a fold that opened for one verdict and not another said something about the
+// verdict that the verdict already says. And an ungraded report says on its
+// face, in words, that nothing could be graded and why.
+func TestEveryMeasuredNoteStartsFoldedAndSaysWhatItHolds(t *testing.T) {
 	script, err := assets.ReadFile("assets/app.js")
 	if err != nil {
 		t.Fatalf("reading the script: %v", err)
@@ -50,8 +50,8 @@ func TestEveryMeasuredNoteStartsOpenAndSaysWhatItHolds(t *testing.T) {
 		if end := strings.Index(section, "},"); end >= 0 {
 			section = section[:end]
 		}
-		if !strings.Contains(section, "open: true") {
-			t.Errorf("the %q section starts folded", kind)
+		if !strings.Contains(section, "open: false") {
+			t.Errorf("the %q section starts open", kind)
 		}
 	}
 	// And an ungraded report says so on its face, without a fold opened.

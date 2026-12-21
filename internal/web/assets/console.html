@@ -112,14 +112,24 @@
         </a>
       </div>
       <p class="composer-scope domain-status" id="domain-status" role="status">Reading this installation&rsquo;s domains.</p>
-      <div class="host-row" id="host-row" hidden>
-        <label class="field-label" for="console-host">A host under it, if not the domain itself</label>
+      <!--
+        A name under the domain, where the check reads one. Transport, Reach
+        and SSH read a host, and a domain has several. Mail reads a mail
+        domain, the part after the @, and finds its servers from its MX
+        records, so a server's name typed here was read as a mail domain of
+        its own. DNS reads the zone, and a name inside it has no delegation
+        to read: it takes the domain alone, and a delegated zone under it is
+        a domain of its own, with its own record (asked on 2026-12-21).
+      -->
+      {{$id := ""}}{{if .Single}}{{$id = .Single.ID}}{{end}}
+      <div class="host-row" id="host-row"{{if eq $id "dns"}} data-domain-only{{end}} hidden>
+        <label class="field-label" for="console-host">{{if eq $id "mail"}}A mail domain under it, if not the domain itself{{else}}A host under it, if not the domain itself{{end}}</label>
         <div class="host-field">
           <input
             class="field"
             type="text"
             id="console-host"
-            placeholder="www, mail"
+            placeholder="{{if eq $id "mail"}}news{{else if eq $id "web"}}www, shop{{else if eq $id "ssh"}}git, vpn{{else}}www, mail{{end}}"
             spellcheck="false"
             autocapitalize="off"
             autocorrect="off"
@@ -127,11 +137,20 @@
             aria-describedby="host-says-line">
           <span class="host-suffix" id="host-suffix"></span>
         </div>
+        {{if eq $id "mail"}}
+        <p class="field-help" id="host-mail-help">Mail sent or received as @news.example.com is news. Its
+        mail servers are found from its MX records: do not type a server&rsquo;s name here.</p>
+        {{end}}
         <p class="composer-scope" id="host-says-line">
-          <span class="scope-dot scope-dot-on" aria-hidden="true"></span><span>Checks <strong id="host-says"></strong>.
+          <span class="scope-dot scope-dot-on" aria-hidden="true"></span><span><span id="host-says"></span>
           Only a domain this installation has been shown control of is checked.</span>
         </p>
       </div>
+      {{if eq $id "dns"}}
+      <p class="composer-scope" id="zone-says"><span>DNS reads the zone of the domain chosen above. A
+      zone delegated under it has its own record, and is added under
+      <a href="/domains">Domains</a> as a domain of its own.</span></p>
+      {{end}}
       <!--
         From your network, one host instead of a domain: an address, or a
         name the operator's resolver answers. Internal mode decides whether
@@ -150,9 +169,15 @@
           autocorrect="off"
           enterkeyhint="go"
           aria-describedby="inside-says-line">
+        <!--
+          One sentence, written whole by app.js for what is in the field: what
+          to type while it is empty, the host and the ranges once it names
+          one, and why a name will not do where no resolver is set. Until
+          2026-12-21 the empty field read "Checks no host: …", which was
+          taken for a refusal (asked then).
+        -->
         <p class="composer-scope" id="inside-says-line">
-          <span class="scope-dot scope-dot-on" aria-hidden="true"></span><span>Checks <strong id="inside-says"></strong>
-          from this server, inside <span id="inside-ranges"></span> and nowhere else.</span>
+          <span class="scope-dot scope-dot-on" aria-hidden="true"></span><span id="inside-says"></span>
         </p>
       </div>
       <div class="domain-empty" id="domain-empty" hidden>

@@ -238,14 +238,23 @@ Each line names a test that holds it.
 - A newer release is believed only signed, in its version's namespace.
   `TestOnlyASignedListIsRead` `TestAListIsReadOnlyInItsVersionsNamespace`
 - Internal mode's settings (self-hosted, under This installation): the
-  networks it may reach, offered from those this server sits on, the
-  operator's resolver and certificate authority, shown by its fingerprint,
-  sealed, changed only with the password and a fresh second-factor code, and
-  turned off with the session alone. The page names what is never reached.
-  SSH, Transport and Reach are the checks that use them.
+  networks it may reach, offered from those this server is connected to, with
+  a word where it runs in a container, the operator's resolver and
+  certificate authority, shown by its fingerprint, sealed, changed only with
+  the password and a fresh second-factor code, typed into six boxes and sent
+  only by Save, and turned off with the session alone. The page names what is
+  never reached. SSH, Transport and Reach are the checks that use them.
   `TestAChangeIsSavedOnlyWithThePasswordAndACode`
   `TestEverySettingIsCheckedBeforeTheCodeIsSpent` `TestTurningOffNeedsOnlyTheSession`
   `TestAChangeKeepsTheAuthorityWithoutSendingIt` `TestThePageNamesTheNeverListTheDialerHolds`
+  `TestTheOfferedNetworksSayWhenPorchRunsInAContainer` `TestThePageIsToldWhenItRunsInAContainer`
+- A code from the app is sent by its sixth digit at sign-in and in Confirm
+  it's you; a recovery code by the button.
+  `TestACodeFromTheAppIsSentByItsSixthDigit`
+- Each check page asks for the name its check reads: a host under the domain
+  for Transport, Reach and SSH, a mail domain under it for Mail, and the
+  domain alone for DNS.
+  `TestEachCheckAsksForTheNameItReads`
 - SSH from your network (self-hosted, on New check and the SSH page): one host by
   address or by a name the operator's resolver answers, read through internal
   mode's dialer at the address it located, the report saying so and in which
@@ -276,8 +285,11 @@ Each line names a test that holds it.
   ask from there. From the network one host is typed in place of a domain, no
   proof of control is asked, Mail and DNS are put away, and the report says
   it was checked from your network; Check again asks from there too, and what
-  changed is read against the report kept before it from your network.
+  changed is read against the report kept before it from your network. The
+  line under the field says what to type, and that a name needs a resolver
+  where none is set, before anything runs.
   `TestNewCheckOffersYourNetworkWhereTheServiceAnswersIt`
+  `TestTheNetworkLineSaysWhatToTypeAndWhyANameNeedsAResolver`
   `TestACheckFromYourNetworkSaysSoAndAsksNoProof`
   `TestThePagesAreToldWhichChecksAnswerFromYourNetwork`
 - Check again, under a finding: the check it came from runs again, alone, and
@@ -285,10 +297,11 @@ Each line names a test that holds it.
   `TestAFindingCanBeCheckedAgainByItsOwnCheck`
 - A report opens on what to fix: the findings, worst first, under its head,
   with a link to the first; the questions, the post-quantum band and the board
-  of checks under them; what was measured open. The command line prints the
-  same order.
+  of checks under them; what was measured below, its Observed and Not
+  established folded behind their counts. The command line prints the same
+  order.
   `TestAReportOpensOnWhatToFix` `TestTheCommandLineOpensOnWhatToFix`
-  `TestEveryMeasuredNoteStartsOpenAndSaysWhatItHolds`
+  `TestEveryMeasuredNoteStartsFoldedAndSaysWhatItHolds`
 - Each finding says where it was seen: the rows of its check's card that
   settle it, each a link to its row, in the words the command line prints.
   `TestEveryRuleSaysWhereItWasSeen` `TestEveryRowAFindingNamesIsOneItsCheckDraws`

@@ -1018,7 +1018,10 @@ installation answers and keeps nothing in the browser; the page is shown the
 certificate authority's subject, fingerprint and date and never the
 certificate, and a change keeps the saved one without sending it. The
 private networks this machine sits on are offered there to the operator
-alone, and the never list is printed as the dialer holds it (N17).
+alone, with a word where it runs in a container, and the never list is
+printed as the dialer holds it (N17). The code is typed into the same six
+boxes as at sign-in, and only Save sends it: a change to what this machine
+may reach is never sent by a sixth digit, as a sign-in is.
 
 *Enforced in:* `internal/access.Gate.ConfirmChange`, `internal/inside`
 (`Settings.Handler`), `cmd/porchd` (`sealed`),
@@ -1034,7 +1037,10 @@ alone, and the never list is printed as the dialer holds it (N17).
 `TestAChangeKeepsTheAuthorityWithoutSendingIt`,
 `TestThePageIsOfferedTheNetworksThisMachineSitsOn`,
 `TestThePageNamesTheNeverListTheDialerHolds`,
-`TestTheSettingsPageAsksTheInstallationAndKeepsNothing`
+`TestTheSettingsPageAsksTheInstallationAndKeepsNothing`,
+`TestACodeFromTheAppIsSentByItsSixthDigit`,
+`TestThePageIsToldWhenItRunsInAContainer`,
+`TestTheOfferedNetworksSayWhenPorchRunsInAContainer`
 
 ### N19 — A check from your network names one host, and no range is ever walked
 
@@ -1840,7 +1846,7 @@ prints.
 
 *Guarded by:* `TestEveryNoteInAReportCarriesAKind`,
 `TestBothFacesNameTheSameNoteSections`,
-`TestEveryMeasuredNoteStartsOpenAndSaysWhatItHolds`,
+`TestEveryMeasuredNoteStartsFoldedAndSaysWhatItHolds`,
 `TestTheStandingLimitsAreNamedAndLinked`,
 `TestTheReportPointsAtTheLimitsItDoesNotPrint`
 
