@@ -80,7 +80,13 @@ import (
 // §6.3.3). One without key usage at all was accepted, so cert.revoked could
 // be raised, or a certificate read as not revoked, from a list RFC 10007 says
 // not to trust. Either is now revocation not established.
-const TLSVersion = "porch-tls-v10"
+// v11, 2026-12-21. From the operator's network, a leaf the operator's own
+// authority signed itself is a complete chain when read against that
+// authority: a server is not expected to send it, any more than a root. It
+// was cert.chain-incomplete, weak, which said command-line tools would fail
+// against a server they accept. A chain read against a public store is read
+// as before.
+const TLSVersion = "porch-tls-v11"
 
 // Informational is what the name inventory carries where a check carries a
 // rule-set name, and it is a word rather than a version deliberately.

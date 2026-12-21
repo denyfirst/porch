@@ -34,7 +34,13 @@ import (
 // no integrity, the prefix truncation called Terrapin where its conditions are
 // present, SHA-1 and DSA host key signatures, an RSA host key shorter than
 // 2048 bits, and a published fingerprint that does not match the key.
-const SSHVersion = "porch-ssh-v1"
+// v2, 2026-12-21. From the operator's network the fingerprint question is
+// answered too. For a host named, the operator's resolver is asked, the one
+// already asked for its address, so ssh.sshfp-mismatch can be raised there.
+// For a host given by its address there is no name to ask about, and the
+// server is graded on the rest. Under v1 neither was asked, and every server
+// checked from the network was withheld from strong whatever it offered.
+const SSHVersion = "porch-ssh-v2"
 
 var (
 	// RFC 9142 updates RFC 4250, RFC 4253, RFC 4432 and RFC 4462; the RFC
@@ -151,8 +157,15 @@ type SSHFacts struct {
 	// answered at all, so an empty list can be told from one never asked
 	// (R4); Validated is the resolver's AD bit on the answer, its word and
 	// not this program's.
-	SSHFPRead      bool          `json:"sshfpRead"`
-	SSHFPReason    string        `json:"sshfpReason,omitempty"`
+	SSHFPRead   bool   `json:"sshfpRead"`
+	SSHFPReason string `json:"sshfpReason,omitempty"`
+	// SSHFPNameless is that there was no name to ask about: a check from
+	// the operator's network given the host by its address. A fingerprint
+	// is published under a name, so the question does not arise, which is
+	// not the same as one asked and left unanswered: the server is graded
+	// on the rest (porch-ssh-v2). Never set on a check from the internet,
+	// which always has a name.
+	SSHFPNameless  bool          `json:"sshfpNameless,omitempty"`
 	SSHFP          []SSHFPRecord `json:"sshfp,omitempty"`
 	SSHFPValidated bool          `json:"sshfpValidated,omitempty"`
 
@@ -269,6 +282,8 @@ func SSHRows(f SSHFacts) []SSHRow {
 	}
 
 	switch {
+	case f.SSHFPNameless:
+		row("Fingerprint (SSHFP)", "not asked: the host was given by its address, and a fingerprint is published under a name")
 	case !f.SSHFPRead:
 		reason := f.SSHFPReason
 		if reason == "" {
@@ -659,7 +674,7 @@ func GradeSSH(f SSHFacts) SSHFinding {
 		case !f.HostKey.Verified:
 			out.Verdict = Ungraded
 			out.Withheld = "the host key's signature over the exchange was not checked"
-		case !f.SSHFPRead:
+		case !f.SSHFPRead && !f.SSHFPNameless:
 			out.Verdict = Ungraded
 			out.Withheld = "whether DNS publishes the key's fingerprint was not read"
 		}
@@ -681,6 +696,11 @@ func GradeSSH(f SSHFacts) SSHFinding {
 // about this one — a server can hold an RSA and an Ed25519 key, and this read
 // one of them — and a name with no records at all is reported.
 func sshfpAbout(f SSHFacts, add func(string, Verdict, string, string, ...Reference), note, unsettled func(string)) {
+	if f.SSHFPNameless {
+		note("No fingerprint was asked for: " + f.Host + " was given by its address, and an SSHFP " +
+			"record is published under a name. A client connecting by address has none to check either.")
+		return
+	}
 	if !f.SSHFPRead {
 		reason := f.SSHFPReason
 		if reason == "" {

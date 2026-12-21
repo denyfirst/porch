@@ -444,6 +444,11 @@ type Client struct {
 
 	// Dial is the network dialler, for tests. Nil means net.Dialer.
 	Dial func(ctx context.Context, network, address string) (net.Conn, error)
+
+	// TCP asks over TCP alone, never UDP first. For a resolver reached
+	// through a dialler that holds TCP and refuses UDP: internal mode's
+	// (safedial.Inside), which reaches the operator's resolver on port 53.
+	TCP bool
 }
 
 func (c *Client) timeout() time.Duration {
@@ -740,6 +745,9 @@ func (c *Client) roundTrip(ctx context.Context, server string, query []byte) ([]
 	ctx, cancel := context.WithTimeout(ctx, c.timeout())
 	defer cancel()
 
+	if c.TCP {
+		return c.exchangeTCP(ctx, server, query)
+	}
 	raw, truncated, err := c.exchangeUDP(ctx, server, query)
 	if err != nil {
 		return nil, err

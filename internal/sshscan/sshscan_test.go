@@ -500,38 +500,75 @@ func TestTheDefaultDiallerReachesOnlyPort22OnPublicAddresses(t *testing.T) {
 }
 
 // From the operator's own network a server is read whole through the dialer
-// internal mode hands over, at the address it located and nowhere else, and
-// DNS is not asked for fingerprints: a host on a private network has none
-// in public DNS, and asking would name it outside. The report says where it
-// was asked from, and in which range, before anything else.
+// internal mode hands over, at the address it located and nowhere else. Its
+// fingerprints are asked of the operator's resolver alone, the one internal
+// mode asked for the name's address, never of the scanner's own, which is
+// public DNS and would learn the name (porch-ssh-v2). Given by its address,
+// the host has no name to ask about: nothing is asked and nothing is
+// withheld for it. Given by name with no resolver handed over, the question
+// is left unanswered and says why. The report says where it was asked from,
+// and in which range, before anything else.
 func TestAServerOnYourNetworkIsReadThroughTheDialerGiven(t *testing.T) {
 	f := newFake(t)
 	dial := listen(t, f)
-	dns := &fakeSSHFP{answer: dnsclient.SSHFPAnswer{Existed: true}}
-	s := &Scanner{Resolver: dns}
-	res, err := s.ScanInside(context.Background(), "intranet.corp", Inside{
-		Address: netip.MustParseAddr("10.0.0.9"),
-		Range:   netip.MustParsePrefix("10.0.0.0/24"),
-		Dial:    dial,
-	})
+	public := &fakeSSHFP{answer: dnsclient.SSHFPAnswer{Existed: true}}
+	yours := &fakeSSHFP{answer: dnsclient.SSHFPAnswer{Existed: true}}
+	s := &Scanner{Resolver: public}
+	in := Inside{
+		Address:  netip.MustParseAddr("10.0.0.9"),
+		Range:    netip.MustParsePrefix("10.0.0.0/24"),
+		Dial:     dial,
+		Resolver: yours,
+	}
+	res, err := s.ScanInside(context.Background(), "intranet.corp", in)
 	if err != nil {
 		t.Fatalf("ScanInside: %v", err)
 	}
 	if strings.Join(dial.asked, " ") != "10.0.0.9:22" {
 		t.Errorf("dialled %v, want the located address on port 22 alone", dial.asked)
 	}
-	if len(dns.asked) != 0 {
-		t.Errorf("DNS was asked about %v", dns.asked)
+	if len(public.asked) != 0 {
+		t.Errorf("public DNS was asked about %v", public.asked)
+	}
+	if strings.Join(yours.asked, " ") != "intranet.corp" {
+		t.Errorf("your resolver was asked about %v, want the name alone", yours.asked)
 	}
 	o := res.Observed
 	if res.Host != "intranet.corp" || o.From != "network" || o.Range != "10.0.0.0/24" || !o.Reached || o.HostKey == nil {
 		t.Errorf("the server was not read whole from your network: host %q, %+v", res.Host, o)
 	}
-	if o.SSHFPRead || !strings.Contains(o.SSHFPReason, "not asked from your network") {
-		t.Errorf("fingerprints: read %v, %q", o.SSHFPRead, o.SSHFPReason)
+	if !o.SSHFPRead || o.SSHFPNameless {
+		t.Errorf("fingerprints of a host named: read %v, nameless %v, %q", o.SSHFPRead, o.SSHFPNameless, o.SSHFPReason)
 	}
 	if len(o.Rows) == 0 || o.Rows[0] != (policy.SSHRow{Label: "Checked from", Value: "your network, inside 10.0.0.0/24"}) {
 		t.Errorf("the first row is %+v", o.Rows)
+	}
+
+	yours.asked = nil
+	byAddress, err := s.ScanInside(context.Background(), "10.0.0.9", in)
+	if err != nil {
+		t.Fatalf("ScanInside by address: %v", err)
+	}
+	if len(yours.asked)+len(public.asked) != 0 {
+		t.Errorf("a host given by its address had DNS asked about %v %v", yours.asked, public.asked)
+	}
+	if b := byAddress.Observed; !b.SSHFPNameless || b.SSHFPRead {
+		t.Errorf("by address: nameless %v, read %v", b.SSHFPNameless, b.SSHFPRead)
+	}
+	if strings.Contains(byAddress.Withheld, "fingerprint") {
+		t.Errorf("a host with no name is withheld for its fingerprint: %q", byAddress.Withheld)
+	}
+
+	in.Resolver = nil
+	unasked, err := s.ScanInside(context.Background(), "intranet.corp", in)
+	if err != nil {
+		t.Fatalf("ScanInside without a resolver: %v", err)
+	}
+	if u := unasked.Observed; u.SSHFPRead || u.SSHFPNameless || !strings.Contains(u.SSHFPReason, "your resolver was not given") {
+		t.Errorf("a name and no resolver: read %v, nameless %v, %q", u.SSHFPRead, u.SSHFPNameless, u.SSHFPReason)
+	}
+	if len(public.asked) != 0 {
+		t.Errorf("public DNS was asked about %v", public.asked)
 	}
 
 	if _, err := s.ScanInside(context.Background(), "intranet.corp", Inside{Range: netip.MustParsePrefix("10.0.0.0/24"), Dial: dial}); err == nil {
