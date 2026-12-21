@@ -418,3 +418,20 @@ func TestTheHostsWatchChecksAreKeptSealedAndBounded(t *testing.T) {
 		t.Errorf("locked, a host was chosen: %v", err)
 	}
 }
+
+// The page is told whether this service runs in a container, where the
+// network it sits on is usually its own link to the machine and not the
+// operator's network, so it can say so beside what it offers. Read from the
+// files Docker and Podman leave in every container they start.
+func TestThePageIsToldWhenItRunsInAContainer(t *testing.T) {
+	f := newFixture(t)
+	for _, in := range []bool{true, false} {
+		f.s.InContainer = func() bool { return in }
+		if v := readView(t, f.send(http.MethodGet, Path, nil, "same-origin")); v.Container != in {
+			t.Errorf("in a container %t, the page is told %t", in, v.Container)
+		}
+	}
+	if strings.Join(containerMarks, " ") != "/.dockerenv /run/.containerenv" {
+		t.Errorf("a container is known by %v", containerMarks)
+	}
+}

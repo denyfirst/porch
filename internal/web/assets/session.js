@@ -105,9 +105,19 @@
   // password manager, and what a screen reader reads; the boxes only show
   // it, a digit each, and where the next one goes. A recovery code has
   // letters and is typed into the same field, drawn as a field.
-  function digitBoxes(field) {
+  //
+  // whole, where given, is called once the sixth digit of an app's code is
+  // typed or pasted, so a form that only confirms who is signing in can go
+  // on without a press (asked for on 2026-12-21, as Keybash does). Never for
+  // a recovery code, which has no fixed length, and never twice for one
+  // code: a page that has sent it clears the field before the next.
+  function digitBoxes(field, whole) {
     const holder = field && field.parentElement;
     if (!holder || !holder.classList.contains("digits")) return null;
+    // The length before this input, so the sixth digit calls whole once,
+    // and a seventh key, or a letter the boxes drop, does not call it again.
+    // Emptying the field, here or by the page, starts it over.
+    let had = 0;
     const boxes = [];
     for (let i = 0; i < 6; i++) {
       const box = document.createElement("span");
@@ -128,7 +138,12 @@
         else delete box.dataset.now;
       });
     }
-    field.addEventListener("input", draw);
+    field.addEventListener("input", () => {
+      draw();
+      const now = holder.dataset.mode === "text" ? 0 : field.value.length;
+      if (whole && now === 6 && had < 6) whole();
+      had = now;
+    });
     field.addEventListener("focus", draw);
     field.addEventListener("blur", draw);
     holder.dataset.mode = "digits";
@@ -142,10 +157,12 @@
         field.inputMode = on ? "text" : "numeric";
         field.maxLength = on ? 40 : 7;
         field.value = "";
+        had = 0;
         draw();
       },
       clear() {
         field.value = "";
+        had = 0;
         draw();
       },
     };
@@ -237,7 +254,11 @@
     const recovery = document.getElementById("signin-recovery");
     const button = document.getElementById("signin-submit");
     const status = document.getElementById("signin-status");
-    const boxes = digitBoxes(code);
+    // The sixth digit sends it: the password is already held, so nothing is
+    // left to press.
+    const boxes = digitBoxes(code, () => {
+      if (!codeRow.hidden && !button.disabled) signinForm.requestSubmit(button);
+    });
 
     // The two steps of one card: the password, then the code. The password
     // step is hidden, not emptied, while the code is asked for.
@@ -654,8 +675,11 @@
     const password = document.getElementById("confirm-password");
     const button = document.getElementById("confirm-submit");
     const status = document.getElementById("confirm-status");
-    const boxes = digitBoxes(code);
     let withCode = false;
+    // The sixth digit confirms it: a code is all this form asks for.
+    const boxes = digitBoxes(code, () => {
+      if (withCode && !button.disabled) confirmForm.requestSubmit(button);
+    });
 
     recovery.addEventListener("click", () => {
       const toRecovery = code.inputMode === "numeric";
@@ -705,6 +729,28 @@
           button.disabled = false;
         }
       }
+    });
+  }
+
+  // The code that confirms a change to internal mode, under This
+  // installation, drawn in the same six boxes. Not sent by its sixth digit:
+  // the change widens what this server may reach, and the form holds more to
+  // read over before it goes, so Save stays the one thing that sends it
+  // (N18). app.js owns the form; it clears the field with an input event,
+  // which redraws the boxes.
+  const internalCode = document.getElementById("internal-code");
+  if (internalCode) {
+    const codeLabel = document.getElementById("internal-code-label");
+    const recovery = document.getElementById("internal-recovery");
+    const boxes = digitBoxes(internalCode);
+    recovery.addEventListener("click", () => {
+      const toRecovery = internalCode.inputMode === "numeric";
+      if (boxes) boxes.text(toRecovery);
+      else internalCode.inputMode = toRecovery ? "text" : "numeric";
+      codeLabel.textContent = toRecovery ? "Recovery code" : "Code from your authenticator app";
+      recovery.textContent = toRecovery ? "Use the code from the app instead" : "Use a recovery code instead";
+      internalCode.value = "";
+      internalCode.focus();
     });
   }
 })();
