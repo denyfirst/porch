@@ -2225,7 +2225,7 @@ async function check(target, spec, extra, signal) {
     // of anything the page links to afterwards.
     referrerPolicy: "no-referrer",
     cache: "no-store",
-    // A run stopped on New check stops here: the request is dropped, and the
+    // A run stopped on a check's page stops here: the request is dropped, and the
     // service, which reads the same context, stops the scan behind it.
     signal: signal,
   });
@@ -3525,7 +3525,7 @@ function drawnLabel(node) {
 // its rule. One at a time, as every run here is: each spends from the host's
 // budget. Behind the password the new report is kept, as any check's is,
 // the comparison under the card is made against the one before it, and a
-// run New check remembers for the session points at the new report.
+// run a check's page remembers for the session points at the new report.
 async function reportAgain(frame, entry, f) {
   if (frame.againBusy || !entry.again || frame.entries.some((e) => !e.done)) return;
   frame.againBusy = true;
@@ -3576,7 +3576,7 @@ async function reportAgain(frame, entry, f) {
   }
 }
 
-// sessionReplace points the run New check remembers for this sign-in at the
+// sessionReplace points the run a check's page remembers for this sign-in at the
 // report checking again kept, in place of the one it replaces, and leaves
 // the rest of the run as it was.
 async function sessionReplace(target, check, before, network) {
@@ -3727,7 +3727,7 @@ function namesFrame(container, target, data, opts) {
 
 
 /*
-  What internal mode is, as the installation says it: read by New check, to
+  What internal mode is, as the installation says it: read by a check's page, to
   offer a check from your network, and by This installation, which changes
   it. Here, ahead of both, so the constants are set before either asks.
 */
@@ -3797,12 +3797,13 @@ async function internalRequest(method, path, body) {
 /*
   One target, several checks, one report.
 
-  This is the surface a self-hosted installation puts at "/", and it is a
-  different thing from the pages at /tls and /web rather than a prettier
-  version of them. Those explain a check to somebody who arrived from a log
-  line. This runs an estate's checks for the person who runs the estate, and
-  the two audiences want opposite things: one wants the argument, the other
-  wants the answer and the evidence under it.
+  This is the surface a self-hosted installation puts on each check's page
+  (at "/", every check at once, until v0.49.0), and it is a different thing
+  from the pages at /tls and /web rather than a prettier version of them.
+  Those explain a check to somebody who arrived from a log line. This runs
+  an estate's checks for the person who runs the estate, and the two
+  audiences want opposite things: one wants the argument, the other wants
+  the answer and the evidence under it.
 
   What it is not is a second renderer. Every section here is built by the same
   functions the single-check pages call, from the same JSON, so a sentence
@@ -3826,7 +3827,7 @@ const consoleResults = document.getElementById("console-results");
 const consoleFrom = { network: false, ranges: [], resolver: false };
 
 // fromNetworkCan says whether a check offered here can be asked from the
-// network: on New check, a card the page marked so (internal/httpapi
+// network: on a check's page, the one check, where the page marks it so (internal/httpapi
 // decides which); on a check's own page, its one check, since the page
 // offers the choice only where it can.
 function fromNetworkCan(name) {
@@ -3834,8 +3835,9 @@ function fromNetworkCan(name) {
   return Boolean(box) && (box.type === "hidden" || Boolean(box.closest("[data-network]")));
 }
 
-// consoleOffered is the checks this page offers, in the order they run: all
-// four on New check, one on a check's own page. A report drawn here names
+// consoleOffered is the checks this page offers, in the order they run: one
+// on a check's own page, as every page that offers checks is since New check,
+// which offered all four, went in v0.49.0. A report drawn here names
 // these and no others, so a check's own page draws no board of four with
 // three never offered, as the demonstration's one-check pages draw none.
 const consoleOffered = CHECK_ORDER.filter((name) =>
@@ -3977,7 +3979,7 @@ function waitForProof(target, first) {
   beside it — a page that copies something other than what it shows is how a
   command pasted into a terminal runs something its reader never saw.
 
-  The update commands on New check are that case too: text written in this
+  The update commands on a check's page are that case too: text written in this
   file, and a version number that came from a list the release key signed
   and that is used only once it reads as a release name (updateCommands).
   They name no host and nothing found; a version is public.
@@ -4497,7 +4499,7 @@ if (consoleForm && domainChoices && consoleHost) {
 /*
   From the internet, or from your network.
 
-  Offered on New check and on the pages of the checks that can be asked from
+  Offered on the pages of the checks that can be asked from
   the operator's own network, once the installation says internal mode is
   on; until it says anything, nothing is drawn. From the network a check
   takes one host, by address or by a name the operator's resolver answers,
@@ -4637,7 +4639,7 @@ async function proven(target) {
   return waitForProof(target, answer);
 }
 
-// The run on New check, while one is on: what stops it, and the parts of
+// The run on a check's page, while one is on: what stops it, and the parts of
 // the form that wait for it. A second run cannot start under the first, and
 // another domain cannot be chosen while one is being checked (asked for on
 // 2026-11-20); the button that started it is the one that stops it.
@@ -4731,10 +4733,12 @@ if (consoleForm) {
       }
       if (run.signal.aborted) return;
 
-      // This run replaces the session's last one from its start, so a page
-      // opened mid-run shows what this run has found so far and nothing older.
+      // This run replaces its check's last run from its start, so a page
+      // opened mid-run shows what this run has found so far and nothing
+      // older; the last runs of the other checks stay, each for its own page.
       const before = await historyNewest();
-      await sessionLast([]);
+      const others = await sessionOthers(chosen);
+      await sessionLast(others);
 
       // Awaited one at a time on purpose. See the note above.
       const offered = fromNetwork ? consoleOffered.filter(fromNetworkCan) : consoleOffered;
@@ -4765,7 +4769,7 @@ if (consoleForm) {
         await reportRun(frame, entry, () => check(target, entry.spec, askedFor(entry.name, fromNetwork), run.signal));
         // What changed since the report before, checked from the same place.
         if (!run.signal.aborted) await reportSince(entry, target, fromNetwork);
-        if (entry.data) await consoleRemember(frame, target, before);
+        if (entry.data) await consoleRemember(frame, target, before, others);
       }
     } finally {
       consoleRun = null;
@@ -4778,10 +4782,10 @@ if (consoleForm) {
 }
 
 /*
-  The last run on New check, for as long as this sign-in lasts.
+  The last run of each check, for as long as this sign-in lasts.
 
   Moving to another page and back kept nothing, and a run takes minutes; but
-  the run of an earlier sign-in is History's to show, not New check's (asked
+  the run of an earlier sign-in is History's to show, not a check page's (asked
   for on 2026-11-21). So the names of the reports a run kept are put on the
   session, which holds them in the installation's memory and drops them with
   the session: on sign-out, when it runs out, and on restart. The reports
@@ -4819,10 +4823,28 @@ async function historyNewest() {
   }
 }
 
+// sessionOthers is what the session holds of the last runs of checks other
+// than these, so a run of one check keeps the others' for their own pages.
+// The session held one run until v0.49.0, when New check, which ran every
+// check at once, went and each check's page became where it runs: a run on
+// one page then emptied every other.
+async function sessionOthers(checks) {
+  if (DEMO_SITE) return [];
+  try {
+    const last = await historyRequest("GET", "/api/v1/session/last");
+    const list = await historyRequest("GET", "/api/v1/history");
+    const ids = ((last && last.ids) || []).filter((id) => typeof id === "string");
+    const checkOf = new Map(((list && list.entries) || []).map((e) => [e && e.id, e && e.check]));
+    return ids.filter((id) => checkOf.has(id) && !checks.includes(checkOf.get(id)));
+  } catch {
+    return [];
+  }
+}
+
 // consoleRemember names, on the session, the report each answered check of
 // this run kept: the newest one since the run began, for this target and
-// that check.
-async function consoleRemember(frame, target, before) {
+// that check, beside what the session holds for the other checks.
+async function consoleRemember(frame, target, before, others) {
   if (DEMO_SITE || before === null) return;
   const answered = frame.entries.filter((e) => e.data).map((e) => e.name);
   let list;
@@ -4841,7 +4863,7 @@ async function consoleRemember(frame, target, before) {
     const kept = added.find((e) => e.check === name);
     if (kept) ids.push(kept.id);
   }
-  await sessionLast(ids);
+  await sessionLast((others || []).concat(ids));
 }
 
 async function consoleLast() {
@@ -4854,8 +4876,8 @@ async function consoleLast() {
     return;
   }
   const ids = ((last && last.ids) || []).filter((id) => typeof id === "string");
-  // The run is the session's, wherever it was started; a check's own page
-  // offers one check, and draws that check's part of the run and nothing else.
+  // The session holds each check's last run; a check's own page offers one
+  // check, and draws that check's and nothing else.
   const records = [];
   for (const id of ids) {
     if (!idle()) return;
@@ -4886,7 +4908,7 @@ if (consoleForm) consoleLast();
 
 /*
   What changed since the report kept before this one, under a check that has
-  just run on New check.
+  just run on its page.
 
   History has compared a report with the one kept before it since it kept
   reports; a reader who had just run a check had to go there to see it. Here
@@ -4971,7 +4993,7 @@ if (porchForm) {
 
   The list is asked for once the page has loaded, through the gate; nothing
   of it is in the page itself. Each row opens its report with the same
-  builders New check draws with (R16), from the JSON that was kept, so a
+  builders a check's page draws with (R16), from the JSON that was kept, so a
   report reopened is the report that was drawn. Delete asks first, then
   removes the report for good.
 */
@@ -5463,7 +5485,9 @@ function overviewRow(name, under, newest, unopened, watched) {
     head.appendChild(overviewName("span", name));
     const kept = el("span", "overview-kept", "Nothing kept yet. ");
     const go = el("a", "overview-check", "Check it");
-    go.href = "/";
+    // The first check's page, as the rail's Checks opens: the root, New
+    // check until v0.49.0, stands in for this page now.
+    go.href = "/check/tls";
     kept.appendChild(go);
     head.appendChild(kept);
   }
@@ -5724,12 +5748,12 @@ async function overviewLoad() {
   dates.sort();
   let lead = (proven.length === 1 ? "1 proven domain." : proven.length + " proven domains.");
   if (!dates.length) {
-    lead += " Nothing that opens is kept about " + (proven.length === 1 ? "it" : "them") + " yet: run a check from New check.";
+    lead += " Nothing that opens is kept about " + (proven.length === 1 ? "it" : "them") + " yet: run a check from its page, under Checks.";
   } else {
     lead += " Reports kept " + (dates[0] === dates[dates.length - 1] ? "on " + dates[0] : dates[0] + " to " + dates[dates.length - 1]) + ".";
     // An answer from a month-old report is said to be one.
     if (Date.now() - Date.parse(dates[0] + "T00:00:00Z") > OVERVIEW_OLD) {
-      lead += " Some are more than a month old: New check brings a name up to date.";
+      lead += " Some are more than a month old: a check's page brings a name up to date.";
     }
   }
   document.getElementById("overview-lead").textContent = lead;
@@ -6533,7 +6557,7 @@ function readUpdates(data) {
 
 const UPDATES_WAIT = 30000;
 
-// UPDATES_FRESH is how old a found release may be before New check asks
+// UPDATES_FRESH is how old a found release may be before a page asks
 // again, where the daily check is on, rather than show its commands.
 const UPDATES_FRESH = 60 * 60 * 1000;
 
@@ -6572,7 +6596,7 @@ async function updatesRequest(method, path, body) {
   return readUpdates(data);
 }
 
-// New check: the banner, when the last check found a newer release, or a
+// Each check's page and the Overview: the banner, when the last check found a newer release, or a
 // warning, when the list GitHub served did not verify. Nothing otherwise.
 function showUpdateBanner(state) {
   const banner = document.getElementById("update-banner");
@@ -6680,11 +6704,11 @@ function showUpdates(state) {
     latest.appendChild(el("code", "key-fingerprint", RELEASE_FINGERPRINT));
     latest.appendChild(document.createTextNode(state.checked ? "; checked " + state.checked + "." : "."));
     // Where to go from here, when there is somewhere: the commands are drawn
-    // on New check, beside the banner that announces them.
+    // on the Overview, beside the banner that announces them.
     if (state.newer) {
       const go = document.createElement("a");
-      go.href = "/";
-      go.textContent = "New check";
+      go.href = "/overview";
+      go.textContent = "the Overview";
       latest.appendChild(document.createTextNode(" The commands to install it are on "));
       latest.appendChild(go);
       latest.appendChild(document.createTextNode("."));
@@ -7180,7 +7204,7 @@ function showWatchHosts(state) {
   list.hidden = hosts.length === 0;
   note.textContent = !state.internal
     ? "Internal mode is off, so nothing on your network is checked. It is turned on under This installation."
-    : hosts.length ? "" : "No host on your network yet. Check one from your network under New check, and it is offered here.";
+    : hosts.length ? "" : "No host on your network yet. Check one from your network on a check's page, and it is offered here.";
   note.hidden = !note.textContent;
 }
 

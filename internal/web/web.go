@@ -154,9 +154,9 @@ type page struct {
 	// from Section where a page gives none.
 	Heading string
 
-	// RailChecks are the checks the rail lists under New check, each a link
-	// to its own page. Set by render, from the list New check offers, so the
-	// rail and the console cannot name different checks.
+	// RailChecks are the checks the rail lists under Checks, each a link to
+	// its own page. Set by render, from consoleChecks, so the rail and the
+	// pages cannot name different checks.
 	RailChecks []consoleCheck
 
 	// Brand is true on the demonstration, which is denyfirst's and carries
@@ -330,15 +330,16 @@ type consolePage struct {
 	Tool   string
 	Checks []consoleCheck
 
-	// Single is the one check a check's own page runs, with what it reaches;
-	// nil on New check, which offers them all.
+	// Single is the one check a check's own page runs, with what it reaches.
+	// Every page drawn from console.html has one since New check, which
+	// offered them all, went in v0.49.0.
 	Single  *consoleCheck
 	Reaches string
 }
 
 // checkPages is each check's own page, by path. Written out rather than built
 // from the list, so the path is in the source where docs/features.md's test
-// reads it; TestEveryCheckHasItsOwnPage holds it to the checks New check offers.
+// reads it; TestEveryCheckHasItsOwnPage holds it to consoleChecks.
 var checkPages = map[string]string{
 	"/check/tls":  "tls",
 	"/check/web":  "web",
@@ -366,8 +367,8 @@ var checkReaches = map[string]string{
 // something this project has already declined to do, and a control labelled
 // "Full scan" would undo that argument in the one place a user actually looks.
 // FromNetwork reports whether this check can be asked from the operator's
-// own network, as the service answers it: New check and the check's own page
-// offer the choice there and nowhere else.
+// own network, as the service answers it: the check's own page offers the
+// choice there and nowhere else.
 func (c consoleCheck) FromNetwork() bool {
 	return httpapi.FromNetwork(c.ID)
 }
@@ -443,21 +444,21 @@ const (
 	ChecksURL = "https://github.com/denyfirst/porch/blob/main/docs/checks.md"
 )
 
-// standingIn are addresses serving something other than what they will serve,
-// and there are none.
+// standingIn are addresses serving something other than what they will serve.
 //
-// It is empty rather than gone because the distinction it holds is worth
-// keeping: a permanent redirect is a promise that an address has finished
-// changing, and a temporary one is the opposite promise. `moved` above is for
-// the first. This is where an address of the second kind goes, so that nobody
-// writing a route has to work out which kind they meant from the status code
-// somebody else typed.
+// The distinction it holds is worth keeping: a permanent redirect is a promise
+// that an address has finished changing, and a temporary one is the opposite
+// promise. `moved` above is for the first. This is where an address of the
+// second kind goes, so that nobody writing a route has to work out which kind
+// they meant from the status code somebody else typed.
 //
 // It held "/" until both builds had a front page. The demonstration's root
 // stood in for /tls while there was one check to explain — a console asking a
 // visitor to pick between checks answered a question they had not asked — and
-// an installation's root stood in for the tool. Both have a page of their own
-// now, so nothing stands in for anything.
+// an installation's root stood in for the tool. From v0.49.0 an installation's
+// root stands in again, for the Overview, set by Configure: New check, which
+// ran every check at once, is gone, and what an installation opens on is a
+// choice that can be made again. The demonstration's root is its front page.
 //
 // This comment said otherwise until 2026-09-25, in twenty-four lines describing
 // a project with one check and a root that redirects. It sat directly above a
@@ -792,16 +793,9 @@ func renderAlone(title, description, fragment string) []byte {
 	return body
 }
 
-// renderConsole builds the tool surface.
-//
-// A function rather than an entry in the pages table, because it is the one
-// page whose content depends on how the program was started. It is rendered at
-// init() too, so that a caller who never calls Configure still gets a page
-// rather than a blank response.
 // sectionHeadings names each part of the workspace in its top bar.
 var sectionHeadings = map[string]string{
 	"overview":     "Overview",
-	"check":        "New check",
 	"check-tls":    "Transport",
 	"check-web":    "Reach",
 	"check-mail":   "Mail",
@@ -819,7 +813,13 @@ var sectionHeadings = map[string]string{
 // installation was started: the four parts of the workspace, and the privacy
 // page, which says what this copy keeps.
 func renderWorkspace(in Installation) {
-	rendered["/"] = renderConsole()
+	// The root stands in for the Overview. It was New check, which ran every
+	// check at once, until v0.49.0: each check has a page of its own, and
+	// what they found together is what the Overview shows (asked on
+	// 2026-12-21). A stand-in rather than a move, because what an
+	// installation opens on is a choice that can be made again.
+	delete(rendered, "/")
+	standingIn["/"] = "/overview"
 	for path, id := range checkPages {
 		for _, c := range consoleChecks() {
 			if c.ID == id {
@@ -867,29 +867,10 @@ func workspaceData() consolePage {
 	}
 }
 
-func renderConsole() []byte {
-	p := &page{
-		Title:       ToolName,
-		Description: "Check a name: TLS, website, mail, DNS and SSH.",
-		Fragment:    "assets/console.html",
-		Script:      true,
-		Section:     "check",
-		Data:        workspaceData(),
-	}
-
-	body, err := render(p)
-	if err != nil {
-		// At startup, so a broken template stops the process rather than
-		// serving half a page to whoever asks first.
-		panic("rendering the console: " + err.Error())
-	}
-	return body
-}
-
-// renderCheck renders one check's own page: New check's form and report,
-// offering that check alone, under a heading that names it and a line that
-// says what it reaches. Running one check asks nothing of the parts the others
-// would have read.
+// renderCheck renders one check's own page: the form and report, offering
+// that check alone, under a heading that names it and a line that says what
+// it reaches. Running one check asks nothing of the parts the others would
+// have read.
 func renderCheck(c consoleCheck) []byte {
 	data := workspaceData()
 	data.Checks = []consoleCheck{c}

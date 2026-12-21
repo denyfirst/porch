@@ -43,18 +43,18 @@ func TestAFindingCanBeCheckedAgainByItsOwnCheck(t *testing.T) {
 		}
 	}
 
-	// How to ask again is the request the report was made with, and New
-	// check's is made without the run's stop signal, so a stopped run does not
+	// How to ask again is the request the report was made with, and a check
+	// page's is made without the run's stop signal, so a stopped run does not
 	// stop a later recheck. Its run, and the one it remembers, point at the
 	// new report afterwards.
 	if !strings.Contains(functionBody(t, src, "reportRun"), "if (!entry.again) entry.again = run;") {
 		t.Error("reportRun no longer keeps how to run the check again")
 	}
 	if n := strings.Count(src, "entry.again = () => check(target, entry.spec, askedFor(entry.name, "); n != 2 {
-		t.Errorf("New check sets how to ask again in %d of its two places", n)
+		t.Errorf("a check's page sets how to ask again in %d of its two places", n)
 	}
 	if n := strings.Count(src, "frame.remembers = true;"); n != 2 {
-		t.Errorf("New check remembers a recheck in %d of its two places", n)
+		t.Errorf("a check's page remembers a recheck in %d of its two places", n)
 	}
 
 	// A kept report is History's record, and is never asked again from where

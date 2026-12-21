@@ -64,10 +64,11 @@
     <p class="rail-caption" id="rail-workspace">Workspace</p>
     <nav class="rail-nav" aria-labelledby="rail-workspace">
       <a class="rail-item" href="/overview"{{if eq .Section "overview"}} aria-current="page"{{end}}><svg class="rail-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/></svg><span class="rail-label">Overview</span></a>
-      <a class="rail-item" href="/"{{if eq .Section "check"}} aria-current="page"{{end}}><svg class="rail-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.4-4.4"/></svg><span class="rail-label">New check</span></a>
-      <!-- One page per check, under New check, which runs them all. Hidden
-           when the rail is narrowed: four rows of dots with no names would
-           say nothing. -->
+      <a class="rail-item rail-group" href="/check/tls"><svg class="rail-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.4-4.4"/></svg><span class="rail-label">Checks</span></a>
+      <!-- One page per check, under Checks, which opens the first. New check,
+           which ran them all at once, was here until v0.49.0. Hidden when the
+           rail is narrowed: rows with no names would say nothing, and the
+           mark above still opens a check. -->
       <div class="rail-sub" role="group" aria-label="Checks">
         {{range .RailChecks}}<a class="rail-item rail-subitem" href="/check/{{.ID}}"{{if eq $.Section (printf "check-%s" .ID)}} aria-current="page"{{end}}><span class="rail-label">{{.Label}}</span></a>
         {{end}}</div>

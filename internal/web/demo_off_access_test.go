@@ -51,7 +51,7 @@ func guardedAs(t *testing.T, path string) string {
 // does not start without one. There is no bar across the top for it to sit
 // in (redrawn 2026-11-20).
 func TestEveryPageBehindAPasswordOffersAWayOut(t *testing.T) {
-	paths := []string{"/overview", "/", "/domains", "/history", "/watch", "/security", "/installation", "/privacy", "/terms"}
+	paths := []string{"/overview", "/check/tls", "/domains", "/history", "/watch", "/security", "/installation", "/privacy", "/terms"}
 	for _, path := range paths {
 		page := guardedAs(t, path)
 		foot := strings.Index(page, `<div class="rail-foot">`)
@@ -317,8 +317,8 @@ func TestTheSessionScriptDrawsTheSecondFactor(t *testing.T) {
 }
 
 // Behind a password, History lists what is kept and opens it with the same
-// builders New check uses; the list is asked for after the page loads, and
-// nothing of it is in the page.
+// builders a check's page uses; the list is asked for after the page loads,
+// and nothing of it is in the page.
 func TestHistoryBehindAPasswordListsOpensAndDeletes(t *testing.T) {
 	page := guardedAs(t, "/history")
 	for _, want := range []string{`<script src="/app.js"></script>`, `id="history-table"`, `<tbody id="history-rows"></tbody>`, `id="history-report"`} {

@@ -23,13 +23,13 @@ func lastIDs(t *testing.T, h http.Handler, cookie *http.Cookie) []string {
 	return got.IDs
 }
 
-// The last run on New check lasts as long as the session that ran it.
+// The last run on a check's page lasts as long as the session that ran it.
 //
-// What was asked for on 2026-11-21: moving to another page and back keeps the
-// run, and signing out leaves New check empty, because earlier runs are
-// History's to show. So the names are held on the session itself, and go
-// when it goes; a second session, the same person's or anyone's, starts
-// empty and never reads another's.
+// What was asked for on 2026-11-21, of New check: moving to another page and
+// back keeps the run, and signing out leaves the page empty, because earlier
+// runs are History's to show. So the names are held on the session itself,
+// and go when it goes; a second session, the same person's or anyone's,
+// starts empty and never reads another's.
 func TestTheLastRunLastsAsLongAsItsSessionAndNoLonger(t *testing.T) {
 	_, h := behind(t)
 	first, _ := signIn(t, h, testPassword)

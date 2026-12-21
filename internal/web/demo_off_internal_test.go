@@ -66,22 +66,13 @@ func TestTheSettingsPageAsksTheInstallationAndKeepsNothing(t *testing.T) {
 	}
 }
 
-// New check offers a check from your network, and marks the checks that can
-// be asked from there, as the service answers them (httpapi.FromNetwork):
-// Transport, Reach and SSH. The pages of those three offer it too, and the
-// pages of Mail and DNS do not.
-func TestNewCheckOffersYourNetworkWhereTheServiceAnswersIt(t *testing.T) {
-	console := workspaceWith(t, "/")
-	if !strings.Contains(console, `id="from-choice" hidden`) || !strings.Contains(console, `id="console-inside"`) {
-		t.Error("New check does not offer a check from your network")
-	}
-	marked := regexp.MustCompile(`<label class="check" data-network> <input type="checkbox" name="check" value="([a-z]+)" checked>`)
-	var got []string
-	for _, m := range marked.FindAllStringSubmatch(console, -1) {
-		got = append(got, m[1])
-	}
-	if strings.Join(got, " ") != "tls web ssh" {
-		t.Errorf("New check marks %v as asked from your network", got)
+// The pages of the checks that can be asked from your network offer it, as
+// the service answers them (httpapi.FromNetwork): Transport, Reach and SSH.
+// The pages of Mail and DNS do not. (New check, which offered it for the
+// three among its boxes, went in v0.49.0.)
+func TestACheckPageOffersYourNetworkWhereTheServiceAnswersIt(t *testing.T) {
+	if !strings.Contains(workspaceWith(t, "/check/tls"), `id="console-inside"`) {
+		t.Error("a check's page does not offer a host on your network")
 	}
 	for path, offered := range map[string]bool{
 		"/check/tls": true, "/check/web": true, "/check/ssh": true,

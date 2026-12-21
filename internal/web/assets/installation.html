@@ -23,8 +23,9 @@
     Whether a newer signed release exists. The page asks this installation,
     which asks GitHub only on Check now or, when it is on, once a day, and
     believes the list only if the release key compiled into it signed it.
-    Nothing is installed from here: when there is a newer release, New check
-    shows the commands to run on the server, which check the signature again
+    Nothing is installed from here: when there is a newer release, the
+    Overview and each check's page show the commands to run on the server,
+    which check the signature again
     themselves. Off by default, because the one question GitHub learns
     anything from is the one the operator chose to ask.
   -->
@@ -71,8 +72,8 @@
       <div class="state-row">
         <dt>Installing</dt>
         <dd>
-          Never by itself. When a check finds a newer signed release,
-          <a href="/">New check</a> shows the commands to run on the server,
+          Never by itself. When a check finds a newer signed release, the
+          <a href="/overview">Overview</a> shows the commands to run on the server,
           from <code>~/porch</code>, where the install puts it. They check the signature again
           before they change anything, and once the new version runs they
           remove what they downloaded and the image it replaced.
