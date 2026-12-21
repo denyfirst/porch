@@ -596,6 +596,10 @@ program holds it, and no setting reaches it.
   a public check asks others: no certificate transparency log, no revocation
   list or responder, no public DNS, no HSTS preload list. Reach follows a
   redirect only on the same name.
+- **A name is asked of your resolver alone**: for its address, and by SSH
+  for its SSHFP records, which are compared with the host key. A host given
+  by its address has no name a record could be published under, so SSH asks
+  nothing more and grades the server on the rest.
 - **A certificate your authority vouches for** is reported as trusted by it,
   never by a public root, and the rules that bind a public authority, such as
   random serial numbers and the browsers' logging policy, are not applied to

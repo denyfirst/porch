@@ -321,7 +321,9 @@ are compared with the key read.
   MAC, without strict key exchange.
 
 A server is not graded strong in three cases: its host key was not read, the
-key's signature was not checked, or the SSHFP question was not answered.
+key's signature was not checked, or the SSHFP question was not answered. From
+your network, a host given by its address has no such question
+([below](#from-your-network)).
 
 **Reports, not graded:**
 
@@ -354,14 +356,17 @@ connections it makes from the internet, to that one host at the one address
 internal mode located, with the same rule sets, and nothing else. What that
 leaves out:
 
-- **SSH** does not ask DNS for SSHFP records, so a fingerprint published there
-  is not compared.
+- **SSH** asks the operator's DNS server, the one that gave a named host's
+  address, for its SSHFP records, and compares them as from the internet. A
+  host given by its address has no name a record could be published under,
+  so the question does not arise and the server is graded on the rest.
 - **TLS** asks port 443 alone: not the twenty-one service ports, the
   certificate transparency logs, the revocation lists and responders, CAA or
   the HTTPS record. A certificate the operator's own authority vouches for is
   reported as trusted by it, never by a public root, and the rules that bind
   a public authority, random serial numbers and the browsers' logging policy,
-  are not applied to it.
+  are not applied to it. A leaf it signed itself is a complete chain: the
+  server is not expected to send the authority, any more than a root.
 - **Web** reads a site by its name, on 443 and 80. It follows a redirect
   only on the same name, and does not read the other form of the name, its
   IPv6 addresses or the HSTS preload list. It trusts the public roots and the

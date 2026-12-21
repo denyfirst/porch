@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/denyfirst/porch/internal/demo"
+	"github.com/denyfirst/porch/internal/dnsclient"
 	"github.com/denyfirst/porch/internal/safedial"
 )
 
@@ -36,6 +37,15 @@ type Located struct {
 	// CA is the operator's certificate authority, trusted for this check
 	// and for nothing else; nil where none was given.
 	CA *x509.Certificate
+
+	// Names is the operator's resolver, reached as lookup reaches it: over
+	// TCP, through internal mode's own dialer, to port 53 of its address and
+	// nowhere else. Set only where host was a name, which that resolver has
+	// already been asked about, so a check asking it something more about
+	// the same name, such as the SSH check's fingerprints, tells nobody
+	// anything new. Nil where host was an address: there is no name to ask
+	// about, and nothing else may be asked.
+	Names *dnsclient.Client
 }
 
 // Locate is where a check from the operator's network connects for host,
@@ -81,6 +91,7 @@ func (s *Settings) Locate(ctx context.Context, host string, ports ...string) (Lo
 	}
 
 	var candidates []netip.Addr
+	var names *dnsclient.Client
 	if addr, err := netip.ParseAddr(host); err == nil {
 		if addr.Zone() != "" {
 			return Located{}, fmt.Errorf("%s names an interface; give the address alone", host)
@@ -98,6 +109,7 @@ func (s *Settings) Locate(ctx context.Context, host string, ports ...string) (Lo
 		if err != nil {
 			return Located{}, fmt.Errorf("your resolver did not give an address for %s", host)
 		}
+		names = s.names(resolver, ranges)
 	}
 
 	var ca *x509.Certificate
@@ -129,6 +141,7 @@ func (s *Settings) Locate(ctx context.Context, host string, ports ...string) (Lo
 					Range:   r,
 					Dial:    &safedial.Inside{Ranges: ranges, Ports: ports},
 					CA:      ca,
+					Names:   names,
 				}, nil
 			}
 		}
@@ -137,6 +150,20 @@ func (s *Settings) Locate(ctx context.Context, host string, ports ...string) (Lo
 		first = fmt.Errorf("%s has no address internal mode may reach", host)
 	}
 	return Located{}, first
+}
+
+// names is the operator's resolver as a DNS client for a check's own
+// questions: over TCP alone, since internal mode's dialer refuses UDP, and
+// through that dialer, held to the ranges and to port 53, so the resolver's
+// address is admitted by the same rules as any host, at the moment it is
+// dialled.
+func (s *Settings) names(resolver netip.Addr, ranges []netip.Prefix) *dnsclient.Client {
+	dns := &safedial.Inside{Ranges: ranges, Ports: []string{"53"}}
+	return &dnsclient.Client{
+		Server: net.JoinHostPort(resolver.String(), "53"),
+		TCP:    true,
+		Dial:   dns.DialContext,
+	}
 }
 
 // lookup asks the operator's resolver, and nothing else, for host's

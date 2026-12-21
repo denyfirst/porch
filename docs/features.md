@@ -264,6 +264,12 @@ Each line names a test that holds it.
   range. Mail and DNS refuse a request from the network.
   `TestAnSSHCheckFromYourNetworkConnectsOnlyWhereInternalModeSays`
   `TestACheckFromYourNetworkAsksOneHost` `TestAServerOnYourNetworkIsReadThroughTheDialerGiven`
+- SSHFP from your network: a named host's fingerprints are asked of the
+  operator's resolver alone, over TCP through internal mode's dialer, and
+  compared with the host key; a host given by its address has no name to ask
+  about and is graded on the rest (porch-ssh-v2).
+  `TestANameIsLocatedWithTheResolverThatNamedIt` `TestATCPClientNeverAsksOverUDP`
+  `TestAHostGivenByItsAddressIsGradedWithoutAFingerprint`
 - Transport from your network (self-hosted, on the Transport page): one
   host on 443, read through internal mode's dialer at the address it located,
   asking nobody but the host, so no name on your network leaves it; the
@@ -273,6 +279,10 @@ Each line names a test that holds it.
   `TestATLSCheckFromYourNetworkConnectsOnlyWhereInternalModeSays`
   `TestATLSCheckFromYourNetworkConnectsOnlyToTheAddressGiven`
   `TestYourCertificateAuthorityIsTrustedForAScanFromYourNetworkAlone`
+- A leaf your certificate authority signed itself is a complete chain, and
+  the report counts one certificate as one (porch-tls-v11).
+  `TestALeafYourAuthoritySignedItselfIsACompleteChain`
+  `TestAChainYourAuthorityVouchedForSaysWhoOnThePage`
 - Reach from your network (self-hosted, on the Reach page): one site by
   its name, on 443 and 80, read through internal mode's dialer at the address
   it located. A redirect is followed only on the same name; neither the other
@@ -336,7 +346,7 @@ Each line names a test that holds it.
   `TestTheECHLineSaysWhatABrowserDoes` `TestAnHTTPSRecordIsReadWhole`
   `TestTheECHKeyIsTheOneABrowserWouldOffer` `TestAnUnreadPublicNameCertificateAccusesNobody`
 - The SSH check: one connection to port 22, closed before any login, graded
-  by porch-ssh-v1, and not offered by the demonstration.
+  by porch-ssh-v2, and not offered by the demonstration.
   `TestAServerIsReadWholeAndNothingIsSentPastTheExchange`
   `TestEachSSHRuleIsRaisedByItsOwnCondition`
   `TestTheSSHEndpointTakesAHostName` `TestTheDemonstrationDoesNotReadSSHServers`

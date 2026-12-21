@@ -103,9 +103,11 @@ func TestTheChainColumnsAreDeclaredRatherThanMeasured(t *testing.T) {
 
 // A chain the operator's own certificate authority vouched for, on a check
 // from their network, reads on the page as trusted by that authority and
-// never as trusted alone, which a reader takes for a public root (N2).
+// never as trusted alone, which a reader takes for a public root (N2). One
+// certificate is one, not "1 certificates": a leaf the authority signed
+// itself is sent alone (the lab, 2026-12-21).
 func TestAChainYourAuthorityVouchedForSaysWhoOnThePage(t *testing.T) {
-	want := `pair("Chain", cert.chain.length + (cert.trusted ? " certificates, trusted" + (cert.trustedBy ? " by " + cert.trustedBy : "") : " certificates, not trusted"));`
+	want := `pair("Chain", cert.chain.length + (cert.chain.length === 1 ? " certificate" : " certificates") + (cert.trusted ? ", trusted" + (cert.trustedBy ? " by " + cert.trustedBy : "") : ", not trusted"));`
 	if !strings.Contains(script(t), want) {
 		t.Error("the chain row does not say which authority vouched where it was the operator's own")
 	}

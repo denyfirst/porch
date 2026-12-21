@@ -190,7 +190,7 @@ func TestEveryRuleSetThatShippedNamesItsRelease(t *testing.T) {
 		}
 	}
 
-	inForce := map[string]bool{TLSVersion: true, WebVersion: true, MailVersion: true, DNSVersion: true}
+	inForce := map[string]bool{TLSVersion: true, WebVersion: true, MailVersion: true, DNSVersion: true, SSHVersion: true}
 
 	// Every rule set in force has a section this test can see.
 	//
@@ -204,6 +204,21 @@ func TestEveryRuleSetThatShippedNamesItsRelease(t *testing.T) {
 			t.Fatalf("docs/policy-changes.md has no section this test can find for %s. Either the rule "+
 				"set arrived without a record, or a heading no longer matches the shape read here and "+
 				"this test has quietly stopped checking anything.", name)
+		}
+	}
+
+	// No section introduces a rule set newer than the one in force in its
+	// family. A section written for a bump whose constant was never moved, or
+	// moved back, describes verdicts no report carries: on 2026-12-21 putting
+	// TLSVersion back to porch-tls-v10 under a porch-tls-v11 section passed
+	// every assertion here.
+	inForceNumber := map[string]int{}
+	for name := range inForce {
+		inForceNumber[familyOf(name)] = numberOf(name)
+	}
+	for name := range section {
+		if n, ok := inForceNumber[familyOf(name)]; ok && numberOf(name) > n {
+			t.Errorf("docs/policy-changes.md introduces %s, newer than the rule set in force in its family", name)
 		}
 	}
 

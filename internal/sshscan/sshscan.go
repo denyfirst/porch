@@ -177,6 +177,11 @@ type Inside struct {
 	Address netip.Addr
 	Range   netip.Prefix
 	Dial    Dialer
+
+	// Resolver is the operator's own, the one internal mode asked for the
+	// host's address, reached by its rules (inside.Located.Names). Nil where
+	// the host was given by its address: there is no name to ask about.
+	Resolver Resolver
 }
 
 // ScanInside reads one host on the operator's own network (internal mode).
@@ -184,9 +189,14 @@ type Inside struct {
 // host is the name or address the operator gave, for the report. The
 // connection goes to in.Address and nowhere else, through in.Dial. The
 // sources of authority Scan asks are not asked: the operator's ranges are
-// the authority here (N2), and a host inside them is in no public list. Nor
-// is DNS asked for fingerprints: a host on a private network has none in
-// public DNS, and asking would name it outside.
+// the authority here (N2), and a host inside them is in no public list.
+//
+// Fingerprints are asked of the operator's resolver alone, for a host named:
+// it has been asked for that name's address already, so it learns nothing
+// new, and public DNS, which would learn the name, is never asked. Until
+// porch-ssh-v2 nothing was asked, and every server checked from the network
+// was withheld from strong whatever it offered. A host given by its address
+// has no name to ask about, and is graded on the rest.
 func (s *Scanner) ScanInside(ctx context.Context, host string, in Inside) (*Result, error) {
 	started := s.now()
 	if !in.Address.IsValid() || in.Dial == nil {
@@ -200,7 +210,16 @@ func (s *Scanner) ScanInside(ctx context.Context, host string, in Inside) (*Resu
 		Range:  in.Range.String(),
 	}
 	s.readServer(ctx, in.Dial, in.Address.String(), &facts)
-	facts.SSHFPReason = "not asked from your network: a host on it has no fingerprints in public DNS, and asking would name it outside"
+	_, err := netip.ParseAddr(host)
+	byAddress := err == nil
+	switch {
+	case byAddress:
+		facts.SSHFPNameless = true
+	case in.Resolver == nil:
+		facts.SSHFPReason = "your resolver was not given to the check"
+	default:
+		readSSHFPFrom(ctx, in.Resolver, host, &facts)
+	}
 	return s.result(host, facts, started), nil
 }
 
@@ -483,6 +502,11 @@ func (s *Scanner) readSSHFP(ctx context.Context, host string, facts *policy.SSHF
 	if resolver == nil {
 		resolver = &dnsclient.Client{}
 	}
+	readSSHFPFrom(ctx, resolver, host, facts)
+}
+
+// readSSHFPFrom asks resolver, and nothing else, for host's fingerprints.
+func readSSHFPFrom(ctx context.Context, resolver Resolver, host string, facts *policy.SSHFacts) {
 	answer, err := resolver.LookupSSHFP(ctx, host)
 	if err != nil {
 		facts.SSHFPReason = "the resolver did not answer the question"

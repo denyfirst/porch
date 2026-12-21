@@ -508,7 +508,13 @@ func (s *Server) sshCheck() check {
 			return answer(s.ssh.Scan(ctx, t.host))
 		},
 		runInside: func(ctx context.Context, t target, at inside.Located) (outcome, error) {
-			return answer(s.ssh.ScanInside(ctx, t.host, sshscan.Inside{Address: at.Address, Range: at.Range, Dial: at.Dial}))
+			in := sshscan.Inside{Address: at.Address, Range: at.Range, Dial: at.Dial}
+			// Only a resolver that is there: a nil client in the interface
+			// would read as one given.
+			if at.Names != nil {
+				in.Resolver = at.Names
+			}
+			return answer(s.ssh.ScanInside(ctx, t.host, in))
 		},
 		insidePorts: []string{strconv.Itoa(sshscan.Port)},
 	}

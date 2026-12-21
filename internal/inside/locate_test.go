@@ -165,3 +165,37 @@ func TestTheOperatorsAuthorityComesWithWhereTheCheckConnects(t *testing.T) {
 		t.Error("the authority given is not the one handed to the check")
 	}
 }
+
+// A host named is located with the resolver that named it, for a check's own
+// questions about the same name: the SSH check's fingerprints (porch-ssh-v2).
+// Reached as the lookup reached it, over TCP alone, through internal mode's
+// dialer held to the ranges and to port 53, so it can be asked nothing a
+// check could not ask. A host given by its address is located with none.
+func TestANameIsLocatedWithTheResolverThatNamedIt(t *testing.T) {
+	f, _ := turnedOn(t, map[string][]string{"intranet.corp": {"10.0.0.9"}})
+	at, err := f.s.Locate(context.Background(), "intranet.corp", "22")
+	if err != nil {
+		t.Fatalf("intranet.corp was not located: %v", err)
+	}
+	n := at.Names
+	if n == nil || n.Server != "10.0.0.2:53" || !n.TCP || n.Dial == nil {
+		t.Fatalf("the resolver handed back is %#v", n)
+	}
+	for _, c := range []struct{ network, address, says string }{
+		{"udp", "10.0.0.2:53", "is not tcp"},
+		{"tcp", "10.0.0.2:22", "not one this check dials"},
+		{"tcp", "8.8.8.8:53", "not a private address"},
+	} {
+		if _, err := n.Dial(context.Background(), c.network, c.address); !errors.Is(err, safedial.ErrBlocked) || !strings.Contains(err.Error(), c.says) {
+			t.Errorf("%s %s through the resolver's dialer: %v", c.network, c.address, err)
+		}
+	}
+
+	byAddress, err := f.s.Locate(context.Background(), "10.0.0.9", "22")
+	if err != nil {
+		t.Fatalf("10.0.0.9 was not located: %v", err)
+	}
+	if byAddress.Names != nil {
+		t.Errorf("a host given by its address came with a resolver: %#v", byAddress.Names)
+	}
+}

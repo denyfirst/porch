@@ -3,6 +3,7 @@ package certinfo
 import (
 	"crypto/x509"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -136,5 +137,68 @@ func TestYourAuthorityIsNamedOnlyWhereItVouched(t *testing.T) {
 	}
 	if none.Trusted || none.TrustedBy != "" {
 		t.Errorf("an authority that did not issue it: trusted %v, by %q", none.Trusted, none.TrustedBy)
+	}
+}
+
+// A leaf the operator's own authority signed itself is a complete chain when
+// it is read against that authority: their clients hold the authority as a
+// browser holds a root, and a server is not expected to send it. Read against
+// roots not called theirs, the same leaf alone is read as before, structurally,
+// so no public verdict moves. An authority with a step between it and the leaf
+// that the server did not send is still incomplete, and untrusted; and an
+// intermediate given as the authority is the anchor, so a leaf it signed is
+// complete too (the lab, 2026-12-21: porch-tls-v10 called the first incomplete
+// while curl, given the authority, accepted it).
+func TestALeafYourAuthoritySignedItselfIsACompleteChain(t *testing.T) {
+	root := newRoot(t)
+	leaf := newLeaf(t, root, leafOpts{dnsNames: []string{"intranet.corp"}})
+	alone := []*x509.Certificate{leaf}
+
+	theirs, err := Analyse(alone, "intranet.corp", refNow, testRoots, Options{YourAuthority: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !theirs.Trusted || slices.Contains(ruleIDs(theirs), "cert.chain-incomplete") {
+		t.Errorf("a leaf your authority signed itself: trusted %v, findings %v", theirs.Trusted, ruleIDs(theirs))
+	}
+
+	public, err := Analyse(alone, "intranet.corp", refNow, testRoots, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(ruleIDs(public), "cert.chain-incomplete") {
+		t.Errorf("read against roots not called yours, the same leaf is no longer incomplete: %v", ruleIDs(public))
+	}
+
+	step := newIntermediate(t, root, intermediateOpts{})
+	under := leafUnder(t, step, "intranet.corp")
+	missing, err := Analyse([]*x509.Certificate{under}, "intranet.corp", refNow, testRoots, Options{YourAuthority: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if missing.Trusted || !slices.Contains(ruleIDs(missing), "cert.chain-incomplete") {
+		t.Errorf("a step the server did not send: trusted %v, findings %v", missing.Trusted, ruleIDs(missing))
+	}
+
+	anchor := x509.NewCertPool()
+	anchor.AddCert(step.cert)
+	byStep, err := Analyse([]*x509.Certificate{under}, "intranet.corp", refNow, anchor, Options{YourAuthority: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !byStep.Trusted || slices.Contains(ruleIDs(byStep), "cert.chain-incomplete") {
+		t.Errorf("an intermediate given as your authority: trusted %v, findings %v", byStep.Trusted, ruleIDs(byStep))
+	}
+
+	// Out of date, the chain is read at a moment it was in date, and its
+	// shape is read from that reading.
+	old := newLeaf(t, root, leafOpts{dnsNames: []string{"intranet.corp"},
+		notBefore: refNow.AddDate(0, 0, -100), notAfter: refNow.AddDate(0, 0, -10)})
+	expired, err := Analyse([]*x509.Certificate{old}, "intranet.corp", refNow, testRoots, Options{YourAuthority: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !expired.Trusted || slices.Contains(ruleIDs(expired), "cert.chain-incomplete") {
+		t.Errorf("an expired leaf your authority signed itself: trusted %v, findings %v", expired.Trusted, ruleIDs(expired))
 	}
 }

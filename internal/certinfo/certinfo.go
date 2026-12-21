@@ -592,7 +592,7 @@ func Analyse(chain []*x509.Certificate, hostname string, now time.Time, roots *x
 
 	// The name is checked separately below so that a wrong name and an
 	// untrusted chain remain distinguishable findings.
-	_, err := leaf.Verify(x509.VerifyOptions{
+	chains, err := leaf.Verify(x509.VerifyOptions{
 		Roots:         roots,
 		Intermediates: intermediates,
 		CurrentTime:   now,
@@ -623,7 +623,8 @@ func Analyse(chain []*x509.Certificate, hostname string, now time.Time, roots *x
 		// earlier, was reported trusted.
 		var invalid x509.CertificateInvalidError
 		if errors.As(err, &invalid) && invalid.Reason == x509.Expired {
-			report.Trusted = trustedWithinValidity(leaf, roots, intermediates)
+			chains = chainsWithinValidity(leaf, roots, intermediates)
+			report.Trusted = len(chains) > 0
 		}
 	}
 
@@ -650,7 +651,7 @@ func Analyse(chain []*x509.Certificate, hostname string, now time.Time, roots *x
 		SelfSigned:         selfSigned,
 		ChainTrusted:       report.Trusted,
 		PrivateAuthority:   report.TrustedBy != "",
-		ChainComplete:      chainComplete(chain, selfSigned),
+		ChainComplete:      chainComplete(chain, selfSigned) || (opt.YourAuthority && report.Trusted && signedByAuthority(chains)),
 		HostnameMatches:    hostnameMatches,
 	}
 	facts.KeyAlgorithm, facts.KeyBits = keyDetails(leaf)
@@ -906,19 +907,56 @@ func Analyse(chain []*x509.Certificate, hostname string, now time.Time, roots *x
 // by then makes this false, which is the right answer: the chain was not
 // verifiable at that moment either.
 func trustedWithinValidity(leaf *x509.Certificate, roots, intermediates *x509.CertPool) bool {
+	return len(chainsWithinValidity(leaf, roots, intermediates)) > 0
+}
+
+// chainsWithinValidity is the chains trustedWithinValidity found, for a
+// caller that reads their shape as well; none where it found none.
+func chainsWithinValidity(leaf *x509.Certificate, roots, intermediates *x509.CertPool) [][]*x509.Certificate {
 	window := leaf.NotAfter.Sub(leaf.NotBefore)
 	if window <= 0 {
 		// NotAfter at or before NotBefore. There is no moment to ask about.
-		return false
+		return nil
 	}
 
-	_, err := leaf.Verify(x509.VerifyOptions{
+	chains, err := leaf.Verify(x509.VerifyOptions{
 		Roots:         roots,
 		Intermediates: intermediates,
 		CurrentTime:   leaf.NotBefore.Add(window / 2),
 		KeyUsages:     []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
 	})
-	return err == nil
+	if err != nil {
+		return nil
+	}
+	return chains
+}
+
+// signedByAuthority reports whether a verified chain runs from the leaf
+// straight to the certificate it was verified against, with nothing between.
+//
+// Asked only where that certificate is the operator's own authority, given
+// to internal mode: their clients are given it as a browser is given a root,
+// and a server is not expected to send it, so a leaf it signed itself is a
+// complete chain. Read as incomplete until porch-tls-v11, which told an
+// operator that command-line tools would fail against a server they accept
+// (measured 2026-12-21: curl given the authority, and the check's own lab).
+// The chains are Verify's, on the pure-Go path every caller of Analyse takes
+// (it always passes its roots), so the answer does not depend on the machine.
+// A public chain is still read structurally, by chainComplete alone.
+//
+// Two is the honest length rather than the only one that would pass: read
+// against the authority alone, a verified chain's issuer of the leaf is
+// either a certificate the server sent, which chainComplete has already
+// found, or the authority itself. So any verified chain answers the same,
+// and a sabotage of the length to "two or more" escapes every test (checked
+// 2026-12-21). The length says which of the two this function is for.
+func signedByAuthority(chains [][]*x509.Certificate) bool {
+	for _, c := range chains {
+		if len(c) == 2 {
+			return true
+		}
+	}
+	return false
 }
 
 // chainComplete reports whether the server sent the certificate that issued
@@ -934,7 +972,9 @@ func trustedWithinValidity(leaf *x509.Certificate, roots, intermediates *x509.Ce
 // Servers are not expected to send the root, so a missing root is not a gap. A
 // leaf issued directly by a root would be reported as incomplete here; that
 // arrangement is essentially absent from the public web, where every CA signs
-// through an intermediate.
+// through an intermediate. It is common on a private network, where an
+// operator's own authority often signs its servers itself, and for a chain
+// read against that authority signedByAuthority answers instead.
 func chainComplete(chain []*x509.Certificate, selfSigned bool) bool {
 	if selfSigned {
 		return true
