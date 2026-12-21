@@ -11,14 +11,15 @@ import (
 	"github.com/denyfirst/porch/internal/policy"
 )
 
-// consoleAs renders the console for one configuration and puts the package
-// back as it found it.
+// consoleAs renders a check's page, the form every check is run from since
+// New check went in v0.49.0, for one configuration, and puts the package back
+// as it found it.
 //
 // Configure replaces a rendered page, which every other test in this package
 // reads. Leaving it changed would make this file decide what those tests see.
 func consoleAs(t *testing.T) string {
 	t.Helper()
-	return workspaceWith(t, "/")
+	return workspaceWith(t, "/check/tls")
 }
 
 // workspaceWith renders the workspace for one configuration, reads one of its
@@ -68,8 +69,6 @@ func TestTheConsoleSaysWhatItChecksAndReads(t *testing.T) {
 // so a row carrying neither a rule set in force nor that word fails here
 // rather than reaching somebody who would read the blank as a pass (R4).
 func TestTheConsoleOffersEveryCheckThisBinaryHas(t *testing.T) {
-	page := consoleAs(t)
-
 	inForce := []string{policy.TLSVersion, policy.WebVersion, policy.MailVersion, policy.DNSVersion, policy.SSHVersion}
 	offered := consoleChecks()
 
@@ -95,10 +94,6 @@ func TestTheConsoleOffersEveryCheckThisBinaryHas(t *testing.T) {
 		if !found {
 			t.Errorf("%s grades something and the console offers no check for it", version)
 		}
-		if !strings.Contains(page, version) {
-			t.Errorf("the console does not name %s, so a reader cannot tell whether two reports "+
-				"are comparable:\n%s", version, page)
-		}
 	}
 
 	// Each row carries what the box means, because "Mail" alone does not say
@@ -112,8 +107,15 @@ func TestTheConsoleOffersEveryCheckThisBinaryHas(t *testing.T) {
 			t.Errorf("the %s row carries %q, which is neither a rule set this binary grades by "+
 				"nor a word saying it grades nothing", c.Label, c.Policy)
 		}
-		if !strings.Contains(page, c.Label) {
-			t.Errorf("the console does not show the %s check", c.Label)
+		// Each check has a page of its own, listed in the rail, which names
+		// the rule set that grades it, so a reader can tell whether two
+		// reports are comparable before either is run.
+		if c.Page != "" {
+			continue
+		}
+		page := workspaceWith(t, "/check/"+c.ID)
+		if !strings.Contains(page, `<span class="rail-label">`+c.Label+`</span>`) || !strings.Contains(page, c.Policy) {
+			t.Errorf("the %s check has no page naming %s", c.Label, c.Policy)
 		}
 	}
 }
@@ -174,21 +176,28 @@ func TestAKeptResultIsNotServedOverHTTP(t *testing.T) {
 	}
 }
 
-// The console names the tool in the tab and the page in its heading.
+// A check's page names its check in the tab and in its one heading, and the
+// rail marks it.
 //
-// It carried one heading, visually hidden, while the page was a field and
-// the facts about the installation. In the workspace every part has a
-// visible heading saying what it is for, and the tab still names the tool.
+// The console carried one heading, visually hidden, while the page was a
+// field and the facts about the installation; New check carried its own
+// until v0.49.0. In the workspace every part has a visible heading saying
+// what it is for.
 func TestTheConsoleSaysItsNameOnce(t *testing.T) {
-	page := get(t, "/").Body.String()
-	if !strings.Contains(page, "<title>"+ToolName+"</title>") {
-		t.Errorf("the console's title is not the tool's name")
-	}
-	if n := strings.Count(page, "<h1"); n != 1 || !strings.Contains(page, "<h1>New check</h1>") {
-		t.Errorf("the console has %d headings of the first rank, want one: New check", n)
-	}
-	if !strings.Contains(page, `<a class="rail-item" href="/" aria-current="page">`) {
-		t.Error("the rail does not mark New check as the current page")
+	for _, c := range consoleChecks() {
+		if c.Page != "" {
+			continue
+		}
+		page := get(t, "/check/"+c.ID).Body.String()
+		if !strings.Contains(page, "<title>"+c.Label+" check — "+ToolName+"</title>") {
+			t.Errorf("/check/%s is not titled for its check", c.ID)
+		}
+		if n := strings.Count(page, "<h1"); n != 1 || !strings.Contains(page, "<h1>"+c.Label+"</h1>") {
+			t.Errorf("/check/%s has %d headings of the first rank, want one: %s", c.ID, n, c.Label)
+		}
+		if !strings.Contains(page, `href="/check/`+c.ID+`" aria-current="page">`) {
+			t.Errorf("the rail does not mark /check/%s as the current page", c.ID)
+		}
 	}
 }
 
@@ -197,8 +206,10 @@ func TestASelfHostedBuildServesNoMarketing(t *testing.T) {
 	if w := get(t, "/porch"); w.Code != http.StatusNotFound {
 		t.Errorf("/porch answered %d on a self-hosted build", w.Code)
 	}
-	if strings.Contains(get(t, "/").Body.String(), `id="products"`) {
-		t.Error("the self-hosted root carries the front page")
+	for _, path := range []string{"/overview", "/check/tls"} {
+		if strings.Contains(get(t, path).Body.String(), `id="products"`) {
+			t.Errorf("%s carries the front page", path)
+		}
 	}
 }
 
@@ -267,16 +278,16 @@ func TestEveryCheckOfferedCanBeRunAndIsExplained(t *testing.T) {
 	}
 }
 
-// The console offers the inventory as a door, not as a box.
+// The inventory is a door, not a box.
 //
 // Three things in one test because they are one decision. It is on the list at
 // all, so somebody who came to find out what they have got does not have to
-// know a page exists. It is a link rather than a checkbox, because the console
-// has no field for an address range: a box ran two thirds of the mode and
-// reported the reverse walk as never asked, every time, with nothing on the
-// page to do about it. And the column where the four checks carry a rule set
-// carries a word instead, because a version there would promise two reports
-// are comparable when nothing here was graded (R21).
+// know a page exists: the rail leads to it from every page. It is a page of its
+// own rather than a check run from another's form, because no check's form has
+// a field for an address range: a box on New check ran two thirds of the mode
+// and reported the reverse walk as never asked, every time. And it carries a
+// word where a check carries a rule set, because a version there would promise
+// two reports are comparable when nothing here was graded (R21).
 func TestTheConsoleOffersTheInventoryAsADoorNotABox(t *testing.T) {
 	var names *consoleCheck
 	offered := consoleChecks()
@@ -298,27 +309,12 @@ func TestTheConsoleOffersTheInventoryAsADoorNotABox(t *testing.T) {
 		t.Errorf("the inventory row carries %q where it should say it grades nothing", names.Policy)
 	}
 
-	// And the row that is drawn is the row the list describes: a link, with no
-	// box in it for the form to submit.
+	// And a check's page leads to it, and sends no inventory with its check.
 	page := consoleAs(t)
 	if !strings.Contains(page, `href="`+names.Page+`"`) {
-		t.Errorf("the console draws no way to reach %s:\n%s", names.Page, page)
+		t.Errorf("a check's page draws no way to reach %s:\n%s", names.Page, page)
 	}
 	if strings.Contains(page, `value="names"`) {
-		t.Error("the console still draws a checkbox for the inventory, which it cannot fully run")
-	}
-	if !strings.Contains(page, policy.Informational) {
-		t.Errorf("the console never says the inventory is not graded:\n%s", page)
-	}
-
-	// And every row that is a check is still a box, because somebody who typed
-	// a name into a scanner wants it scanned.
-	for _, c := range offered {
-		if c.Page != "" {
-			continue
-		}
-		if !strings.Contains(page, `value="`+c.ID+`" checked`) {
-			t.Errorf("the %s check is not offered ticked", c.Label)
-		}
+		t.Error("a check's page sends the inventory with its check, which it cannot fully run")
 	}
 }

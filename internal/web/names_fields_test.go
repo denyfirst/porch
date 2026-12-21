@@ -279,7 +279,7 @@ func TestEveryFieldThePageOffersIsSent(t *testing.T) {
 	}
 	for _, r := range readers {
 		gathered := strings.Contains(asked, r[1]+"()")
-		// Or passed through askedFor, which New check sends with every check
+		// Or passed through askedFor, which a check's page sends with its check
 		// and its recheck alike.
 		sent := regexp.MustCompile(`check\([^)]*\b`+r[1]+`\(`).MatchString(src) ||
 			(strings.Contains(functionBody(t, src, "askedFor"), r[1]+"(") &&

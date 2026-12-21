@@ -22,9 +22,9 @@ import (
 // service made said about it. That last is not a proof and nothing treats it
 // as one: every check asks DNS again when it runs, and the Domains page asks
 // again each time the list is shown, so a record deleted from the zone reads
-// as unproven at once there. It is kept so that New check and Names can offer
-// only the domains a check could run against, without a DNS lookup per domain
-// on every visit (reported on 2026-11-12: a domain added and never proven sat
+// as unproven at once there. It is kept so that the check pages and Names can
+// offer only the domains a check could run against, without a DNS lookup per
+// domain on every visit (reported on 2026-11-12: a domain added and never proven sat
 // among the choices it could not be checked with).
 type Domains struct {
 	// Path is the sealed file. Created, readable by this user alone, when the

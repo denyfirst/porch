@@ -25,7 +25,8 @@ Served by `internal/web`. *Demonstration* is porch.denyfirst.dev, built with
 the `demo` tag; *self-hosted* is an installation behind its password.
 
 - `/` — the demonstration's page and its checks; on a self-hosted
-  installation, New check.
+  installation, a stand-in for the Overview (New check, every check at once,
+  until v0.49.0).
 - `/tls` — the transport check on its own page (demonstration).
 - `/web` — the reach check on its own page (demonstration).
 - `/names` — the names under a domain.
@@ -201,6 +202,8 @@ Each line names a test that holds it.
   `TestAnExternalDestinationIsAskedWhetherItAgreed`
 - The Overview: the latest result for every domain, asking nothing new.
   `TestTheOverviewAsksNothingNew`
+- A domain with nothing kept yet leads from the Overview to a check's page.
+  `TestADomainNotYetCheckedLeadsToACheckPage`
 - What changed between two reports, compared only where it means something.
   `TestAReportIsComparedOnlyWhereTheComparisonMeansSomething`
 - The history, sealed, newest first and bounded, with what was checked from
@@ -255,13 +258,13 @@ Each line names a test that holds it.
   for Transport, Reach and SSH, a mail domain under it for Mail, and the
   domain alone for DNS.
   `TestEachCheckAsksForTheNameItReads`
-- SSH from your network (self-hosted, on New check and the SSH page): one host by
+- SSH from your network (self-hosted, on the SSH page): one host by
   address or by a name the operator's resolver answers, read through internal
   mode's dialer at the address it located, the report saying so and in which
   range. Mail and DNS refuse a request from the network.
   `TestAnSSHCheckFromYourNetworkConnectsOnlyWhereInternalModeSays`
   `TestACheckFromYourNetworkAsksOneHost` `TestAServerOnYourNetworkIsReadThroughTheDialerGiven`
-- Transport from your network (self-hosted, on New check and the Transport page): one
+- Transport from your network (self-hosted, on the Transport page): one
   host on 443, read through internal mode's dialer at the address it located,
   asking nobody but the host, so no name on your network leaves it; the
   report says where and in which range. Your certificate authority, where one
@@ -270,7 +273,7 @@ Each line names a test that holds it.
   `TestATLSCheckFromYourNetworkConnectsOnlyWhereInternalModeSays`
   `TestATLSCheckFromYourNetworkConnectsOnlyToTheAddressGiven`
   `TestYourCertificateAuthorityIsTrustedForAScanFromYourNetworkAlone`
-- Reach from your network (self-hosted, on New check and the Reach page): one site by
+- Reach from your network (self-hosted, on the Reach page): one site by
   its name, on 443 and 80, read through internal mode's dialer at the address
   it located. A redirect is followed only on the same name; neither the other
   form of the name, its IPv6 addresses nor the HSTS preload list is asked.
@@ -280,15 +283,15 @@ Each line names a test that holds it.
   `TestAReachCheckFromYourNetworkConnectsOnlyWhereInternalModeSays`
   `TestAReachCheckFromYourNetworkConnectsOnlyToTheAddressGiven`
   `TestYourAuthorityIsAddedToTheRootsAReachCheckTrusts`
-- New check from your network (self-hosted): The internet or Your network,
-  offered once internal mode is on and only for the checks the service can
-  ask from there. From the network one host is typed in place of a domain, no
-  proof of control is asked, Mail and DNS are put away, and the report says
+- A check from your network (self-hosted): The internet or Your network,
+  offered once internal mode is on, on the pages of the checks the service
+  can ask from there. From the network one host is typed in place of a
+  domain, no proof of control is asked, and the report says
   it was checked from your network; Check again asks from there too, and what
   changed is read against the report kept before it from your network. The
   line under the field says what to type, and that a name needs a resolver
   where none is set, before anything runs.
-  `TestNewCheckOffersYourNetworkWhereTheServiceAnswersIt`
+  `TestACheckPageOffersYourNetworkWhereTheServiceAnswersIt`
   `TestTheNetworkLineSaysWhatToTypeAndWhyANameNeedsAResolver`
   `TestACheckFromYourNetworkSaysSoAndAsksNoProof`
   `TestThePagesAreToldWhichChecksAnswerFromYourNetwork`
@@ -338,13 +341,19 @@ Each line names a test that holds it.
   `TestEachSSHRuleIsRaisedByItsOwnCondition`
   `TestTheSSHEndpointTakesAHostName` `TestTheDemonstrationDoesNotReadSSHServers`
 - Each check has a page of its own that runs that check alone, with no box
-  to tick, says what it reaches, and is listed under New check; New check
-  still runs all four.
+  to tick, says what it reaches and which rule set grades it, and is listed
+  in the rail under Checks. Nothing runs every check at once: New check did,
+  until v0.49.0, and what the checks found together is the Overview's.
   `TestEveryCheckHasItsOwnPage` `TestACheckPageRunsThatCheckAlone`
   `TestACheckPageRunsItsCheckWithoutABox`
-  `TestTheRailListsEachCheckUnderNewCheck`
+  `TestTheRailListsEachCheckUnderChecks`
   `TestACheckPageDrawsOnlyItsOwnCheck`
-- New check shows the update commands for a newer release.
+- Each check's page shows its check's last run of this sign-in again, kept
+  on the session by the names of its reports and never in the browser; a run
+  of one check keeps the others'.
+  `TestTheLastRunIsTheSessionsAndNotHistorysNewest` `TestACheckPageDrawsOnlyItsOwnCheck`
+- Each check's page and the Overview show the update commands for a newer
+  release.
   `TestTheUpdateCommandsVerifyInTheReleasesNamespace`
 - The demonstration does not watch and does not check for updates.
   `TestTheDemonstrationDoesNotWatch` `TestTheDemonstrationDoesNotCheck`

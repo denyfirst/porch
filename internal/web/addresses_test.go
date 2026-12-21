@@ -163,7 +163,7 @@ func pathOfPorchURL(t *testing.T, s string) string {
 // This test was called TestTheRootStandsInAndSaysSoInTheStatusCode until
 // 2026-09-25, which described behaviour it had stopped asserting. A test whose
 // name says something the body does not is read by its name.
-func TestTheRootIsAPageOnEveryBuildAndNothingStandsInForIt(t *testing.T) {
+func TestTheRootIsTheFrontPageOrStandsInForTheOverview(t *testing.T) {
 	// Nothing may be in both tables: an address is either finished moving or
 	// it is not. True of every build, so it is asserted before the branch —
 	// an assertion below one is an assertion half the builds never run.
@@ -189,17 +189,18 @@ func TestTheRootIsAPageOnEveryBuildAndNothingStandsInForIt(t *testing.T) {
 	// to put there, and now there is: Porch's page, answered directly, and
 	// at /porch until v0.37.0, when denyfirst.dev's front page left for a
 	// program of its own. On an installation somebody runs themselves the
-	// root is the tool, because nobody there needs persuading that scanning
-	// is safe.
+	// root was New check, every check at once, until v0.49.0; it stands in
+	// for the Overview now, temporarily in the status code, since what an
+	// installation opens on is a choice that can be made again.
 	w := get(t, "/")
 
 	if !demo.Enabled {
-		if w.Code != http.StatusOK {
-			t.Fatalf("GET / returned %d on a self-hosted build, want 200: the root is the tool "+
-				"there, not a redirect to one check of three", w.Code)
+		if w.Code != http.StatusFound || w.Header().Get("Location") != "/overview" {
+			t.Fatalf("GET / returned %d to %q on a self-hosted build, want 302 to the Overview",
+				w.Code, w.Header().Get("Location"))
 		}
-		if got := w.Header().Get("Location"); got != "" {
-			t.Errorf("GET / redirects to %q on a self-hosted build", got)
+		if _, permanent := moved["/"]; permanent {
+			t.Error("the root is moved for good on a self-hosted build")
 		}
 		return
 	}

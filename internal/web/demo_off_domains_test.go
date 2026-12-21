@@ -43,8 +43,8 @@ func TestThePrivacyPageSaysWhoAProofIsReadFrom(t *testing.T) {
 	}
 }
 
-// New check and Names choose from the domains added under Domains rather than
-// taking a typed one, and say where one is added when there is none.
+// A check's page and Names choose from the domains added under Domains rather
+// than taking a typed one, and say where one is added when there is none.
 //
 // The list is read from the installation's own sealed list as the page opens,
 // and nothing asks DNS to draw it: whether a domain is proven is asked by the
@@ -56,10 +56,11 @@ func TestThePrivacyPageSaysWhoAProofIsReadFrom(t *testing.T) {
 // fills, every door to adding a domain goes to Domains, and what cannot run
 // without a domain is marked so the script can hide it.
 func TestTheDomainIsChosenNotTyped(t *testing.T) {
-	console := workspaceWith(t, "/")
+	// The Mail check's page, which has a part of its own that needs a domain.
+	console := workspaceWith(t, "/check/mail")
 	names := workspaceWith(t, "/names")
 
-	for page, body := range map[string]string{"New check": console, "Names": names} {
+	for page, body := range map[string]string{"A check's page": console, "Names": names} {
 		for _, want := range []string{
 			`id="domain-choices"`,
 			`<a class="check check-elsewhere domain-add" href="/domains">`,
@@ -74,14 +75,14 @@ func TestTheDomainIsChosenNotTyped(t *testing.T) {
 	}
 
 	if !strings.Contains(console, `<input type="hidden" id="console-target" name="target">`) {
-		t.Error("New check still takes a typed domain")
+		t.Error("a check's page still takes a typed domain")
 	}
 	if !strings.Contains(console, `<legend class="composer-step"><span class="composer-num">01</span>Domain</legend>`) || !strings.Contains(console, `id="console-host"`) {
-		t.Error("New check does not offer a host under the chosen domain")
+		t.Error("a check's page does not offer a name under the chosen domain")
 	}
 	for _, needs := range []string{`<fieldset class="composer-part checks" data-needs-domain>`, `<div class="report-empty" id="report-empty" data-needs-domain>`} {
 		if !strings.Contains(console, needs) {
-			t.Errorf("New check does not mark %s as needing a domain", needs)
+			t.Errorf("a check's page does not mark %s as needing a domain", needs)
 		}
 	}
 

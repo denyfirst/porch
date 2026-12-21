@@ -24,8 +24,8 @@ func TestEachCheckHasARowAndAStateOfItsOwn(t *testing.T) {
 		`entry.body.appendChild(entry.spec.build(data));`,
 		`board.setAttribute("aria-label", "Checks in this report");`,
 		`title.href = "#report-" + name;`,
-		// The console (all four on New check, one on a check's own page), the
-		// demonstration, a demonstration check's own page and History.
+		// A check's own page, the demonstration, a demonstration check's own
+		// page and History.
 		`const frame = reportFrame(consoleResults, target, offered, chosen, { network: fromNetwork });`,
 		`const frame = reportFrame(porchResults, target, DEMO_ORDER, chosen);`,
 		`const frame = reportFrame(result, domainOnly(target), [CHECK_NAME], [CHECK_NAME]);`,

@@ -64,7 +64,7 @@ func TestAReportIsComparedOnlyWhereTheComparisonMeansSomething(t *testing.T) {
 	if !strings.Contains(open, `historyRequest("GET", "/api/v1/history/" + previous.id)`) {
 		t.Error("the earlier report is not asked for when a report is opened")
 	}
-	// And under a check just run on New check, through the same comparison,
+	// And under a check just run on its page, through the same comparison,
 	// on the same three conditions: the same check, the same host, and a rule
 	// set on both. Those two places and no third.
 	since := source[at("async function reportSince(entry, target, network) {"):]
@@ -84,6 +84,6 @@ func TestAReportIsComparedOnlyWhereTheComparisonMeansSomething(t *testing.T) {
 		}
 	}
 	if n := strings.Count(source, `"/api/v1/history/" + previous.id`); n != 2 {
-		t.Errorf("the earlier report is asked for in %d places, want History's and New check's", n)
+		t.Errorf("the earlier report is asked for in %d places, want History's and a check page's", n)
 	}
 }

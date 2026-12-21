@@ -109,7 +109,7 @@ type session struct {
 	until  time.Time
 	fresh  time.Time
 	misses int
-	// last names the reports of the last run on New check in this session,
+	// last names the reports of the last run of the checks in this session,
 	// and nothing else: see last.go.
 	last []string
 }

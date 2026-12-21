@@ -150,8 +150,14 @@ func TestTheOrganisationsNamesAreRefusedWithoutAnEcho(t *testing.T) {
 // Any other name, or an address, is served everything, as one name was
 // before the split, and so is every name on an installation.
 func TestAnyOtherNameIsServedEverything(t *testing.T) {
+	// The root is the demonstration's front page, and on an installation it
+	// stands in for the Overview, which is what is served there.
+	root := "/"
+	if !demo.Enabled {
+		root = "/overview"
+	}
 	for _, host := range []string{"127.0.0.1:8080", "localhost", "scan.example.com"} {
-		for _, path := range []string{"/", "/tls", "/privacy", "/style.css"} {
+		for _, path := range []string{root, "/tls", "/privacy", "/style.css"} {
 			if w := getOn(t, "GET", host, path); w.Code != http.StatusOK {
 				t.Errorf("GET %s%s: %d, want 200", host, path, w.Code)
 			}

@@ -8,12 +8,14 @@ import (
 	"strings"
 )
 
-// The last run on New check, for as long as the session that ran it.
+// The last run of the checks, for as long as the session that ran it.
 //
-// New check is a page like any other, so leaving it dropped what it showed,
-// and a run takes minutes. What a run found is kept whole in History; held
-// here are only the names of those reports, on the session, in this process's
-// memory, so that New check can draw the run again when it is opened again.
+// A check's page is a page like any other, so leaving it dropped what it
+// showed, and a run takes minutes. What a run found is kept whole in History;
+// held here are only the names of those reports, on the session, in this
+// process's memory, so that a check's page can draw its part of the run
+// again when it is opened again. (New check, which ran every check at once
+// and drew them all, went in v0.49.0.)
 // They go with the session: on sign-out, when it runs out, when another
 // session changes the password, and on restart. Nothing is written to the
 // browser or to disk for it, and a new sign-in starts with an empty page,
