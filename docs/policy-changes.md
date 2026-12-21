@@ -1,8 +1,8 @@
 # Rule set changes
 
 Every verdict names the rule set that graded it. The ones in force are
-`porch-tls-v10`, `porch-web-v6`, `porch-mail-v8`, `porch-dns-v6` and
-`porch-ssh-v1`. Reports
+`porch-tls-v11`, `porch-web-v6`, `porch-mail-v8`, `porch-dns-v6` and
+`porch-ssh-v2`. Reports
 from two rule sets are not comparable: a server graded `strong` under one and
 `weak` under the next may not have changed at all. This page says what moved,
 so a pipeline can tell a configuration that got worse from a rule that got
@@ -16,6 +16,42 @@ Porch. The numbers did not reset, and older sections keep the names they
 shipped under, because those are the names in the reports.
 
 Newest first.
+
+---
+
+## `porch-tls-v10` → `porch-tls-v11`
+
+Released in v0.49.1, 2026-12.
+
+- **From your network, nothing is missing from a chain your own authority
+  signed directly.** Read against the certificate authority given to internal mode, a
+  chain that runs from the leaf straight to that authority has nothing
+  missing: clients are given the authority as a browser is given a root, and
+  a server is not expected to send it. It was `cert.chain-incomplete`, weak,
+  saying command-line tools would fail against a server they accept: in
+  Porch's own test lab on 2026-12-21, curl given the authority took the
+  certificate the report called incomplete. A step between the leaf and the
+  authority that the server does not send is still incomplete, and untrusted.
+  A chain read against a public store is read as before.
+
+---
+
+## `porch-ssh-v1` → `porch-ssh-v2`
+
+Released in v0.49.1, 2026-12.
+
+- **From your network, the fingerprint question is answered.** Under v1 no
+  SSHFP record was asked for from the network, and a server was not graded
+  strong while that question was open, so no server checked from the network
+  was ever strong, whatever it offered.
+  - For a host named, the resolver given to internal mode is asked: the one
+    already asked for the name's address, by the same rules, so nothing new
+    learns the name. `ssh.sshfp-mismatch` can now be raised from the network.
+  - For a host given by its address, no record can describe it: SSHFP is
+    published under a name, and a client connecting by address has none to
+    check either. The question does not arise, and the server is graded on
+    the rest.
+  - A check from the internet is unchanged.
 
 ---
 
@@ -38,7 +74,7 @@ Released in v0.47.0, 2026-12.
 
 ---
 
-## `porch-ssh-v1`
+## `porch-ssh-v1` — a new rule set
 
 Released in v0.47.0, 2026-12.
 

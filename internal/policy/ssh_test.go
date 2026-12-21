@@ -330,3 +330,41 @@ func TestTheSSHPostQuantumOfferIsReadFromTheList(t *testing.T) {
 		t.Errorf("not read: %q %q", pq, line)
 	}
 }
+
+// From the operator's network a host given by its address has no name a
+// fingerprint could be published under, so the question does not arise and
+// the server is graded on the rest: strong where everything else is
+// (porch-ssh-v2). Under v1 it was withheld, so no server checked from the
+// network was ever strong. A name whose fingerprints were not read is still
+// withheld, from the network or not, and a nameless host is said to be one,
+// as a note rather than something not established.
+func TestAHostGivenByItsAddressIsGradedWithoutAFingerprint(t *testing.T) {
+	f := modernSSH()
+	f.Host, f.From, f.Range = "10.0.0.9", FromNetwork, "10.0.0.0/24"
+	f.SSHFPRead, f.SSHFPNameless = false, true
+	g := GradeSSH(f)
+	if g.Verdict != Strong || g.Withheld != "" {
+		t.Errorf("a clean server given by its address: verdict %q, withheld %q", g.Verdict, g.Withheld)
+	}
+	if !strings.Contains(noteTexts(g, KindObserved), "10.0.0.9 was given by its address") ||
+		strings.Contains(noteTexts(g, KindUnsettled), "fingerprint") {
+		t.Errorf("what is said of the fingerprint:\nobserved %s\nunsettled %s", noteTexts(g, KindObserved), noteTexts(g, KindUnsettled))
+	}
+	rows := SSHRows(f)
+	var said string
+	for _, r := range rows {
+		if r.Label == "Fingerprint (SSHFP)" {
+			said = r.Value
+		}
+	}
+	if !strings.HasPrefix(said, "not asked: the host was given by its address") {
+		t.Errorf("the fingerprint row says %q", said)
+	}
+
+	named := modernSSH()
+	named.Host, named.From, named.Range = "intranet.corp", FromNetwork, "10.0.0.0/24"
+	named.SSHFPRead, named.SSHFPReason = false, "your resolver did not answer the question"
+	if g := GradeSSH(named); g.Verdict != Ungraded || g.Withheld != "whether DNS publishes the key's fingerprint was not read" {
+		t.Errorf("a name with no fingerprints read: verdict %q, withheld %q", g.Verdict, g.Withheld)
+	}
+}

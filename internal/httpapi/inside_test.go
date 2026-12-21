@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/denyfirst/porch/internal/demo"
+	"github.com/denyfirst/porch/internal/dnsclient"
 	"github.com/denyfirst/porch/internal/inside"
 )
 
@@ -134,10 +135,19 @@ func TestOnlySSHTransportAndReachAreCheckedFromYourNetwork(t *testing.T) {
 
 // An SSH check from the operator's network connects to the address internal
 // mode located, on port 22, through internal mode's dialer, and to nothing
-// else; the report says where it was asked from and in which range, does
-// not ask public DNS for fingerprints, and is kept in History like any.
+// else; the report says where it was asked from and in which range, and is
+// kept in History like any. Fingerprints are asked of the resolver internal
+// mode located the name with (inside.Located.Names), over TCP alone, and of
+// nothing else (porch-ssh-v2); a host given by its address has none to ask
+// about.
 func TestAnSSHCheckFromYourNetworkConnectsOnlyWhereInternalModeSays(t *testing.T) {
 	s, l, k := fromNetwork(t)
+	var names []string
+	l.at.Names = &dnsclient.Client{Server: "10.0.0.53:53", TCP: true,
+		Dial: func(_ context.Context, network, address string) (net.Conn, error) {
+			names = append(names, network+" "+address)
+			return nil, errors.New("connection refused")
+		}}
 	w := ask(s, "/api/v1/ssh/scan", `{"target":"Intranet.Corp.","from":"network"}`)
 	if w.Code != http.StatusOK {
 		t.Fatalf("the check: %d %s", w.Code, w.Body)
@@ -165,14 +175,22 @@ func TestAnSSHCheckFromYourNetworkConnectsOnlyWhereInternalModeSays(t *testing.T
 	if got.Host != "intranet.corp" || got.Observed.From != "network" || got.Observed.Range != "10.0.0.0/24" {
 		t.Errorf("the report says %+v", got)
 	}
-	if got.Observed.SSHFPRead || !strings.Contains(got.Observed.SSHFPReason, "not asked from your network") {
-		t.Errorf("fingerprints: read %v, %q", got.Observed.SSHFPRead, got.Observed.SSHFPReason)
+	if got.Observed.SSHFPRead || got.Observed.SSHFPReason != "the resolver did not answer the question" ||
+		strings.Join(names, " ") != "tcp 10.0.0.53:53" {
+		t.Errorf("fingerprints: read %v, %q; your resolver was dialled %v", got.Observed.SSHFPRead, got.Observed.SSHFPReason, names)
 	}
 	if len(got.Observed.Rows) == 0 || got.Observed.Rows[0].Label != "Checked from" || got.Observed.Rows[0].Value != "your network, inside 10.0.0.0/24" {
 		t.Errorf("the first row is %+v", got.Observed.Rows)
 	}
 	if k.check != "ssh" || k.target != "intranet.corp" || k.from != "network" || !strings.Contains(string(k.report), `"from":"network"`) {
 		t.Errorf("History kept %s %s %.80s", k.check, k.target, k.report)
+	}
+
+	// By address, internal mode hands over no resolver, and none is asked.
+	names, l.at.Names = nil, nil
+	w = ask(s, "/api/v1/ssh/scan", `{"target":"10.0.0.9","from":"network"}`)
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"sshfpNameless":true`) || len(names) != 0 {
+		t.Errorf("by address: %d, nameless %v, resolver dialled %v", w.Code, strings.Contains(w.Body.String(), `"sshfpNameless":true`), names)
 	}
 }
 

@@ -46,9 +46,11 @@ range and the resolver to the rules `safedial.Inside` holds every address to
 (N17). SSH, TLS and Reach are the checks that read them. Asked from the
 operator's network, each connects to the one address internal mode located,
 in the range that admits it, through `safedial.Inside` on its own ports
-(22; 443; 443 and 80), and to nothing else. None asks anybody but the host,
-since each question would name the host outside: SSH does not ask public
-DNS for fingerprints; TLS asks neither the certificate transparency logs,
+(22; 443; 443 and 80), and to nothing else. None asks anybody but the host
+and the operator's own resolver, since each other question would name the
+host outside: SSH asks for a named host's fingerprints that resolver alone,
+the one already asked for its address, reached through `safedial.Inside` on
+port 53 over TCP, and asks nothing for a host given by its address; TLS asks neither the certificate transparency logs,
 the revocation lists and responders, nor public DNS for which authorities
 may issue or for the HTTPS record, nor this machine's resolver, nor does it
 connect to any other port on the host; Reach follows a redirect only on the
@@ -58,7 +60,8 @@ files a site should never serve are asked of the host through the same
 dialer. The operator's certificate authority, where one was given, is
 trusted for these checks alone. For TLS a chain it vouches for is reported
 as trusted by it, never by a public root, and the rules that bind a public
-authority are not applied to it. Reach trusts the public roots and it
+authority are not applied to it; a leaf it signed itself is a complete
+chain, as a leaf a root signed would be. Reach trusts the public roots and it
 together, as a browser in the operator's organisation does, says so, and
 leaves which of them vouched to TLS. Mail and DNS refuse a request from the
 network, and a private address as N1 says. What a check from the network
@@ -83,6 +86,9 @@ same place (N16).
 `TestNothingIsLocatedWhileInternalModeIsOff`,
 `TestAnAddressIsLocatedOnlyWhereInternalModeMayReach`,
 `TestANameIsAskedOfTheOperatorsResolverAlone`,
+`TestANameIsLocatedWithTheResolverThatNamedIt`,
+`TestATCPClientNeverAsksOverUDP`,
+`TestALeafYourAuthoritySignedItselfIsACompleteChain`,
 `TestOnlySSHTransportAndReachAreCheckedFromYourNetwork`,
 `TestWhereAReportWasCheckedFromIsKeptWithIt`,
 `TestAReportFromYourNetworkIsNotWhatWatchReadsFromTheInternet`,
