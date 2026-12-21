@@ -159,9 +159,9 @@ the compose file is the only thing a server has to check.
 6. Add a domain under **Domains**. The page shows a TXT record,
    `_porch-challenge.<domain>`, to publish at your DNS provider. Once it is
    there, every name under that domain can be checked. Delete the record and
-   the domain is refused again. **New check** and **Names** offer the domains
-   added here to choose from, with a host under the chosen one, such as `www`
-   or `mail`, typed beside it.
+   the domain is refused again. Each check's page and **Names** offer the
+   domains added here to choose from, with a name under the chosen one, such
+   as `www`, typed beside it where the check reads one.
 
 ### Where the record goes at your provider
 
@@ -194,10 +194,11 @@ then once a day. The request
 carries no cookie, no version and nothing about the installation; GitHub sees
 the server's address. The choice is kept in `porch-data/updates.json`, not
 sealed: it says only whether the daily check is on. Nothing is installed:
-when a newer release verifies, **New check** shows the commands for it, with
-a Copy button. Where the daily check is on and the release it found was
-found more than an hour before, New check asks again first, so the commands
-name the newest release rather than the one the morning's check found.
+when a newer release verifies, the **Overview** and each check's page show
+the commands for it, with a Copy button. Where the daily check is on and the
+release it found was found more than an hour before, the page asks again
+first, so the commands name the newest release rather than the one the
+morning's check found.
 
 A signature says who made the list, not that it is the newest. Whoever could
 change what GitHub serves could keep a newer release from being shown, but not
@@ -206,8 +207,8 @@ named release's.
 
 Releases from v0.46.0 on are signed in `porch-release@denyfirst.dev`, Porch's
 own namespace, where every earlier one was signed in `file`, the namespace every
-denyfirst product used. From v0.45.0 the check and the commands New check
-shows know it: each release is verified in the namespace its version is signed
+denyfirst product used. From v0.45.0 the check and the commands an
+installation shows know it: each release is verified in the namespace its version is signed
 in, and the key line the commands write for v0.46.0 and later names that
 namespace, so the key verifies nothing signed in another. A list signed in
 `file` that names v0.46.0 or later is refused. An installation running v0.44.1
@@ -391,12 +392,13 @@ There is one password, for whoever runs the installation.
   ends on sign-out, after twelve hours, or on restart; changing the password
   ends every other session. Guesses are slowed per address. A password sent in
   plain HTTP to anything but `localhost` is refused before it is read.
-- **The last run on New check** is shown again when you come back to the page,
+- **The last run of a check** is shown again when you come back to its page,
   for as long as the session lasts. The session holds, in memory, the names of
-  the History reports that run kept, and nothing of what they say; signing in
-  again starts with an empty page, and earlier runs are under History. A
-  check's own page, under New check in the menu, shows that check's part of
-  the last run and nothing else; a run there is the last run from then on.
+  the History reports runs kept, and nothing of what they say; signing in
+  again starts with empty pages, and earlier runs are under History. Each
+  check has its page under **Checks** in the menu; what they found together
+  is on the **Overview**. New check, which ran every check at once, went in
+  v0.49.0.
 
 ### Two-step sign-in
 
@@ -583,9 +585,9 @@ program holds it, and no setting reaches it.
 
 ### What a check from your network does
 
-- **On New check**, choose **Your network** under From, and name one host: an
-  address, or a name your resolver answers. Each check's own page offers the
-  same. SSH, Transport and Reach check from your network; Mail and DNS do
+- **On the check's page**, choose **Your network** under From, and name one
+  host: an address, or a name your resolver answers. SSH, Transport and
+  Reach check from your network; Mail and DNS do
   not yet. Reach reads a site by its name, so it needs one.
 - **One host, never a range.** A range is refused before anything is asked,
   and nothing walks a network or lists what answers.
@@ -622,7 +624,7 @@ Under **Watch**, turn on **Every day** and choose the hour, in UTC. Once a
 day, a few minutes past it, the installation runs Transport, Reach, Mail and
 DNS on what is turned on under **What it checks**, and sends a message when
 something new needs looking at. SSH is not among them for a domain: it runs
-only when you ask, from **New check** or its own page. A host turned on under
+only when you ask, from its own page. A host turned on under
 **On your network** is checked from your network, as below.
 
 - **What it checks** is chosen name by name: each proven domain, and under
@@ -637,7 +639,7 @@ only when you ask, from **New check** or its own page. A host turned on under
   repeats on it, from your network, the checks kept about it from there:
   Transport, Reach or SSH, whichever somebody ran. SSH is among them here,
   since a host is chosen only after somebody checked it. Each goes through
-  the same service as a check from your network on **New check**, held to
+  the same service as a check from your network on a check's page, held to
   the same ranges and never list, and is compared only with what was seen
   from your network. Every host starts off; at most 20 are watched; the
   choice is kept sealed in internal mode's own settings, never in the clear.
@@ -645,7 +647,7 @@ only when you ask, from **New check** or its own page. A host turned on under
   turned on says **Paused**. A host your resolver gives no address for that
   day, or one now outside your ranges, counts as a check that could not run.
 
-- **It checks as New check does.** Each check goes through the same service,
+- **It checks as a check's page does.** Each check goes through the same service,
   with the same proof of control, limits and budgets, about half a minute
   apart. Every report is kept in History, and the **Overview** answers from
   them.

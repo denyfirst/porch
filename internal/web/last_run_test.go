@@ -50,23 +50,29 @@ func TestTheLinksInTheFormWaitForTheRun(t *testing.T) {
 	}
 }
 
-// New check shows the last run of this sign-in, and nothing older.
+// A check's page shows its check's last run of this sign-in, and nothing
+// older.
 //
 // Asked for on 2026-11-21: leaving the page and coming back keeps the run,
 // and signing out leaves it empty, because earlier runs are History's. The
 // first version drew History's newest run whenever the page opened, in every
 // session after it. Now the page asks the session which reports its last run
 // kept, and the session forgets them when it ends (internal/access/last.go).
+// From v0.49.0, when New check went and each check runs from its own page, a
+// run of one check keeps the others' last runs for their pages.
 func TestTheLastRunIsTheSessionsAndNotHistorysNewest(t *testing.T) {
 	src := script(t)
 	for _, want := range []string{
 		`last = await historyRequest("GET", "/api/v1/session/last");`,
 		`fetch("/api/v1/session/last", {`,
 		`method: "PUT",`,
-		// The run replaces the last one from its start, and names its
-		// reports as each check lands, so leaving mid-run keeps what is done.
-		"const before = await historyNewest();\n      await sessionLast([]);",
-		`if (entry.data) await consoleRemember(frame, target, before);`,
+		// The run replaces its check's last run from its start, keeps the
+		// other checks', and names its reports as each check lands, so
+		// leaving mid-run keeps what is done.
+		"const before = await historyNewest();\n      const others = await sessionOthers(chosen);\n      await sessionLast(others);",
+		`if (entry.data) await consoleRemember(frame, target, before, others);`,
+		`return ids.filter((id) => checkOf.has(id) && !checks.includes(checkOf.get(id)));`,
+		`await sessionLast((others || []).concat(ids));`,
 		// Only reports this run added, for this target.
 		`Number(e.seq) > before &&`,
 		`String(e.target).toLowerCase() === target.toLowerCase()`,
@@ -83,7 +89,7 @@ func TestTheLastRunIsTheSessionsAndNotHistorysNewest(t *testing.T) {
 		t.Fatal("consoleLast is gone; read this test against app.js")
 	}
 	if strings.Contains(fn, `"/api/v1/history")`) {
-		t.Error("New check still draws History's newest run, from any session")
+		t.Error("a check's page still draws History's newest run, from any session")
 	}
 
 	// And nothing of it is kept in the browser.

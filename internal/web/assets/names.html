@@ -5,7 +5,7 @@
       about one, and the difference is worth stating before anybody types a
       name.
 
-      On an installation it is headed as New check, Domains and History are:
+      On an installation it is headed as the checks, Domains and History are:
       the display heading read as a page of a website inside a workspace
       (live test, 2026-10-20). The demonstration is that website, and keeps it.
     -->
@@ -37,8 +37,8 @@
         <button class="submit" type="submit" id="submit">List</button>
       </div>
       {{else}}
-      {{/* Chosen from the domains added under Domains, as on New check and
-           for the same reasons; see console.html. No host field: the
+      {{/* Chosen from the domains added under Domains, as on each check's
+           page and for the same reasons; see console.html. No host field: the
            inventory is about the whole domain. */}}
       <fieldset class="domain-part">
         <legend class="field-label">Domain</legend>
@@ -53,7 +53,7 @@
           <p class="report-empty-title">No domain has been added yet</p>
           <p>Porch lists the names under a domain only once its DNS shows it
           is yours. Add one under Domains and publish the record it gives you;
-          it then appears here, and on New check.</p>
+          it then appears here, and on each check's page.</p>
           <a class="submit domain-go" href="/domains">Go to Domains</a>
         </div>
         <input type="hidden" id="target" name="target">

@@ -71,7 +71,7 @@ func TestOnlyAReleaseNameIsWrittenIntoTheInstall(t *testing.T) {
 	}
 }
 
-// New check's banner says when the release it names was found, and where to
+// The update banner says when the release it names was found, and where to
 // look again: loading the page asks GitHub nothing, so a newer one may exist.
 func TestTheBannerSaysWhenItsReleaseWasFound(t *testing.T) {
 	body, err := assets.ReadFile("assets/app.js")

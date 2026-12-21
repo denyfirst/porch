@@ -38,7 +38,7 @@ authority for revocation. No service in between learns what is checked.
   own, so the button names the check it runs. It sends what that check always
   sends, and spends from the same budget; on an installation the new report
   is kept, as any is. A kept report, in History or on the Overview, has no
-  such button: New check runs a check again there.
+  such button: the check's own page runs it again.
 - **Observed** facts are not graded, because no standard sets a line.
 - **Not established** is what this scan could not settle. It never means
   "nothing was there".

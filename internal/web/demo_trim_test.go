@@ -330,7 +330,7 @@ func TestEveryDockerCommandRunsWithSudo(t *testing.T) {
 		}
 	}
 
-	// The upgrade New check draws, piece by piece.
+	// The upgrade the update banner draws, piece by piece.
 	app, err := assets.ReadFile("assets/app.js")
 	if err != nil {
 		t.Fatal(err)

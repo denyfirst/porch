@@ -148,16 +148,23 @@ func TestTheUpdateCommandsLeaveNothingBehind(t *testing.T) {
 	}
 }
 
-// New check carries the banner, hidden until the script has a reason to
-// show it, and This installation carries the Updates part, with the daily
-// check off until the page has read the choice, and says how an update is
-// installed while there is none to install.
+// Each check's page and the Overview carry the banner, hidden until the
+// script has a reason to show it, and This installation carries the Updates
+// part, with the daily check off until the page has read the choice, and says
+// how an update is installed while there is none to install.
 func TestTheUpdatePartsAreOnTheirPages(t *testing.T) {
-	console := consoleAs(t)
-	for _, want := range []string{`id="update-banner" role="status" hidden`, `id="update-commands"`, `data-copy="update-commands"`} {
-		if !strings.Contains(console, want) {
-			t.Errorf("New check has no %s", want)
+	// The notice and its commands are on each check's page and on the
+	// Overview, where an installation opens since New check went in v0.49.0.
+	for _, path := range []string{"/check/tls", "/overview"} {
+		page := workspaceWith(t, path)
+		for _, want := range []string{`id="update-banner" role="status" hidden`, `id="update-commands"`, `data-copy="update-commands"`} {
+			if !strings.Contains(page, want) {
+				t.Errorf("%s has no %s", path, want)
+			}
 		}
+	}
+	if !strings.Contains(script(t), `go.href = "/overview";`) {
+		t.Error("This installation does not send a newer release's reader to the Overview for its commands")
 	}
 
 	installation := workspaceWith(t, "/installation")

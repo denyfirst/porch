@@ -25,8 +25,8 @@ var (
 	checkField = regexp.MustCompile(`<input type="hidden" name="check" value="([a-z]+)" data-label="([A-Za-z]+)">`)
 )
 
-// Each check New check offers has a page of its own, and only those do: the
-// name inventory, which New check opens rather than runs, already has /names.
+// Each check in the console's list has a page of its own, and only those do:
+// the name inventory, which is opened rather than run, already has /names.
 // A check added to the list without a page, or a page left for a check that
 // is gone, fails here.
 func TestEveryCheckHasItsOwnPage(t *testing.T) {
@@ -50,7 +50,7 @@ func TestEveryCheckHasItsOwnPage(t *testing.T) {
 	}
 	for id := range got {
 		if !want[id] {
-			t.Errorf("/check/%s is a page for a check New check does not offer", id)
+			t.Errorf("/check/%s is a page for a check the console's list does not hold", id)
 		}
 	}
 }
@@ -59,7 +59,9 @@ func TestEveryCheckHasItsOwnPage(t *testing.T) {
 // before the button, and asks for DKIM selectors only where the mail check
 // would use them. It draws no Checks section and no box to tick: with one
 // check there is no choice, and the button runs it (asked for on 2026-12-18).
-// New check keeps every box: running all of them is still one press.
+// New check, which ran every check at once, went in v0.49.0: what the checks
+// found together is the Overview's, and each page names the rule set that
+// grades it, as New check's list did.
 func TestACheckPageRunsThatCheckAlone(t *testing.T) {
 	for _, c := range consoleChecks() {
 		if c.Page != "" {
@@ -92,31 +94,18 @@ func TestACheckPageRunsThatCheckAlone(t *testing.T) {
 		if !strings.Contains(body, `id="console-submit"`) || !strings.Contains(body, `id="console-results"`) {
 			t.Errorf("/check/%s lacks the form's button or the place its report goes", c.ID)
 		}
-		if !strings.Contains(body, `<a href="/">New check</a> runs every check at once`) {
-			t.Errorf("/check/%s does not point at New check for running them all", c.ID)
+		if !strings.Contains(body, `graded by <code class="check-policy-name">`+c.Policy+`</code>. What every check found is on the <a href="/overview">Overview</a>.`) {
+			t.Errorf("/check/%s does not name its rule set, or point at the Overview for what every check found", c.ID)
 		}
-	}
-
-	all := served(t, "/")
-	var ids []string
-	for _, m := range checkBox.FindAllStringSubmatch(all, -1) {
-		ids = append(ids, m[1])
-	}
-	if strings.Join(ids, ",") != "tls,web,mail,dns,ssh" {
-		t.Errorf("New check offers %v, want every check, ticked", ids)
-	}
-	if strings.Contains(all, `id="check-reaches"`) || !strings.Contains(all, `id="selectors"`) {
-		t.Error("New check lost the selectors field or gained a single check's reach line")
-	}
-	if checkField.MatchString(all) || !strings.Contains(all, `<span class="composer-num">02</span>Checks</legend>`) ||
-		!strings.Contains(all, `id="console-submit">Run the checks</button>`) {
-		t.Error("New check lost its Checks section, or sends a check nobody ticked")
+		if strings.Contains(body, "New check") || strings.Contains(body, "Run the checks") {
+			t.Errorf("/check/%s still speaks of running every check at once", c.ID)
+		}
 	}
 }
 
-// The rail lists each check's page under New check, and marks the one being
-// read, and only it.
-func TestTheRailListsEachCheckUnderNewCheck(t *testing.T) {
+// The rail lists each check's page under Checks, which opens the first, and
+// marks the one being read, and only it.
+func TestTheRailListsEachCheckUnderChecks(t *testing.T) {
 	for _, c := range consoleChecks() {
 		if c.Page != "" {
 			continue
@@ -130,8 +119,13 @@ func TestTheRailListsEachCheckUnderNewCheck(t *testing.T) {
 			t.Errorf("%s marks %d rail items, want 1", path, n)
 		}
 		for _, other := range []string{"/overview", "/domains", "/history"} {
-			if !strings.Contains(served(t, other), `<a class="rail-item rail-subitem" href="`+path+`"><span class="rail-label">`+c.Label+`</span></a>`) {
+			rail := served(t, other)
+			if !strings.Contains(rail, `<a class="rail-item rail-subitem" href="`+path+`"><span class="rail-label">`+c.Label+`</span></a>`) {
 				t.Errorf("%s does not list %s in its rail", other, path)
+			}
+			if !strings.Contains(rail, `<a class="rail-item rail-group" href="/check/tls">`) ||
+				!strings.Contains(rail, `<span class="rail-label">Checks</span></a>`) {
+				t.Errorf("%s has no Checks above the checks in its rail", other)
 			}
 		}
 	}

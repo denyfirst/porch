@@ -14,12 +14,14 @@ import (
 //
 // The rail is links rather than tabs drawn by the script, so every part works
 // without it and can be bookmarked, and the current one is said to assistive
-// technology with aria-current as well as drawn. The demonstration is a site
-// and has none of this.
+// technology with aria-current as well as drawn. The checks are one part, a
+// page each, and the rail's Checks opens the first; New check, which ran them
+// all at once, was that part until v0.49.0. The demonstration is a site and
+// has none of this.
 func TestAnInstallationIsAWorkspaceOfFiveParts(t *testing.T) {
 	parts := map[string]string{
 		"/overview":     "Overview",
-		"/":             "New check",
+		"/check/tls":    "Transport",
 		"/domains":      "Domains",
 		"/history":      "History",
 		"/installation": "This installation",
@@ -27,7 +29,7 @@ func TestAnInstallationIsAWorkspaceOfFiveParts(t *testing.T) {
 	for path, name := range parts {
 		w := get(t, path)
 		if demo.Enabled {
-			if path != "/" && w.Code != http.StatusNotFound {
+			if w.Code != http.StatusNotFound {
 				t.Errorf("%s answered %d on the demonstration, which has no workspace", path, w.Code)
 			}
 			continue
@@ -41,7 +43,8 @@ func TestAnInstallationIsAWorkspaceOfFiveParts(t *testing.T) {
 
 		// Every part is in the rail, and only this one is current.
 		for other := range parts {
-			if !strings.Contains(rail, `<a class="rail-item" href="`+other+`"`) {
+			if !strings.Contains(rail, `<a class="rail-item" href="`+other+`"`) &&
+				!strings.Contains(rail, `<a class="rail-item rail-group" href="`+other+`"`) {
 				t.Errorf("%s: the rail does not lead to %s", path, other)
 			}
 		}
@@ -105,7 +108,7 @@ func TestTheRailNarrowsToItsMarksAndSaysWhatItKeeps(t *testing.T) {
 	if !strings.Contains(body, `<button class="rail-fold" id="rail-fold" type="button" aria-label="Narrow the menu" title="Narrow the menu" hidden>`) {
 		t.Error("the rail has no button that narrows it, hidden until the script shows it")
 	}
-	for _, name := range []string{"Overview", "New check", "Domains", "Names", "History", "Watch", "Security", "This installation", "Docs"} {
+	for _, name := range []string{"Overview", "Checks", "Domains", "Names", "History", "Watch", "Security", "This installation", "Docs"} {
 		if !strings.Contains(body, `<span class="rail-label">`+name+`</span>`) {
 			t.Errorf("the rail's %q has no label a narrowed rail can hide and a screen reader still reads", name)
 		}

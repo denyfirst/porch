@@ -1,7 +1,7 @@
 <section class="console">
 
   <!--
-    New check: a name, the checks, and the report under them.
+    A check's own page: a name, its one check, and the report under it.
 
     Laid out as the workspace's other parts are, with a heading that says what
     the page is for, then the two choices a check needs in the order they are
@@ -12,23 +12,16 @@
   -->
   <div class="work-heading">
     <div>
-      {{if .Single}}
       <h1>{{.Single.Label}}</h1>
-      <p>{{.Single.Says}}, on one of your domains, and nothing else. <a href="/">New check</a> runs every check at once.</p>
-      {{else}}
-      <h1>New check</h1>
-      <p>Choose one of your domains and what to read on it. Every check is on until you untick it, and each has a page of its own, under New check in the menu.</p>
-      {{end}}
+      <p>{{.Single.Says}}, on one of your domains, and nothing else, graded by <code class="check-policy-name">{{.Single.Policy}}</code>. What every check found is on the <a href="/overview">Overview</a>.</p>
     </div>
   </div>
-  {{if .Single}}
   <!--
     What this check reaches, before the button: one line, so whoever runs it
     knows what it will ask of their servers and of anybody else. docs/checks.md
     has the full list; the line is held to it by name in the tests.
   -->
   <p class="check-reaches" id="check-reaches"><strong>Reaches:</strong> {{.Reaches}}</p>
-  {{end}}
 
   <!--
     A newer signed release, when the last check under This installation found
@@ -78,7 +71,7 @@
       against is said under the field as it is typed, and is the one value
       the form sends.
     -->
-    {{if or (not .Single) .Single.FromNetwork}}
+    {{if .Single.FromNetwork}}
     <!--
       Where the checks are asked from: the internet, unless the operator
       chooses their own network. That is offered once internal mode is on,
@@ -121,7 +114,7 @@
         to read: it takes the domain alone, and a delegated zone under it is
         a domain of its own, with its own record (asked on 2026-12-21).
       -->
-      {{$id := ""}}{{if .Single}}{{$id = .Single.ID}}{{end}}
+      {{$id := .Single.ID}}
       <div class="host-row" id="host-row"{{if eq $id "dns"}} data-domain-only{{end}} hidden>
         <label class="field-label" for="console-host">{{if eq $id "mail"}}A mail domain under it, if not the domain itself{{else}}A host under it, if not the domain itself{{end}}</label>
         <div class="host-field">
@@ -205,38 +198,15 @@
       offers, so a box would have run two thirds of it and said the rest was
       never asked.
     -->
-    {{if .Single}}
     <!--
-      A check's own page has one check to run, so it draws no list of one box
-      to tick: the check goes with the form unasked, and the button runs it.
-      Only the mail check has a field of its own, below.
+      A check's page has one check to run, so it draws no box to tick: the
+      check goes with the form unasked, and the button runs it. Only the mail
+      check has a field of its own, below.
     -->
     <input type="hidden" name="check" value="{{.Single.ID}}" data-label="{{.Single.Label}}">
-    {{end}}
-    {{if or (not .Single) (eq .Single.ID "mail")}}
+    {{if eq .Single.ID "mail"}}
     <fieldset class="composer-part checks" data-needs-domain>
-      <legend class="composer-step"><span class="composer-num">02</span>{{if .Single}}DKIM{{else}}Checks{{end}}</legend>
-      {{if not .Single}}
-      <div class="check-grid">
-        {{range .Checks}}
-        {{if .Page}}
-        <a class="check check-elsewhere" href="{{.Page}}">
-          <span class="check-name arrow-ne">{{.Label}}</span>
-          <span class="check-says">{{.Says}}</span>
-          <span class="check-policy">{{.Policy}}</span>
-        </a>
-        {{else}}
-        <label class="check"{{if .FromNetwork}} data-network{{end}}>
-          <input type="checkbox" name="check" value="{{.ID}}" checked>
-          <span class="check-box" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
-          <span class="check-name">{{.Label}}</span>
-          <span class="check-says">{{.Says}}</span>
-          <span class="check-policy">{{.Policy}}</span>
-        </label>
-        {{end}}
-        {{end}}
-      </div>
-      {{end}}
+      <legend class="composer-step"><span class="composer-num">02</span>DKIM</legend>
 
       <!--
         The one input a check needs and cannot discover.
@@ -286,7 +256,7 @@
     -->
     <div class="composer-run" data-needs-domain>
       <p id="console-run-says">Each check reports on its own, one after another.</p>
-      <button class="submit" type="submit" id="console-submit">{{if .Single}}Run the check{{else}}Run the checks{{end}}</button>
+      <button class="submit" type="submit" id="console-submit">Run the check</button>
     </div>
   </form>
 

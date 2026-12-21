@@ -17,6 +17,32 @@
     </div>
   </div>
 
+  <!--
+    A newer signed release, as each check's page says it: the Overview is
+    where an installation opens since v0.49.0, so the update is said here
+    too. Nothing is asked of GitHub to draw this, and the commands check the
+    signature again on the server before anything is replaced.
+  -->
+  <div class="update-banner" id="update-banner" role="status" hidden>
+    <div class="update-head">
+      <span class="update-tag" id="update-tag">Update</span>
+      <p id="update-text"></p>
+      <a class="update-notes" id="update-notes" href="https://github.com/denyfirst/porch/releases" rel="noopener noreferrer" target="_blank" hidden>What changed</a>
+    </div>
+    <details class="update-how" id="update-how" hidden>
+      <summary>Show the commands</summary>
+      <p class="update-note" id="update-note"></p>
+      <div class="command terminal">
+        <div class="terminal-bar">
+          <span class="terminal-dots" aria-hidden="true"></span>
+          <span class="terminal-where">on the server</span>
+          <button class="command-copy" type="button" data-copy="update-commands">Copy</button>
+        </div>
+        <pre><code id="update-commands"></code></pre>
+      </div>
+    </details>
+  </div>
+
   <div class="panel overview" id="overview">
     <p class="overview-status" id="overview-status" role="status">Reading what is kept…</p>
     <p class="overview-note" id="overview-note" hidden></p>
@@ -66,7 +92,8 @@
     on a domain says Not checked, and one that could not measure a question
     says so. A name opens its newest reports in full, below the table, and
     says which check could not measure what. Nothing is checked from this
-    page; run a check from New check to bring a domain up to date.
+    page; run a check from its own page, under Checks, to bring a domain up
+    to date.
   </p>
 
 </section>

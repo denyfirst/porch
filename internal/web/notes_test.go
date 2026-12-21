@@ -124,9 +124,9 @@ func TestTheReportIsOfferedInOneFormatOnly(t *testing.T) {
 	}
 	if !strings.Contains(source, `for (const holder of [proofDialog, document.getElementById("domain-record"), document.querySelector("#start .steps"), document.getElementById("update-banner"), document.getElementById("watch-steps"), document.getElementById("watch-mail-steps")]) {`) {
 		t.Error("copyRecord is attached somewhere other than the two places a proof record is shown, " +
-			"the install steps on the Porch page, the update commands on New check and the lines on Watch")
+			"the install steps on the Porch page, the update commands in the update banner and the lines on Watch")
 	}
-	// The update commands are the install steps' case on New check: text
+	// The update commands are the install steps' case in the update banner: text
 	// written in app.js and a version read as a release name, naming no host
 	// and nothing found (TestTheBannerUsesOnlyAVersionThatIsAReleaseName).
 	for _, page := range []string{"assets/console.html", "assets/domains.html"} {

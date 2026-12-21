@@ -100,7 +100,7 @@ func TestTheProofCardIsShownOnlyWhenThereIsARecord(t *testing.T) {
 	if !strings.Contains(markup, `<p class="proof-single" id="domain-single" hidden></p>`) {
 		t.Error("there is nowhere to write a single choice as text")
 	}
-	// And the dialog New check opens for the same record says it the same
+	// And the dialog a check's page opens for the same record says it the same
 	// way: on 2026-10-20 it still offered a menu of one.
 	dialog, err := assets.ReadFile("assets/console.html")
 	if err != nil {

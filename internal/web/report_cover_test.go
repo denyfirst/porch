@@ -39,10 +39,10 @@ func TestTheCoverSaysNothingInsecureOnlyOfWhatWasGraded(t *testing.T) {
 	}
 }
 
-// The installation's New check goes to its report as it starts, as the
-// demonstration's form does: the button is at the foot of a long form, and the
-// report filled in out of sight (reported 2026-12-03).
-func TestANewCheckGoesToItsReport(t *testing.T) {
+// A run on an installation's check page goes to its report as it starts, as
+// the demonstration's form does: the button is at the foot of a long form, and
+// the report filled in out of sight (reported 2026-12-03, on New check).
+func TestARunGoesToItsReportAsItStarts(t *testing.T) {
 	src := script(t)
 	at := strings.Index(src, "const frame = reportFrame(consoleResults, target, offered, chosen, { network: fromNetwork });")
 	if at < 0 {
@@ -50,7 +50,7 @@ func TestANewCheckGoesToItsReport(t *testing.T) {
 	}
 	next := src[at : at+700]
 	if !strings.Contains(next, "consoleResults.scrollIntoView(") || !strings.Contains(next, "prefers-reduced-motion: reduce") {
-		t.Error("a New check no longer goes to its report, or ignores a reader who asked for no motion")
+		t.Error("a run no longer goes to its report, or ignores a reader who asked for no motion")
 	}
 }
 

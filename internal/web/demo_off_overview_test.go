@@ -34,7 +34,7 @@ func TestTheOverviewIsAPartOfTheWorkspace(t *testing.T) {
 			t.Errorf("the rail lacks %q", want)
 		}
 	}
-	if strings.Index(rail, `href="/overview"`) > strings.Index(rail, `<a class="rail-item" href="/"`) {
+	if strings.Index(rail, `href="/overview"`) > strings.Index(rail, `<a class="rail-item rail-group" href="/check/tls"`) {
 		t.Error("Overview is not the first part of the workspace in the rail")
 	}
 	for _, want := range []string{
@@ -52,7 +52,7 @@ func TestTheOverviewIsAPartOfTheWorkspace(t *testing.T) {
 	}
 
 	// Every other page leads to it and does not mark it.
-	for _, path := range []string{"/", "/domains", "/history", "/security"} {
+	for _, path := range []string{"/check/tls", "/domains", "/history", "/security"} {
 		other := guardedAs(t, path)
 		if !strings.Contains(other, `<a class="rail-item" href="/overview">`) {
 			t.Errorf("%s does not lead to the Overview, or marks it as the page being read", path)
@@ -100,7 +100,7 @@ func TestTheOverviewAnswersAsAReportAnswers(t *testing.T) {
 		`if (!changes.measured) {`,
 		" not compared, because one of its two reports measured nothing.",
 		// A month-old answer is said to be one.
-		`lead += " Some are more than a month old: New check brings a name up to date.";`,
+		`lead += " Some are more than a month old: a check's page brings a name up to date.";`,
 		// A report that did not open is said, not passed over, and the
 		// questions it would have answered say why they have no answer.
 		`could not be opened, and what `,
@@ -115,6 +115,23 @@ func TestTheOverviewAnswersAsAReportAnswers(t *testing.T) {
 	// A domain not proven is not shown as one that is.
 	if !strings.Contains(module, `.filter((d) => d && typeof d.name === "string" && d.proven !== false)`) {
 		t.Error("the Overview shows domains that are not proven")
+	}
+}
+
+// A domain with nothing kept says so and leads to a check's page. It led to
+// the root until v0.49.0, New check then; on an installation the root stands
+// in for the Overview now, so the link led back to the page it was on.
+func TestADomainNotYetCheckedLeadsToACheckPage(t *testing.T) {
+	module := overviewModule(t)
+	if !strings.Contains(module, `const go = el("a", "overview-check", "Check it");`) ||
+		!strings.Contains(module, `go.href = "/check/tls";`) {
+		t.Error("a domain with nothing kept does not lead to a check's page")
+	}
+	if strings.Contains(module, `.href = "/";`) {
+		t.Error("the Overview links the root, which on an installation is the Overview")
+	}
+	if checkPages["/check/tls"] != "tls" {
+		t.Error("the check page a domain not yet checked leads to is gone")
 	}
 }
 

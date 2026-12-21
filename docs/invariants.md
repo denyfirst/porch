@@ -89,7 +89,7 @@ same place (N16).
 `TestAHostOnYourNetworkIsComparedWithYourNetworkAndNeverNamed`,
 `TestHistoryAndTheOverviewKeepYourNetworkApart`,
 `TestThePagesAreToldWhichChecksAnswerFromYourNetwork`,
-`TestNewCheckOffersYourNetworkWhereTheServiceAnswersIt`,
+`TestACheckPageOffersYourNetworkWhereTheServiceAnswersIt`,
 `TestAReachCheckFromYourNetworkConnectsOnlyWhereInternalModeSays`,
 `TestAReachCheckFromYourNetworkConnectsOnlyToTheAddressGiven`,
 `TestAReachCheckFromYourNetworkTrustsTheAuthorityInternalModeHandsOver`,
@@ -2250,7 +2250,7 @@ than a script block). An installation somebody runs says none of it.
 `internal/web.standingIn`, `internal/httpapi.New`
 
 *Guarded by:* `TestTheProjectsPagesStayAtTheRootAndTheChecksDoNot`,
-`TestTheRootIsAPageOnEveryBuildAndNothingStandsInForIt`,
+`TestTheRootIsTheFrontPageOrStandsInForTheOverview`,
 `TestEveryInternalLinkResolves`, `TestEachCheckCallsItsOwnPaths`,
 `TestEachScanPageDeclaresItsCheck`, `TestEachFooterLinksItsOwnSitesDocuments`,
 `TestEveryAddressThisProjectSendsOutResolves`,
