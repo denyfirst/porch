@@ -85,6 +85,11 @@ type Settings struct {
 	// it over TCP through internal mode's own dialer. For the tests.
 	Lookup func(ctx context.Context, resolver netip.Addr, host string) ([]netip.Addr, error)
 
+	// InContainer says whether this service runs in a container; nil looks
+	// for the file Docker or Podman leaves at the container's root. For the
+	// tests.
+	InContainer func() bool
+
 	mu sync.Mutex
 }
 
@@ -352,6 +357,23 @@ func (s *Settings) networks() ([]netip.Prefix, error) {
 		return s.Networks()
 	}
 	return safedial.MachineNetworks()
+}
+
+// containerMarks are the files a container engine leaves in every container
+// it starts: Docker's, and Podman's. Neither is written by anything else, and
+// a machine that is not a container has neither.
+var containerMarks = []string{"/.dockerenv", "/run/.containerenv"}
+
+func (s *Settings) container() bool {
+	if s.InContainer != nil {
+		return s.InContainer()
+	}
+	for _, mark := range containerMarks {
+		if _, err := os.Stat(mark); err == nil {
+			return true
+		}
+	}
+	return false
 }
 
 func (s *Settings) today() string {

@@ -404,8 +404,10 @@ Under **Security**, turning on the **Two-step sign-in** switch shows a code to
 scan with an authenticator app (Aegis, 2FAS, KeePassXC and the like, any app
 for RFC 6238 codes). Confirm it with a code the app shows; ten recovery codes
 are shown once. From then on a sign-in asks for the password
-and a code from the app, or one of the recovery codes. Turning the switch off
-asks first, then removes the key and the codes.
+and a code from the app, or one of the recovery codes. A code from the app is
+sent as its sixth digit is typed, at sign-in and in "Confirm it's you"; a
+recovery code is sent with the button. Turning the switch off asks first, then
+removes the key and the codes.
 
 The entry appears in the app as `denyfirst · porch`, and nothing in it names
 the server. No picture is sent with it: apps that show a logo choose one from
@@ -561,8 +563,10 @@ Under **This installation**, **Checks from your network**, press **Change**:
 
 - **Ranges**: the networks a check may reach, at most 16, each written as the
   network itself, such as `10.0.10.0/24`. Each is a private network this
-  server sits on, and the page offers them. Private is RFC 1918,
-  `100.64.0.0/10` where VPNs number hosts, and `fc00::/7`.
+  server is connected to, and the page offers them. Private is RFC 1918,
+  `100.64.0.0/10` where VPNs number hosts, and `fc00::/7`. In a container,
+  the page says so: a network it offers there is usually only the
+  container's own link to this server.
 - **Resolver, if any**: your DNS server for internal names, at an address
   inside a range. Internal names are asked of it alone, over TCP; this
   server's own resolver is never asked, since it can pass an internal name on

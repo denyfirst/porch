@@ -44,6 +44,11 @@ type view struct {
 	// may be, so the page can offer them rather than have them typed. Only
 	// the signed-in operator sees them; nothing else here reads them.
 	Networks []string `json:"networks"`
+
+	// Container is this service running in a container, where the network
+	// it sits on is usually its own link to the machine and not the
+	// operator's: the page says so beside what it offers.
+	Container bool `json:"container"`
 }
 
 type caView struct {
@@ -238,7 +243,7 @@ func (s *Settings) answer(w http.ResponseWriter, st State) {
 		return
 	}
 	v := view{On: st.On, Ranges: st.Ranges, Resolver: st.Resolver, Changed: st.Changed, Factor: factor,
-		Networks: s.offered()}
+		Networks: s.offered(), Container: s.container()}
 	if v.Ranges == nil {
 		v.Ranges = []string{}
 	}

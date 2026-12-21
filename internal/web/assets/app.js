@@ -1099,13 +1099,13 @@ const NOTE_SECTIONS = [
     title: "Observed",
     box: "notes-section",
 
-    // Open, as everything a report measured is (the report redesign, phase
-    // 1). It was folded from 2026-11-20, asked for then, until the redesign
-    // that put what to fix first: with the findings on top, what was
-    // measured below them is read by whoever scrolls on, and a fold there
-    // only hid it. Still a fold a reader can close, with its count on the
-    // summary.
-    open: true,
+    // Folded, as it was from 2026-11-20 and is again from 2026-12-21, asked
+    // for both times. The report redesign opened it in v0.48.0; on a page
+    // of one check, with what to fix on top, the reasoning below read as a
+    // wall. Every fact an observation describes is already on the face of
+    // the report, in its rows; what folds is the reasoning behind them. The
+    // count stays on the summary, so folding is not hiding.
+    open: false,
     // Not "findings". The report uses that word for a rule that was broken
     // and says, three lines above this, that there were none — so "5 findings
     // not graded" asked a reader to hold two meanings of one word at once.
@@ -1116,11 +1116,12 @@ const NOTE_SECTIONS = [
     kind: "unsettled",
     title: "Not established for this host",
     box: "notes-section notes-limits",
-    // Open, for the same reason. What a scan could not establish is the
-    // half of a report a reader has to see to know what the rest is worth
-    // (R4); its count is on the summary too, and the cover counts it as
-    // "not established".
-    open: true,
+    // Folded, for the same reason and asked for at the same times. What a
+    // scan could not establish is the half of a report a reader has to see
+    // to know what the rest is worth (R4), so it is never out of sight: its
+    // count is on the summary of the fold, and the cover counts it as "not
+    // established".
+    open: false,
     one: "1 limit",
     many: (n) => n + " limits",
   },
@@ -1167,7 +1168,7 @@ function notes(list, verdict, methodPage) {
     // an unstyled class is exactly what it exists to catch. The three sections
     // differ by their words and by which of them opens, not by their colour.
     const box = el("details", section.box);
-    // Open, with the count on its summary; a reader may fold it. An
+    // Folded, with the count on its summary; a reader may open it. An
     // ungraded report says why on its face, under the verdict (reportShow),
     // whether or not this is open.
     box.open = section.open;
@@ -3755,6 +3756,7 @@ function readInternal(data) {
     changed: typeof d.changed === "string" && INTERNAL_DAY.test(d.changed) ? d.changed : "",
     factor: d.factor === true,
     networks: list(d.networks, INTERNAL_RANGE),
+    container: d.container === true,
   };
 }
 
@@ -3821,7 +3823,7 @@ const consoleResults = document.getElementById("console-results");
 // consoleFrom is where the checks are asked from as the form stands: the
 // internet, or the operator's own network, and then the ranges internal mode
 // may reach, as the installation said them.
-const consoleFrom = { network: false, ranges: [] };
+const consoleFrom = { network: false, ranges: [], resolver: false };
 
 // fromNetworkCan says whether a check offered here can be asked from the
 // network: on New check, a card the page marked so (internal/httpapi
@@ -4457,6 +4459,9 @@ if (consoleForm && "IntersectionObserver" in window) {
 if (consoleForm && domainChoices && consoleHost) {
   const suffix = document.getElementById("host-suffix");
   const says = document.getElementById("host-says");
+  const row = document.getElementById("host-row");
+  // DNS reads the domain's own zone, and takes no name under it.
+  const domainOnly = "domainOnly" in row.dataset;
   const update = () => {
     // From your network the host is typed in a field of its own.
     if (consoleFrom.network) {
@@ -4464,15 +4469,26 @@ if (consoleForm && domainChoices && consoleHost) {
       return;
     }
     const domain = chosenDomain();
-    const name = hostUnder(consoleHost.value, domain);
+    const name = domainOnly ? domain : hostUnder(consoleHost.value, domain);
     suffix.textContent = "." + domain;
-    says.textContent = name || "no host: letters, digits and hyphens, such as www or mail";
+    // One sentence, written whole: the name that will be checked, or what
+    // a name under the domain is made of. It read "Checks no host: …"
+    // until 2026-12-21.
+    clear(says);
+    if (name) {
+      says.appendChild(document.createTextNode("Checks "));
+      says.appendChild(el("strong", null, name));
+      says.appendChild(document.createTextNode("."));
+    } else {
+      says.textContent = "A name under it is letters, digits and hyphens, such as " +
+        consoleHost.placeholder.split(",")[0] + ".";
+    }
     consoleTarget.value = name;
     consoleRunSays();
   };
   consoleHost.addEventListener("input", update);
   loadDomainChoices(() => {
-    document.getElementById("host-row").hidden = false;
+    row.hidden = domainOnly;
     update();
   });
   consoleForm.consoleDomainUpdate = update;
@@ -4534,10 +4550,32 @@ if (consoleForm && fromChoice && !DEMO_SITE) {
       : "As anybody on the internet sees your domains.";
   };
 
+  // The line under the field, written whole: what to type while nothing
+  // is a host, the host and the ranges once one is, and, where internal mode
+  // has no resolver, that a name cannot be checked, said before anything
+  // runs rather than once for every check after it.
   const typed = () => {
     const host = insideHost(inside.value);
-    insideSays.textContent = host || "no host: an address such as 10.0.10.12, or a name your resolver answers";
-    consoleTarget.value = host;
+    const named = Boolean(host) && !/^[0-9.]+$/.test(host) && !host.includes(":");
+    clear(insideSays);
+    if (host && named && !consoleFrom.resolver) {
+      insideSays.appendChild(document.createTextNode(host + " is a name, and no resolver is set: give its address, or "));
+      const set = el("a", null, "set the resolver under This installation");
+      set.href = "/installation#internal";
+      insideSays.appendChild(set);
+      insideSays.appendChild(document.createTextNode("."));
+      consoleTarget.value = "";
+    } else if (host) {
+      insideSays.appendChild(document.createTextNode("Checks "));
+      insideSays.appendChild(el("strong", null, host));
+      insideSays.appendChild(document.createTextNode(" from this server, only inside " + consoleFrom.ranges.join(", ") + "."));
+      consoleTarget.value = host;
+    } else {
+      insideSays.textContent = consoleFrom.resolver
+        ? "Type one host on your network: an address such as 10.0.10.12, or a name your resolver answers."
+        : "Type one address on your network, such as 10.0.10.12. A name needs a resolver, set under This installation.";
+      consoleTarget.value = "";
+    }
     consoleRunSays();
   };
 
@@ -4548,7 +4586,6 @@ if (consoleForm && fromChoice && !DEMO_SITE) {
     insideRow.hidden = !on;
     if (legend && legend.lastChild) legend.lastChild.textContent = on ? "Host" : "Domain";
     for (const part of document.querySelectorAll("[data-needs-domain]")) part.hidden = !on && consoleNoDomain;
-    document.getElementById("inside-ranges").textContent = consoleFrom.ranges.join(", ");
     if (on) {
       typed();
     } else if (consoleForm.consoleDomainUpdate) {
@@ -4561,6 +4598,7 @@ if (consoleForm && fromChoice && !DEMO_SITE) {
 
   internalRequest("GET", "/api/v1/internal").then((st) => {
     consoleFrom.ranges = st.ranges;
+    consoleFrom.resolver = Boolean(st.resolver);
     network.disabled = !(st.on && st.ranges.length);
     fromChoice.hidden = false;
     apply();
@@ -4650,7 +4688,13 @@ if (consoleForm) {
       clear(consoleResults);
       consoleResults.hidden = false;
       if (fromNetwork) {
-        consoleResults.appendChild(failure("Name one host on your network: an address such as 10.0.10.12, or a name your resolver answers."));
+        // The line under the field already says what is missing, in the
+        // words that fit: a host to type, or an address where no resolver
+        // is set.
+        const line = document.getElementById("inside-says");
+        consoleResults.appendChild(failure(line && line.textContent
+          ? line.textContent
+          : "Name one host on your network: an address such as 10.0.10.12, or a name your resolver answers."));
         document.getElementById("console-inside").focus();
         return;
       }
@@ -6772,10 +6816,17 @@ if (internalPanel && !DEMO_SITE) {
     off.hidden = !st.on;
   };
 
+  // Cleared with an input event, so the six boxes session.js draws over the
+  // field are drawn empty too.
+  const clearCode = () => {
+    code.value = "";
+    code.dispatchEvent(new Event("input"));
+  };
+
   const closeForm = () => {
     form.hidden = true;
     password.value = "";
-    code.value = "";
+    clearCode();
     formStatus.textContent = "";
     change.hidden = false;
   };
@@ -6794,6 +6845,7 @@ if (internalPanel && !DEMO_SITE) {
       offerList.appendChild(add);
     });
     offer.hidden = left.length === 0;
+    document.getElementById("internal-container").hidden = !shown.container;
   };
 
   const showCA = () => {
@@ -6851,7 +6903,7 @@ if (internalPanel && !DEMO_SITE) {
       // A code is accepted once, and the password goes with it: both are
       // asked for again rather than left in the form.
       password.value = "";
-      code.value = "";
+      clearCode();
       formStatus.textContent = err.message;
     } finally {
       save.disabled = false;

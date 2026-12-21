@@ -149,9 +149,20 @@
         <textarea class="field field-lines" id="internal-ranges-field" rows="3" spellcheck="false"
           autocapitalize="off" placeholder="10.0.10.0/24" aria-describedby="internal-ranges-help"></textarea>
         <p class="field-help" id="internal-ranges-help">One to a line, at most 16: each a
-        private network this server sits on, written as the network itself.</p>
-        <p class="internal-offer" id="internal-offer" hidden>This server sits on
+        private network this server is connected to, written as the network itself.</p>
+        <p class="internal-offer" id="internal-offer" hidden>Networks this server is connected to:
         <span id="internal-offer-list"></span></p>
+        <!--
+          In a container the network offered is usually the container's own
+          link to the server, not the operator's network, and listing it lets
+          a check reach the server and the other containers on that link
+          (asked on 2026-12-21, from an installation that had listed one).
+        -->
+        <p class="field-help internal-container" id="internal-container" hidden>This installation
+        runs in a container, so a network offered here is usually only its own link to this
+        server, not your network: list it only to check this server or the containers beside it.
+        <a href="https://github.com/denyfirst/porch/blob/main/docs/self-host.md#put-the-container-on-your-network">The guide</a>
+        shows how to give the container an address on your network.</p>
       </div>
 
       <div class="signin-field">
@@ -180,9 +191,12 @@
         <input class="field" type="password" id="internal-password" autocomplete="current-password" required>
       </div>
       <div class="signin-field">
-        <label class="field-label" for="internal-code">Code from your authenticator app, or a recovery code</label>
-        <input class="field code-field" type="text" id="internal-code" inputmode="numeric"
-          autocomplete="one-time-code" maxlength="40" spellcheck="false" autocapitalize="off" required>
+        <label class="field-label" for="internal-code" id="internal-code-label">Code from your authenticator app</label>
+        <div class="digits">
+          <input class="field code-field" type="text" id="internal-code" inputmode="numeric"
+            autocomplete="one-time-code" maxlength="40" spellcheck="false" autocapitalize="off" required>
+        </div>
+        <button class="signin-switch" type="button" id="internal-recovery">Use a recovery code instead</button>
       </div>
 
       <div class="internal-actions">
