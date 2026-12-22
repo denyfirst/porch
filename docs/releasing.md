@@ -1,10 +1,16 @@
 # Cutting a release
 
-The maintainer's procedure. Two parties make a release and neither can do it
-alone: a workflow builds from the tagged source on a machine the maintainer
-does not control, in a public log, and cannot sign; the maintainer signs on
-their own machine and does not build. Do not collapse the two because one is
-inconvenient.
+The maintainer's procedure. Two parties make a release: a workflow builds from
+the tagged source on a machine the maintainer does not control, in a public
+log, and cannot sign; the maintainer signs on their own machine and does not
+build. Do not collapse the two because one is inconvenient.
+
+Taking over the workflow is not enough to make a release. The maintainer's
+machine is the one to keep. It holds the key that signs commits and tags, a
+login that can administer this repository, and the release key behind its
+passphrase, so whoever controls it while the passphrase is typed can release
+what they like. The source would still be public and would rebuild to the same
+bytes, so it could be seen. Nothing here would stop it.
 
 Every step below is here because skipping it has already gone wrong once.
 
@@ -77,7 +83,8 @@ no checks exist and exits, because none is queued yet. Wait a few seconds.
 - **A signing key**, separate from the key that pushes to GitHub, at
   `%USERPROFILE%\.ssh\id_ed25519_denyfirst_release` or wherever `-SigningKey`
   points. Its public half is in `.allowed_signers`. It is never a GitHub
-  secret.
+  secret. It has a passphrase, and it is never added to `ssh-agent`: any
+  program that runs as the same user can sign with a key loaded there.
 - **`gh`**, signed in as somebody who can edit releases.
 - **The image's package, public.** The workflow pushes
   `ghcr.io/denyfirst/porch` by digest and reads it back anonymously; if GitHub
@@ -127,6 +134,14 @@ gh release delete v0.2.0-rc1 --yes
 ```powershell
 git checkout main
 git pull
+
+# The scheduled checks, now rather than on their own day. Read what each says
+# before the tag: a known vulnerability is a stop, and a list or a root store
+# that has moved is brought up to date first.
+gh workflow run security-watch.yml
+gh workflow run ct-log-list.yml
+gh workflow run root-stores.yml
+gh run list --event workflow_dispatch --limit 3
 
 # Nothing may be waiting. Any output here is a stop: a release has three times
 # been cut one merge early. The build workflow refuses such a tag as well, but
@@ -189,8 +204,11 @@ git checkout v0.2.0
 powershell.exe -ExecutionPolicy Bypass -File .\scripts\release.ps1 -Tag v0.2.0
 ```
 
-It needs the tag checked out with nothing changed and nothing added: move
-aside any file it names. Then, every time and in this order:
+It needs the tag checked out with nothing changed and nothing added, and it
+looks for the files `.gitignore` hides too, because the build reads them. Move
+aside any file it names; `!!` marks a hidden one. What the release itself
+leaves there it allows, and two editors' folders: `dist`, `dist-local`,
+`NOTES.md`, `.vscode` and `.idea`. Then, every time and in this order:
 
 1. it checks the tag, with the tag's own copy of
    `scripts/check-release-tag.sh`. `main`'s signers and history are read as
@@ -201,10 +219,12 @@ aside any file it names. Then, every time and in this order:
 3. it rebuilds every artifact from the tag and compares.
 
 The comparison was once an option, `-Compare`. The word is still accepted and
-changes nothing. **Expect every artifact to match, on Windows too.** If the Go
-on your PATH is the version `go.mod` names, the build uses the installed
-`GOROOT`; read the `goroot` line in `BUILD` before treating a difference as
-anything else.
+changes nothing. **Expect every artifact to match, on Windows too.** CI builds
+the release on both for every change and fails if one file differs, and the
+build ignores the machine's own Go settings, from its shell or from
+`go env -w`. If the Go on your PATH is the version `go.mod` names, the build
+uses the installed `GOROOT`; read the `goroot` line in `BUILD` before treating
+a difference as anything else.
 
 Any difference refuses the signature, and so does anything else the script
 does not accept. It says why and signs nothing. Do not work around it.
@@ -275,6 +295,12 @@ in it, which Windows PowerShell 5.1 strips. `.[].databaseId`, not
 `.[0].databaseId`, which prints `null` before the run exists.
 
 ### Afterwards
+
+Check the release from outside, as somebody who trusts none of this would.
+Download every published file into an empty folder and follow
+[verify.md](verify.md): the signature, every hash, the tag's signature and
+commit against `BUILD`, and the image's digest. Read the notes on the page
+too. Then delete the folder.
 
 Release notes say what an upgrader has to be told, and link
 `docs/policy-changes.md` when a rule set moved. `--notes-file` is read from the

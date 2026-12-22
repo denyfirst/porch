@@ -30,8 +30,9 @@ name: Build release artifacts
 # about whether the binaries correspond to the source, so the two have to be
 # done by different parties. The build happens here and the maintainer signs
 # the result rather than producing it: this workflow builds and cannot sign,
-# the maintainer signs and does not build, and compromising either alone
-# yields nothing.
+# the maintainer signs and does not build, and taking over this workflow
+# alone yields nothing. The maintainer's machine is the one that has to be
+# kept, and docs/releasing.md says why.
 #
 # # Why a draft release rather than an artifact
 #
