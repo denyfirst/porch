@@ -170,7 +170,13 @@ wrong() {
 	sed 's/^/      /' "${tmp}/out"
 	failed=1
 }
-has() { grep -qF -- "$1" "${tmp}/out"; }
+# What the output says, whatever the width it was written at: PowerShell
+# colours an error and breaks it into lines wherever its window would end.
+esc=$(printf '\033')
+has() {
+	sed "s/${esc}\[[0-9;]*m//g; s/^ *| //" "${tmp}/out" | tr -d ' \r\n' |
+		grep -qF -- "$(printf '%s' "$1" | tr -d ' ')"
+}
 ran_main() { [ -e "${tmp}/main-ran" ]; }
 signature="${repo}/dist/${tag}/SHA256SUMS.sig"
 
@@ -198,7 +204,7 @@ for hidden in page.log cmd_extra.go scratch/note web/dist/x.log; do
 		wrong "git status lists ${hidden}, so this shows nothing"
 	fi
 	run none
-	if [ "${status}" = 0 ] || ! has 'has changes before anything runs' || ! has '!! ' || has 'Checking the tag'; then
+	if [ "${status}" = 0 ] || ! has 'has changes before anything runs' || ! has "!! ${hidden%%/*}" || has 'Checking the tag'; then
 		wrong "${hidden}, which git hides, did not stop it before anything ran"
 	else
 		echo "ok    a file git hides stops it before anything runs: ${hidden}"
