@@ -2372,10 +2372,13 @@ and `internal/web/assets/app.js`
 *Enforced in:* `.github/workflows/build-release.yml`,
 `.github/workflows/reproduce.yml`, `scripts/release.ps1`, each with the tag's
 own `scripts/build.sh` and no other; `scripts/build.sh` (the Go and the modules
-`go.mod` names); every workflow (a runner named by its version)
+`go.mod` names, and none of the machine's own Go settings); every workflow (a
+runner named by its version)
 
 *Guarded by:* `TestABuildUsesOnlyWhatGoModNames`,
-`TestEveryRunnerIsNamedByItsVersion`
+`TestEveryRunnerIsNamedByItsVersion`, `TestAReleaseIsTriedWhereItIsSigned`,
+and `scripts/test-build.sh`, which CI runs on Linux and on Windows and whose
+two answers it compares
 
 ### S4 — A published release cannot be replaced by a workflow
 
@@ -2546,13 +2549,13 @@ install), `internal/web/assets/app.js` (`updateCommands`)
 of `.github/workflows/build-release.yml` and `.github/workflows/reproduce.yml`,
 which holds no token and is the only one that runs `main`'s code;
 `scripts/release.ps1`, which runs the tag's own copy from a checkout holding
-the tag and nothing else
+the tag and nothing else, not even a file git hides
 
 *Guarded by:* `TestTheTagIsCheckedInAJobWithNothingToTake`,
 `TestATagsCharactersAreCheckedBeforeItsPattern`,
 `TestOnlyTheTagsOwnFilesRunWhereTheKeyIs`,
-`TestTheReleaseChecksAreRunByCI`, `scripts/test-release-tag.sh` and
-`scripts/test-release-script.sh`
+`TestTheReleaseChecksAreRunByCI`, `TestAReleaseIsTriedWhereItIsSigned`,
+`scripts/test-release-tag.sh` and `scripts/test-release-script.sh`
 
 ---
 

@@ -208,9 +208,13 @@ func TestOnlyTheTagsOwnFilesRunWhereTheKeyIs(t *testing.T) {
 	}
 
 	// Files git does not track are built as readily as those it does, and
-	// `git diff` does not see them.
-	if !strings.Contains(script, "git status --porcelain --untracked-files=all") {
-		t.Error("release.ps1 does not see a file added to the checkout")
+	// `git diff` does not see them. Nor does `git status` say anything of one
+	// .gitignore hides, unless it is asked to.
+	if !strings.Contains(script, "git status --porcelain --untracked-files=all --ignored=matching)") {
+		t.Error("release.ps1 does not see every file added to the checkout")
+	}
+	if !strings.Contains(script, `-cnotmatch '^!! (dist/|dist-local/|NOTES\.md|\.vscode/|\.idea/)$'`) {
+		t.Error("release.ps1 passes over other files than the five it may")
 	}
 
 	// The comparison is not an option. The word is accepted because notes
@@ -220,15 +224,17 @@ func TestOnlyTheTagsOwnFilesRunWhereTheKeyIs(t *testing.T) {
 	}
 }
 
-// A build uses the Go and the modules go.mod names, whatever is installed.
+// A build uses the Go and the modules go.mod names, whatever is installed and
+// however the machine is set.
 //
 // Left to itself a newer Go builds with itself, and a go.work file, which
 // .gitignore hides from git status, points the build at other copies of the
-// modules. Either changes every byte.
+// modules. Either changes every byte. scripts/test-build.sh builds with these
+// and the machine's other settings in the way.
 func TestABuildUsesOnlyWhatGoModNames(t *testing.T) {
 	script := withoutComments(releaseFile(t, "scripts/build.sh"))
 	const toolchain = `GOTOOLCHAIN="go$(sed -n 's/^go //p' go.mod)"`
-	const export = "export GOTOOLCHAIN GOWORK=off"
+	const export = "export GOTOOLCHAIN GOENV=off GOWORK=off CGO_ENABLED=0"
 	set, exported, first := strings.Index(script, toolchain), strings.Index(script, export), strings.Index(script, "go build")
 	if set < 0 || exported < set || first < exported {
 		t.Error("build.sh builds before it settles which Go and which modules it builds with")
@@ -330,13 +336,58 @@ func TestTheReleaseChecksAreRunByCI(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(found) < 4 {
-		t.Fatalf("%d scripts test the release; there are four", len(found))
+	if len(found) < 5 {
+		t.Fatalf("%d scripts test the release; there are five", len(found))
 	}
-	ci := releaseFile(t, ".github/workflows/ci.yml")
+	code := ciJob(t, "build-command").code()
 	for _, path := range found {
-		if line := "          sh scripts/" + filepath.Base(path); !slices.Contains(ci, line) {
+		if !runsScript(code, filepath.Base(path)) {
 			t.Errorf("CI does not run %s", filepath.Base(path))
 		}
+	}
+}
+
+func ciJob(t *testing.T, name string) job {
+	t.Helper()
+	jobs := workflowJobs(t, ".github/workflows/ci.yml")
+	at := slices.IndexFunc(jobs, func(j job) bool { return j.name == name })
+	if at < 0 {
+		t.Fatalf("ci.yml has no job %s", name)
+	}
+	return jobs[at]
+}
+
+// runsScript says whether a job runs a script as a command of its own, whose
+// failure ends the step.
+func runsScript(code, name string) bool {
+	return regexp.MustCompile(`(?m)^ {10}sh scripts/` + regexp.QuoteMeta(name) + `( "\$\{RUNNER_TEMP\}/sums")?$`).MatchString(code)
+}
+
+// What signs a release is tried on Windows, where it is signed, and Windows
+// has to build the files Linux built.
+//
+// The maintainer signs only if a rebuild on Windows matches the workflow's
+// build on Linux, so a change that breaks either is one nobody can release.
+func TestAReleaseIsTriedWhereItIsSigned(t *testing.T) {
+	windows := ciJob(t, "release-windows")
+	code := windows.code()
+	if !regexp.MustCompile(`(?m)^ {4}runs-on: windows-\d+$`).MatchString(code) {
+		t.Error("the job that tries a release on Windows does not run there")
+	}
+	for _, script := range []string{"test-release-list.sh", "test-release-script.sh", "test-publish-block.sh", "test-build.sh"} {
+		if !runsScript(code, script) {
+			t.Errorf("%s is not run on Windows", script)
+		}
+	}
+	if !slices.Contains(windows.lines, "    needs: build-command") ||
+		!strings.Contains(code, "LINUX: ${{ needs.build-command.outputs.sums }}") ||
+		!strings.Contains(code, `if [ "${have}" != "${LINUX}" ]; then`) {
+		t.Error("what Windows builds is not compared with what Linux built")
+	}
+	if !strings.Contains(ciJob(t, "build-command").code(), `echo "sums=$(sha256sum < "${RUNNER_TEMP}/sums" | cut -d' ' -f1)" >> "${GITHUB_OUTPUT}"`) {
+		t.Error("the Linux build does not hand its list to the Windows one")
+	}
+	if regexp.MustCompile(`(?m)^\s*(- )?(if|continue-on-error):`).MatchString(code) {
+		t.Error("the Windows job runs only on a condition, or may fail without failing")
 	}
 }

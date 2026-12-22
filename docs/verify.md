@@ -322,6 +322,11 @@ supply chain here to audit beyond Go itself.
 
 ## What none of this covers
 
+Verification says the release is the maintainer's. It cannot say the
+maintainer's own machine was theirs that day. Whoever controls it while the
+release key is used can sign what they like, and the source of it would still
+be public and still rebuild, so reading that source is what is left.
+
 Verification confirms the file matches the source. It does not confirm the
 source is correct: a signed, reproducible build of subtly wrong grading rules
 is still wrong. The rules are in `internal/policy`, each with the document it
