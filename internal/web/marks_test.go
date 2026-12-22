@@ -59,6 +59,9 @@ func TestTheColourSwitchIsAMarkAndKeepsItsName(t *testing.T) {
 		// Set, and set on its own line: a name added behind a condition is a
 		// name a button may not have.
 		"\n    button.setAttribute(\"aria-label\",\n",
+		// The page follows the system until the switch is used, and the
+		// switch has to say so when the system changes under it.
+		`if (system && system.addEventListener) system.addEventListener("change", () => label(button));`,
 	} {
 		if !strings.Contains(src, want) {
 			t.Errorf("theme.js no longer carries %s", want)
