@@ -81,9 +81,10 @@ func TestTheReleaseProcedureIsWrittenDown(t *testing.T) {
 		for _, m := range regexp.MustCompile(`(?m)^\s*git tag -s (\S+)`).FindAllStringSubmatchIndex(block[1], -1) {
 			tagged++
 			tag := block[1][m[2]:m[3]]
-			if !strings.Contains(block[1][m[1]:], "\nif (\"$(git remote get-url --push origin)\" -notmatch '^\\S*[:/]denyfirst/porch(\\.git)?$') {\n") ||
+			if !strings.Contains(block[1][m[1]:], "\nif (\"$(git remote get-url --push --all origin)\" -notmatch '^(https://github\\.com/|git@github\\.com:|ssh://git@github\\.com/)denyfirst/porch(\\.git)?$') {\n") ||
+				!strings.Contains(block[1][m[1]:], "\n} elseif (\"$(git ls-remote origin refs/heads/main)\" -cne \"$(git rev-parse '"+tag+"^{commit}')`trefs/heads/main\") {\n") ||
 				!strings.Contains(block[1][m[1]:], "\n} else { git push origin "+tag+" }\n") {
-				t.Errorf("docs/releasing.md pushes %s wherever the window is", tag)
+				t.Errorf("docs/releasing.md pushes %s without asking where to, or what GitHub's main is on", tag)
 			}
 		}
 		for _, m := range regexp.MustCompile(`(?m)^powershell\.exe .*release\.ps1 -Tag (\S+)$`).FindAllStringSubmatchIndex(block[1], -1) {
