@@ -970,16 +970,16 @@ func TestEveryCheckOfThisReleaseNamesPorchsNamespace(t *testing.T) {
 			if earlier = strings.Index(body, "### Releases before v0.46.0"); earlier < 0 {
 				t.Fatal("docs/verify.md no longer says how to check a release before v0.46.0")
 			}
-			// The release its first commands name is one those commands can
-			// verify. They named v0.26.17 until 2026-12-22, which is signed in
-			// "file": followed as written, the guide refused a good release.
-			named := regexp.MustCompile(`(?m)^\$?V ?= ?"?(v[0-9.]+)"?$`).FindAllStringSubmatch(body, -1)
+			// It leaves the release for the reader to name, in both shells. It
+			// named v0.26.17 until 2026-12-22, which is signed in "file":
+			// followed as written, the guide refused a good release.
+			named := regexp.MustCompile(`(?m)^\$?V ?= ?"?(\S+?)"?$`).FindAllStringSubmatch(body, -1)
 			if len(named) != 2 {
-				t.Errorf("docs/verify.md names %d releases to check, one for each shell", len(named))
+				t.Errorf("docs/verify.md asks for the release %d times, once for each shell", len(named))
 			}
 			for _, m := range named {
-				if updates.Namespace(m[1]) != ns {
-					t.Errorf("docs/verify.md checks %s in %s, which it is not signed in", m[1], ns)
+				if m[1] != "vX.Y.Z" {
+					t.Errorf("docs/verify.md names %s, which the next release makes the wrong one", m[1])
 				}
 			}
 		}
