@@ -2453,9 +2453,8 @@ lets only an administrator create such a tag, and immutable releases
 *Guarded by:* `TestTheSignatureUploadedIsTheOneMadeForThatTag`,
 `TestTheReleaseProcedureIsWrittenDown`,
 `TestTheDocumentedInvocationIsTheOneThatWorks`,
-`TestEveryRunCommandNamesItsRun`, `scripts/test-publish-block.sh` and
-`scripts/test-tag-push.sh`, which run the block that publishes and the
-statements that push a tag
+`TestEveryRunCommandNamesItsRun`, and `scripts/test-publish-block.sh`, which
+runs the block that publishes
 
 ### S14 — A gate goes red for its own subject, and for nothing else
 
