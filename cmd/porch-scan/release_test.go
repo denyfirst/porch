@@ -70,6 +70,34 @@ func TestTheReleaseProcedureIsWrittenDown(t *testing.T) {
 		}
 	}
 
+	// A tag is made only in this repository, and signed for only in a folder
+	// that holds it and nothing else. On 2026-12-22 the first candidate cut by
+	// this page was pushed to another product, whose window it was pasted in,
+	// and the second was refused for the old builds the maintainer's own
+	// folder had gathered.
+	tagged := 0
+	for _, block := range regexp.MustCompile("(?s)```powershell\n(.*?)```").FindAllStringSubmatch(page, -1) {
+		for _, m := range regexp.MustCompile(`(?m)^\s*git tag -s (\S+)`).FindAllStringSubmatchIndex(block[1], -1) {
+			tagged++
+			if !strings.HasSuffix(block[1][:m[0]], "if ((git remote get-url origin) -match 'denyfirst/porch(\\.git)?$') {\n") {
+				t.Errorf("docs/releasing.md makes %s wherever the window is", block[1][m[2]:m[3]])
+			}
+		}
+		for _, m := range regexp.MustCompile(`(?m)^powershell\.exe .*release\.ps1 -Tag (\S+)$`).FindAllStringSubmatchIndex(block[1], -1) {
+			tag := block[1][m[2]:m[3]]
+			own := "git worktree add --detach ..\\porch-release " + tag + "\nSet-Location ..\\porch-release\n"
+			if strings.TrimSpace(block[1][:m[0]]) != "" && !strings.HasSuffix(block[1][:m[0]], own) {
+				t.Errorf("docs/releasing.md signs %s outside a folder of its own", tag)
+			}
+		}
+	}
+	if tagged != 2 {
+		t.Errorf("docs/releasing.md makes %d tags, for the dry run and for the release", tagged)
+	}
+	if n := strings.Count(page, "git worktree remove ..\\porch-release"); n != 2 {
+		t.Errorf("docs/releasing.md removes the folder it signs in %d times, once for each it makes", n)
+	}
+
 	// The notes go on before the release is published: the draft's own text
 	// says it is unsigned, and v0.24.0 and v0.25.0 were both published saying so.
 	notes := strings.Index(page, "gh release edit v0.2.0 --notes-file NOTES.md")
