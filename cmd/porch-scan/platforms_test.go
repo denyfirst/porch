@@ -282,6 +282,51 @@ func TestTheWatchLooksEveryNight(t *testing.T) {
 	}
 }
 
+// The watch reads the newest release too, which is what people run. Main is
+// green once a fixed module or a fixed Go is on it, and until a release follows
+// everybody who runs one still has the fault. It is read by its tag, with the Go
+// it was built with, every night, and a finding says that a release has to
+// follow (asked for by Rootwell's review of 2026-12-22).
+func TestTheWatchReadsTheNewestReleaseToo(t *testing.T) {
+	body, err := os.ReadFile("../../.github/workflows/security-watch.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	watch := string(body)
+	at := strings.Index(watch, "\n  release:\n    name: Known vulnerabilities in the newest release\n")
+	next := strings.Index(watch, "\n  toolchain:\n")
+	if at < 0 || next < at {
+		t.Fatal("security-watch.yml has no job that reads the newest release")
+	}
+	job := watch[at:next]
+	night := regexp.MustCompile(`(?m)^    if: github\.event\.schedule != '([^']+)'$`)
+	mains := strings.Index(watch, "\n  vulnerabilities:\n")
+	if mains < 0 || mains > at {
+		t.Fatal("security-watch.yml has no job that reads main before the one that reads the release")
+	}
+	of, release := night.FindString(watch[mains:at]), night.FindString(job)
+	if of == "" || of != release {
+		t.Errorf("the release is read on another schedule than main: %q and %q", release, of)
+	}
+	for _, step := range []struct{ text, why string }{
+		{`releases/latest" --jq .tag_name)"`, "the newest release is the one GitHub names, not a draft and not a candidate"},
+		{`grep -Eqx 'v[0-9]+\.[0-9]+\.[0-9]+'; then`, "only a release's name is taken, and never a candidate's"},
+		{`git checkout -q --detach "refs/tags/${tag}"`, "what is read is the release's own source"},
+		{`toolchain="$(go env GOVERSION)"`, "it is read with the Go the release was built with"},
+		{`govulncheck" ./... || status=$?`, "the job keeps govulncheck's exit code"},
+		{`if [ "${status}" -eq 3 ]; then`, "exit code 3 is the one that means a finding"},
+		{`exit "${status}"`, "the job fails either way"},
+		{"release has to follow", "a finding says what is owed"},
+	} {
+		if !strings.Contains(job, step.text) {
+			t.Errorf("the job that reads the newest release no longer has %q: %s", step.text, step.why)
+		}
+	}
+	if strings.Contains(job, "GITHUB_REF_NAME") || strings.Contains(job, "continue-on-error") {
+		t.Error("the job that reads the newest release reads something else, or may fail without anybody seeing it")
+	}
+}
+
 // The watch says a vulnerability is reachable only when one was found.
 //
 // govulncheck exits 3 for a finding and 1 when it could not look: a toolchain

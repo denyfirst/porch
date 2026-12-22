@@ -16,8 +16,8 @@ name: Security watch
 on:
   schedule:
     # Off the hour, when GitHub's scheduler is less busy and jobs are less
-    # likely to queue. Each job names the schedule it does not run on, so both
-    # run when the workflow is started by hand.
+    # likely to queue. Each job names the schedule it does not run on, so all
+    # of them run when the workflow is started by hand.
     - cron: "11 4 * * *"
     - cron: "23 6 * * 1"
   workflow_dispatch:
@@ -83,6 +83,74 @@ jobs:
           echo "hit is a real path rather than a version-range guess. Raise the"
           echo "go directive in go.mod to the fixed release and open a pull"
           echo "request; the check on that pull request confirms the fix."
+  # The same question about the newest release, which is what a server runs.
+  #
+  # The job above reads main. When main has moved to a fixed module or a fixed
+  # Go and no release has followed, it is green every night, and everybody who
+  # runs the release still has the fault. So the release is checked out by its
+  # tag and read with the Go it was built with, the one its go.mod names.
+  release:
+    name: Known vulnerabilities in the newest release
+    if: github.event.schedule != '23 6 * * 1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+
+    steps:
+      - name: Check out the newest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="$(gh api "repos/${GITHUB_REPOSITORY}/releases/latest" --jq .tag_name)"
+          # A release's name, before it goes into a refspec: its characters
+          # first, since grep reads line by line and takes a name with a line
+          # break in it on its first line alone.
+          case "${tag}" in
+            '' | *[!A-Za-z0-9.-]*)
+              echo "::error::A release tag holds only letters, digits, dots and hyphens."
+              exit 1
+              ;;
+          esac
+          if ! printf '%s' "${tag}" | grep -Eqx 'v[0-9]+\.[0-9]+\.[0-9]+'; then
+            echo "::error::'${tag}' is not vX.Y.Z."
+            exit 1
+          fi
+          git init -q
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch -q --depth 1 origin "+refs/tags/${tag}:refs/tags/${tag}"
+          git checkout -q --detach "refs/tags/${tag}"
+          echo "Reading ${tag}, commit $(git rev-parse HEAD), $(sed -n 's/^go /Go /p' go.mod)."
+
+      - name: Run govulncheck on it
+        id: govulncheck
+        run: |
+          toolchain="$(go env GOVERSION)"
+          GOTOOLCHAIN="${toolchain:?the toolchain go.mod names could not be fetched}" go install golang.org/x/vuln/cmd/govulncheck@v1.8.0
+
+          status=0
+          "$(go env GOPATH)/bin/govulncheck" ./... || status=$?
+          if [ "${status}" -eq 3 ]; then
+            echo "found=true" >> "${GITHUB_OUTPUT}"
+          fi
+          exit "${status}"
+
+      - name: Explain a failure to look
+        if: failure() && steps.govulncheck.outputs.found != 'true'
+        run: |
+          echo "The newest release was not read: its name, its source, the toolchain,"
+          echo "the tool or the vulnerability database could not be had. The error is"
+          echo "in the steps above. Re-run the workflow; tonight's question is still"
+          echo "unanswered until it passes."
+
+      - name: Explain a failure
+        if: failure() && steps.govulncheck.outputs.found == 'true'
+        run: |
+          echo "A vulnerability is reachable in the newest release, which is what"
+          echo "people run. If the job above is green, main is fixed already and a"
+          echo "release has to follow. If it is red as well, fix main first."
+
   # Whether go.mod names the newest release of a supported Go line.
   #
   # The job above asks whether a known vulnerability is reachable. This one
