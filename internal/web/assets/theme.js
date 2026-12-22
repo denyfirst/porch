@@ -138,6 +138,12 @@
     button.hidden = false;
     label(button);
 
+    // The page follows the system until the switch is used, so when the
+    // system changes the mark is drawn again, or it would offer the scheme
+    // that is already showing.
+    const system = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)");
+    if (system && system.addEventListener) system.addEventListener("change", () => label(button));
+
     button.addEventListener("click", () => {
       const next = current() === "dark" ? "light" : "dark";
       root.dataset.theme = next;
