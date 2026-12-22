@@ -2395,7 +2395,7 @@ two answers it compares
 *Guarded by:* `TestEveryAnalysisToolIsBuiltByTheModulesToolchain`,
 `TestEveryGovulncheckIsTheSameOne`,
 `TestTheWatchSaysAVulnerabilityOnlyWhenOneWasFound`,
-`TestTheToolchainIsWatchedWeekly`
+`TestTheWatchLooksEveryNight`, `TestTheToolchainIsWatchedWeekly`
 
 ### S6 — What reaches `main` is what was signed
 

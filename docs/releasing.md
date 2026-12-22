@@ -111,10 +111,10 @@ two release workflows:
 git checkout main
 git pull
 git tag -s v0.2.0-rc1 -m "Dry run of the release procedure. Not a release."
-if ("$(git remote get-url --push origin)" -notmatch '^\S*[:/]denyfirst/porch(\.git)?$') {
+if ("$(git remote get-url --push --all origin)" -notmatch '^(https://github\.com/|git@github\.com:|ssh://git@github\.com/)denyfirst/porch(\.git)?$') {
 Write-Host "STOP: this is not porch's repository; nothing was pushed. Take the tag away here: git tag -d v0.2.0-rc1"
-} elseif ("$(git rev-parse 'v0.2.0-rc1^{commit}')" -cne "$(git rev-parse main)") {
-Write-Host 'STOP: v0.2.0-rc1 is not on the commit main is on; nothing was pushed'
+} elseif ("$(git ls-remote origin refs/heads/main)" -cne "$(git rev-parse 'v0.2.0-rc1^{commit}')`trefs/heads/main") {
+Write-Host "STOP: v0.2.0-rc1 is not on the commit GitHub's main is on; nothing was pushed. Take the tag away here: git tag -d v0.2.0-rc1"
 } else { git push origin v0.2.0-rc1 }
 do { Start-Sleep 5; $id = gh run list --workflow=build-release.yml --limit 1 --branch v0.2.0-rc1 --json databaseId --jq '.[].databaseId' } until ($id)
 gh run watch $id
@@ -162,14 +162,15 @@ Select-String -Path docs\policy-changes.md -Pattern 'Unreleased' -CaseSensitive
 
 git tag -s v0.2.0 -m "porch v0.2.0"
 
-# Pushed only from this repository, and only on the commit just read.
+# Pushed only to this repository, and only on the commit GitHub's main is on
+# at that moment.
 # An existing tag means either that this version is already released or that
 # something older than you think is about to be published. Both are a stop:
 # cut the next number.
-if ("$(git remote get-url --push origin)" -notmatch '^\S*[:/]denyfirst/porch(\.git)?$') {
+if ("$(git remote get-url --push --all origin)" -notmatch '^(https://github\.com/|git@github\.com:|ssh://git@github\.com/)denyfirst/porch(\.git)?$') {
 Write-Host "STOP: this is not porch's repository; nothing was pushed. Take the tag away here: git tag -d v0.2.0"
-} elseif ("$(git rev-parse 'v0.2.0^{commit}')" -cne "$(git rev-parse main)") {
-Write-Host 'STOP: v0.2.0 is not on the commit main is on; nothing was pushed'
+} elseif ("$(git ls-remote origin refs/heads/main)" -cne "$(git rev-parse 'v0.2.0^{commit}')`trefs/heads/main") {
+Write-Host "STOP: v0.2.0 is not on the commit GitHub's main is on; nothing was pushed. Take the tag away here: git tag -d v0.2.0"
 } else { git push origin v0.2.0 }
 do { Start-Sleep 5; $id = gh run list --workflow=build-release.yml --limit 1 --branch v0.2.0 --json databaseId --jq '.[].databaseId' } until ($id)
 gh run watch $id
@@ -178,10 +179,14 @@ gh run watch $id
 The push looks at the repository and the commit itself: a line to read is
 easily passed over, and a pushed tag stays for ever. On 2026-12-22 a candidate
 for Porch became one of porch-action's, because the window was in that
-folder. After a `STOP`, end the wait for a build with Ctrl+C. The quotes
-around `"$(...)"` stay: without them a folder with no address gives PowerShell
-nothing to compare, and the push goes on. CI runs both statements
-(`scripts/test-tag-push.sh`).
+folder. It names GitHub, and reads every address the remote has, because a
+push goes to each. It asks GitHub for `main` and not this folder: a commit made
+on the `main` here by mistake is on no branch of GitHub, and `git pull` does
+not say so. After a `STOP`, end the wait for a build with
+Ctrl+C. The quotes around `"$(...)"` stay: without them a folder with no
+address gives PowerShell nothing to compare, and the push goes on. The `` `t ``
+is the tab `git ls-remote` prints between a commit and its name. CI runs both
+statements (`scripts/test-tag-push.sh`).
 
 Always give `gh run watch` the run's id; without one it opens a menu. A run
 that lists its job and no steps is waiting in GitHub's queue for a machine,
