@@ -7,7 +7,8 @@
 #   - it checks the tag with the tag's own check, and runs nothing the
 #     default branch holds, not even a copy of the check that would pass;
 #   - a file changed or added in the checkout stops it before anything runs,
-#     and one added while it runs stops it before the rebuild;
+#     one that .gitignore hides as well, and one added while it runs stops it
+#     before the rebuild; what the release itself leaves there does not;
 #   - a draft whose list leaves a file out, or that the tag does not build,
 #     is not signed, with or without -Compare;
 #   - a draft that matches is rebuilt, compared and signed for Porch's
@@ -72,7 +73,7 @@ done
 EOF
 printf 'maintainer@example.invalid namespaces="git" %s\n' "$(cut -d' ' -f1,2 "${tmp}/maintainer.pub")" >.github/commit-signers
 printf 'releases@denyfirst.dev namespaces="%s" %s\n' "${namespace}" "$(cut -d' ' -f1,2 "${tmp}/release.pub")" >.allowed_signers
-printf '/dist/\n/dist-local/\n' >.gitignore
+printf '/dist/\n/dist-local/\n/NOTES.md\n.vscode/\n*_rsa\n*.log\n/scratch/\n' >.gitignore
 git add scripts .github .allowed_signers .gitignore
 git commit -q -m 'the release'
 git -c user.signingkey="${tmp}/maintainer" tag -s -m "${tag}" "${tag}"
@@ -187,6 +188,24 @@ else
 fi
 rm stray.go
 
+# git status says nothing of a file .gitignore hides, or one a machine's own
+# exclude list does. The build reads both.
+printf '*_extra.go\n' >>.git/info/exclude
+for hidden in page.log cmd_extra.go scratch/note web/dist/x.log; do
+	mkdir -p "$(dirname "${hidden}")"
+	: >"${hidden}"
+	if [ -n "$(git status --porcelain --untracked-files=all)" ]; then
+		wrong "git status lists ${hidden}, so this shows nothing"
+	fi
+	run none
+	if [ "${status}" = 0 ] || ! has 'has changes before anything runs' || ! has '!! ' || has 'Checking the tag'; then
+		wrong "${hidden}, which git hides, did not stop it before anything ran"
+	else
+		echo "ok    a file git hides stops it before anything runs: ${hidden}"
+	fi
+	rm -r "${hidden%%/*}"
+done
+
 printf '# changed\n' >>.gitignore
 run none
 if [ "${status}" = 0 ] || ! has 'has changes before anything runs' || has 'Checking the tag'; then
@@ -238,9 +257,17 @@ verifies() { # $1 the namespace
 		-s "${signature}" <"${repo}/dist/${tag}/SHA256SUMS" >"${tmp}/out" 2>&1
 }
 printf 'releases@denyfirst.dev %s\n' "$(cut -d' ' -f1,2 "${tmp}/release.pub")" >"${tmp}/any"
+# What an earlier run, the publishing step and an editor leave is no change.
+mkdir -p dist/v0.0.1 dist-local .vscode
+: >dist/v0.0.1/left
+: >dist-local/left
+: >.vscode/settings.json
+printf 'What changed\n' >NOTES.md
 run good
 if [ "${status}" != 0 ] || ! has '6 identical, 0 different' || ! has 'Signed.' || [ ! -f "${signature}" ]; then
 	wrong 'a draft that matches was not rebuilt, compared and signed'
+elif [ ! -f NOTES.md ]; then
+	wrong "it removed the maintainer's notes"
 elif ran_main; then
 	wrong "it ran the default branch's copy of the check"
 elif ! verifies "${namespace}"; then
