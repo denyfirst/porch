@@ -27,7 +27,7 @@ concurrency:
 jobs:
   vulnerabilities:
     name: Known vulnerabilities
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
       contents: read
@@ -92,7 +92,7 @@ jobs:
   # of the two questions failed.
   toolchain:
     name: The toolchain is current
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       contents: read

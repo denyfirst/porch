@@ -25,17 +25,18 @@ record of what was released.
 
 ```sh
 # The release you are checking, as its tag. Every command below reads it.
-V=v0.26.17
+V=v0.49.3
 
-# The public key that signs releases, from this repository.
-curl -fsSLO https://raw.githubusercontent.com/denyfirst/porch/main/.allowed_signers
+# The public key that signs releases, written out rather than fetched: a key
+# fetched from GitHub comes from the same place as the release.
+echo 'releases@denyfirst.dev namespaces="porch-release@denyfirst.dev" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDD7Ie9zRf76RynH052/Abkv5k2nzosQd2DihyQMixVR' > allowed_signers
 
 # The list and its signature, from the release.
 curl -fsSLO "https://github.com/denyfirst/porch/releases/download/${V}/SHA256SUMS"
 curl -fsSLO "https://github.com/denyfirst/porch/releases/download/${V}/SHA256SUMS.sig"
 
 ssh-keygen -Y verify \
-  -f .allowed_signers \
+  -f allowed_signers \
   -I releases@denyfirst.dev \
   -n porch-release@denyfirst.dev \
   -s SHA256SUMS.sig \
@@ -72,15 +73,14 @@ and never install what did not verify.
 
 ### Releases before v0.46.0
 
-They are signed in `file`, and the key file on `main` no longer verifies that
-namespace. Take the key file from the release's own tag, which names the same
-key, and check in `file`:
+They are signed in `file`, which the line above does not trust the key for.
+Write the same key out for that namespace, and check in it:
 
 ```sh
-curl -fsSL -o .allowed_signers "https://raw.githubusercontent.com/denyfirst/porch/${V}/.allowed_signers"
+echo 'releases@denyfirst.dev namespaces="file" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDD7Ie9zRf76RynH052/Abkv5k2nzosQd2DihyQMixVR' > allowed_signers
 
 ssh-keygen -Y verify \
-  -f .allowed_signers \
+  -f allowed_signers \
   -I releases@denyfirst.dev \
   -n file \
   -s SHA256SUMS.sig \
@@ -97,6 +97,11 @@ checked exactly as above, and rebuilt from its tag as below. None is offered
 for download.
 
 ### About the key
+
+The same key is in `.allowed_signers` in this repository, on
+[the Porch page](https://porch.denyfirst.dev/) and compiled into every
+installation, which checks a newer release with it. Compare the fingerprint
+printed above with one that did not come from where the release did.
 
 The signing key is not the key used to push to GitHub. They are separate so
 that losing one does not cost the other, and so that compromising the GitHub
@@ -145,7 +150,7 @@ anonymously and fails unless every byte is the one the release signed.
 On Windows:
 
 ```powershell
-$V = "v0.26.17"
+$V = "v0.49.3"
 (Get-FileHash -Algorithm SHA256 ".\porch-scan_${V}_windows_amd64.exe").Hash.ToLower()
 ```
 
@@ -187,10 +192,9 @@ There is now one copy of the build command, in `scripts/build.sh`, used by the
 release workflow, by the reproduction workflow, by the signing script and by
 the instructions below. CI fails if a second one appears.
 
-**v0.1.0 is the exception.** It was cut before the script existed and before
-`BUILD` recorded which script ran, so neither of the two checks below has
-anything to compare against. Read *If the tag predates the build record* before
-following these steps against it. Every later release has both.
+**v0.1.0 is the exception.** It was cut before the script existed. Read *If the
+tag predates the build record* instead of following these steps against it.
+Every later release has both.
 
 ```sh
 git clone https://github.com/denyfirst/porch
@@ -226,48 +230,31 @@ the command, which is the thing that just went wrong.
 
 ### If the tag predates the build record
 
-v0.1.0 was cut before `scripts/build.sh` existed and before `BUILD` carried a
-`buildscript` line. Both gaps are real, neither can be fixed after the fact,
-and the second is the one that matters: without it there is no record of what
-procedure produced those binaries.
-
-`reproduce.yml` refuses rather than guessing. Dispatched against v0.1.0 on
-2026-08-20 — the first time it had ever been run — it fell back to the default
-branch's script, found nothing in `BUILD` to check that script against, and
-stopped:
-
-```
-the tag predates scripts/build.sh; falling back to the default branch
-buildscript d004b43de04d4220f4d5608d6273786b47f121688e28cc63b7341cb08b8e880b
-error: The BUILD record names no build script, so this reproduction cannot say
-which procedure produced the release. Releases from before that field existed
-have to be checked by hand.
-```
-
-That is the workflow working, not failing. A reproduction that cannot say which
-procedure it reproduced proves nothing, and reporting a match on that basis
-would be worse than reporting nothing at all.
-
-What remains for v0.1.0 is a hand check with its limit stated:
+v0.1.0 was cut before `scripts/build.sh` existed, so there is no script to run
+or to compare, and `reproduce.yml` stops rather than guess. Its `BUILD` names
+the Go version and, on the `flags` line, every flag, which is enough to check
+it by hand. The two programs were called `denyfirst-scan` and `denyfirstd`
+then:
 
 ```sh
-cat /path/to/downloaded/BUILD   # match the toolchain line
-go version
+git checkout v0.1.0
 
-git fetch origin main
-git checkout origin/main -- scripts/build.sh
-bash scripts/build.sh v0.1.0 dist
-sha256sum dist/porch-scan_v0.1.0_linux_amd64
+# The Go version and the flags. BUILD is not on v0.1.0's signed list, so it
+# proves nothing itself: what counts is the hash at the end.
+cat /path/to/downloaded/BUILD
+
+export CGO_ENABLED=0 GOWORK=off GOOS=linux GOARCH=amd64 GOTOOLCHAIN=go1.25.13
+go build FLAGS -o denyfirst-scan ./cmd/denyfirst-scan   # FLAGS: BUILD's line, as it stands
+sha256sum denyfirst-scan
 ```
 
-A match means the source and today's procedure produce that binary, which is
-worth something. A mismatch means nothing either way: the procedure that built
-v0.1.0 was never recorded, so a difference is as likely to be a flag that
-changed since as a binary that was tampered with. That is the whole reason the
-`buildscript` field exists, and the reason it cannot help here.
+The hash is the one v0.1.0's signed `SHA256SUMS` has. Checked on 2026-12-22
+for `denyfirst-scan` on linux/amd64 and `denyfirstd` on linux/arm64. Until
+then this page said no such check was possible, and gave commands that did not
+run on that tag.
 
-Every tag from here on carries its own script and its own `buildscript` line,
-and for those the reproduction is decisive.
+Every tag since carries its own script and its own `buildscript` line, and for
+those the reproduction is decisive.
 
 `BUILD` is itself listed inside `SHA256SUMS`, so the signature checked above
 covers it. That ordering is deliberate. While the provenance record sat outside
@@ -277,8 +264,6 @@ explanation for why it no longer matched.
 The `Reproduce` workflow in this repository does this automatically after every
 release, on a GitHub runner. Its result is public, so the check exists whether
 or not anyone runs it by hand.
-
----
 
 ---
 

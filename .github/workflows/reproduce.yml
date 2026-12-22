@@ -40,9 +40,57 @@ on:
 permissions: {}
 
 jobs:
+  # The same check build-release.yml and release.ps1 make, said again in
+  # public once the release is out: the tag is signed by a key in the default
+  # branch's .github/commit-signers, carries its own name, and is on the
+  # default branch. The default branch's copy of the check, never the tag's
+  # own, in a job that holds no token and shares nothing with the rebuild but
+  # its answer: inside the rebuild, code a commit to the default branch brought
+  # could change what the reproduction built and compared (S20).
+  tag:
+    name: Check the release tag
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions: {}
+    outputs:
+      commit: ${{ steps.check.outputs.commit }}
+
+    env:
+      TAG: ${{ inputs.tag || github.event.release.tag_name }}
+
+    steps:
+      - name: Check that the tag is a signed release tag on the default branch
+        id: check
+        run: |
+          set -euo pipefail
+          # A release's name, before it goes into a refspec. Its characters
+          # first: grep matches line by line, so a name with a line break in
+          # it would pass on its first line alone.
+          case "${TAG}" in
+          '' | *[!A-Za-z0-9.-]*)
+            echo "::error::A release tag holds only letters, digits, dots and hyphens." >&2
+            exit 1
+            ;;
+          esac
+          if ! printf '%s' "${TAG}" | grep -Eqx 'v[0-9]+\.[0-9]+\.[0-9]+(-rc[0-9]+)?'; then
+            echo "::error::'${TAG}' is neither vX.Y.Z nor vX.Y.Z-rcN." >&2
+            exit 1
+          fi
+          git init -q
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          # The tag itself, so its signature can be read, and the default
+          # branch with its history, for its signers and to find the tag in it.
+          git fetch -q --no-tags origin "+refs/tags/${TAG}:refs/tags/${TAG}" \
+            "+refs/heads/main:refs/remotes/origin/main"
+          git show refs/remotes/origin/main:scripts/check-release-tag.sh >"${RUNNER_TEMP}/check-release-tag.sh"
+          sh "${RUNNER_TEMP}/check-release-tag.sh" "${TAG}" refs/remotes/origin/main
+          # The commit this answer is about, for the job that works on it.
+          printf 'commit=%s\n' "$(git rev-parse "refs/tags/${TAG}^{commit}")" >>"${GITHUB_OUTPUT}"
+
   reproduce:
     name: Reproduce the release
-    runs-on: ubuntu-latest
+    needs: tag
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
       contents: read
@@ -52,22 +100,61 @@ jobs:
 
     steps:
       - name: Check out the tagged source
+        env:
+          CHECKED: ${{ needs.tag.outputs.commit }}
         run: |
           set -euo pipefail
+          # A release's name, before it goes into a refspec. The tag job has
+          # checked it; this job does not lean on another for what reaches
+          # its commands.
+          case "${TAG}" in
+          '' | *[!A-Za-z0-9.-]*)
+            echo "::error::A release tag holds only letters, digits, dots and hyphens." >&2
+            exit 1
+            ;;
+          esac
+          if ! printf '%s' "${TAG}" | grep -Eqx 'v[0-9]+\.[0-9]+\.[0-9]+(-rc[0-9]+)?'; then
+            echo "::error::'${TAG}' is neither vX.Y.Z nor vX.Y.Z-rcN." >&2
+            exit 1
+          fi
           git init -q
           git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
-          git fetch -q --depth 1 origin "refs/tags/${TAG}"
-          git checkout -q FETCH_HEAD
+          git fetch -q --depth 1 origin "+refs/tags/${TAG}:refs/tags/${TAG}"
+          git checkout -q --detach "refs/tags/${TAG}"
           echo "commit $(git rev-parse HEAD)"
+          # The commit the tag job checked, and no other. The tag is read
+          # again here; one that moved in between is not reproduced.
+          if [ "$(git rev-parse HEAD)" != "${CHECKED}" ]; then
+            echo "::error::${TAG} is not on the commit the tag job checked." >&2
+            exit 1
+          fi
+          # Exactly the toolchain go.mod names, fetched into the module cache
+          # where the runner has another, for this and for what BUILD records.
+          # Left to itself a runner whose own Go is newer uses that.
+          echo "GOTOOLCHAIN=go$(sed -n 's/^go //p' go.mod)" >> "$GITHUB_ENV"
 
-      - name: Fetch the published checksums and build record
+      # Every file of the release, not only the list: a list is a claim about
+      # files, and the files are what a user downloads. Each has to be on it
+      # once, with its hash, and nothing else may be there unlisted. Until
+      # 2026-12-22 only the list and BUILD were fetched, so a file added to a
+      # release and left off the list was never looked at.
+      #
+      # The tag's own copy of the check, which the tag job has shown to be the
+      # maintainer's, so it names the files that tag's build makes. Releases
+      # to v0.49.3 predate it, and are held to their list alone.
+      - name: Fetch the published release and check every file against its list
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           mkdir -p published
-          gh release download "${TAG}" --pattern SHA256SUMS --dir published --clobber
-          gh release download "${TAG}" --pattern BUILD --dir published --clobber
+          gh release download "${TAG}" --dir published --clobber
+          if [ -f scripts/check-release-list.sh ]; then
+            sh scripts/check-release-list.sh published "${TAG}"
+          else
+            echo "${TAG} predates scripts/check-release-list.sh"
+            (cd published && sha256sum --strict -c SHA256SUMS)
+          fi
 
           echo "── how the release was built ──"
           cat published/BUILD
@@ -76,30 +163,22 @@ jobs:
         run: |
           set -euo pipefail
 
-          # The tag's own script when it has one, and the default branch only
-          # when the tag predates it: the script was introduced after v0.1.0
-          # was cut, and that release would otherwise be unreproducible for
-          # ever.
+          # The tag's own script, and only that. v0.1.0 was cut before there
+          # was one, and docs/verify.md says how it is checked by hand.
           #
-          # Then the part that makes any of this mean something. Whichever
-          # copy is used, its hash has to equal the one recorded when the
-          # release was built. Without that check this workflow reproduces a
-          # build using whatever procedure is current, so somebody who can
-          # move the default branch changes what is built AND what it is
-          # compared against, and the reproduction agrees with itself while
-          # agreeing with nothing a reader can verify.
+          # Then the part that makes any of this mean something: its hash has
+          # to equal the one recorded when the release was built. Without that
+          # check this workflow reproduces a build using whatever procedure is
+          # current, so somebody who can move the repository changes what is
+          # built AND what it is compared against, and the reproduction agrees
+          # with itself while agreeing with nothing a reader can verify.
           #
           # A build command is not source, but it decides the bytes, and a
           # check that cannot tell a changed procedure from a changed binary
           # is not a check.
-          if [ -f scripts/build.sh ]; then
-            echo "using scripts/build.sh from the tag"
-          else
-            echo "the tag predates scripts/build.sh; falling back to the default branch"
-            mkdir -p scripts
-            curl -fsSL \
-              "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/main/scripts/build.sh" \
-              -o scripts/build.sh
+          if [ ! -f scripts/build.sh ]; then
+            echo "::error::${TAG} has no scripts/build.sh, so nothing says how it was built." >&2
+            exit 1
           fi
           chmod +x scripts/build.sh
 
@@ -127,8 +206,6 @@ jobs:
           fi
 
       - name: Check that the release is actually signed
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
 
@@ -142,11 +219,14 @@ jobs:
           #
           # It is checked against the tag's own .allowed_signers, which is the
           # file a reader checking out that tag would use, and the step below
-          # then requires that file to be the one on the default branch, which
-          # is the file verify.md tells a reader to fetch. Either alone can be
-          # moved by whoever can write to this repository; disagreeing is the
-          # thing worth catching.
-          gh release download "${TAG}" --pattern SHA256SUMS.sig --dir published --clobber
+          # then requires that file to be the one on the default branch, whose
+          # key verify.md writes out for a reader. Either alone can be moved by
+          # whoever can write to this repository; disagreeing is the thing
+          # worth catching. The signature came down with every other file.
+          if [ ! -f published/SHA256SUMS.sig ]; then
+            echo "::error::${TAG} is published without SHA256SUMS.sig." >&2
+            exit 1
+          fi
 
           ssh-keygen -Y verify \
             -f .allowed_signers \
@@ -165,8 +245,8 @@ jobs:
 
           if ! diff -u .allowed_signers /tmp/allowed_signers.main; then
             echo "::error::This tag trusts a different set of release keys from the default branch." >&2
-            echo "A reader following docs/verify.md fetches the default branch's copy, so the two" >&2
-            echo "have to agree or the signature that verified above is not the one they check." >&2
+            echo "docs/verify.md writes out the default branch's key, so the two have to agree or" >&2
+            echo "the signature that verified above is not the one a reader checks." >&2
             exit 1
           fi
 

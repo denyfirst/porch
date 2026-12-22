@@ -1,6 +1,10 @@
-# Build output
+# Build output, and what cutting a release leaves in the checkout.
+# release.ps1 signs only a checkout with nothing added to it, and these are
+# its own and the maintainer's (docs/releasing.md); the build reads none.
 /denyfirst
 /dist/
+/dist-local/
+/NOTES.md
 /bin/
 *.exe
 *.test
