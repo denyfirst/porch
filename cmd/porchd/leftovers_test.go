@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -39,6 +40,13 @@ while [ $# -gt 0 ]; do
   shift
 done
 [ -n "$out" ] || out="${url##*/}"
+# A connection that drops: half a file, and an error.
+echo "$url" >> "$PORCH_TEST_ASKED"
+if [ "$(grep -cxF -- "$url" "$PORCH_TEST_ASKED")" -le "$PORCH_TEST_DROPS" ]; then
+  printf 'half of ' > "$out"
+  echo 'curl: (56) the connection was dropped' >&2
+  exit 56
+fi
 v=$(printf '%s\n' "$url" | sed -n 's#.*/download/\([^/]*\)/.*#\1#p')
 case "$url" in
   */SHA256SUMS)
@@ -61,7 +69,8 @@ echo 'Could not verify signature.' >&2
 exit 255`,
 	"sha256sum": `[ -f docker-compose.yml ] && { echo 'docker-compose.yml: OK'; exit 0; }
 exit 1`,
-	"sudo": `exec "$@"`,
+	"sudo":  `exec "$@"`,
+	"sleep": `echo "slept $*" >> "$PORCH_TEST_ASKED"`,
 	"docker": `echo "docker $*" >> "$PORCH_TEST_DOCKER"
 [ "$*" = "compose up -d" ] && [ "$PORCH_TEST_UP" = fails ] && exit 1
 exit 0`,
@@ -71,6 +80,8 @@ type guideRun struct {
 	signature string // "good" or anything else
 	up        string // "fails", or anything else for a start that works
 	list      string // "", Porch's; or other-product, longer-name, twice
+	drops     int    // how many times each download fails before it works
+	asked     string // where to write what was downloaded, or "" not to
 }
 
 // run runs lines in dir as a pasted block runs: one after another, each
@@ -84,6 +95,10 @@ func (g guideRun) run(t *testing.T, dir, lines string) []string {
 		}
 	}
 	dockerLog := filepath.Join(t.TempDir(), "docker")
+	asked := g.asked
+	if asked == "" {
+		asked = filepath.Join(t.TempDir(), "asked")
+	}
 	cmd := exec.Command("sh", "-c", lines)
 	cmd.Dir = dir
 	cmd.Env = []string{
@@ -93,14 +108,16 @@ func (g guideRun) run(t *testing.T, dir, lines string) []string {
 		"PORCH_TEST_UP=" + g.up,
 		"PORCH_TEST_DOCKER=" + dockerLog,
 		"PORCH_TEST_LIST=" + g.list,
+		"PORCH_TEST_ASKED=" + asked,
+		"PORCH_TEST_DROPS=" + strconv.Itoa(g.drops),
 	}
 	out, _ := cmd.CombinedOutput()
 	t.Logf("%s", out)
-	asked, err := os.ReadFile(dockerLog)
+	docker, err := os.ReadFile(dockerLog)
 	if err != nil && !os.IsNotExist(err) {
 		t.Fatal(err)
 	}
-	return strings.Split(strings.TrimSpace(string(asked)), "\n")
+	return strings.Split(strings.TrimSpace(string(docker)), "\n")
 }
 
 // guideBlock is the guide's sh block holding marker, each line as pasted.
@@ -229,6 +246,86 @@ func TestOnlyPorchsOwnListIsInstalled(t *testing.T) {
 	(guideRun{signature: "good"}).run(t, root, install)
 	if got := entries(t, filepath.Join(root, "porch")); !slices.Equal(got, []string{"docker-compose.yml"}) {
 		t.Errorf("Porch's own list did not install: the directory holds %q", got)
+	}
+}
+
+// A dropped download is tried again, twice more at most, and a good one is
+// fetched once. Until 2026-12-22 one dropped connection stopped an install or
+// an update that had nothing wrong with it. A download that keeps failing
+// leaves half a file behind, and that is refused and removed like any other.
+func TestADroppedDownloadIsTriedAgain(t *testing.T) {
+	needSh(t)
+	install := named(t, guideBlock(t, "mkdir -p porch && cd porch"), "v9.9.9")
+	update := named(t, guideBlock(t, `mkdir -p "update-${V}"`), "v9.9.9")
+	const inUse = "image: ghcr.io/denyfirst/porch@sha256:aaaa\n"
+	const fetched = "served v9.9.9 docker-compose.yml\n"
+
+	for _, c := range []struct{ drops, tries int }{{0, 1}, {1, 2}, {2, 3}, {3, 3}, {9, 3}} {
+		works := c.drops < 3
+		// What was asked for: three files, each as often as it had to be,
+		// with a pause after each try that failed.
+		check := func(what, asked string) {
+			t.Helper()
+			b, err := os.ReadFile(asked)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, f := range []string{"docker-compose.yml", "SHA256SUMS", "SHA256SUMS.sig"} {
+				if n := strings.Count(string(b), "/download/v9.9.9/"+f+"\n"); n != c.tries {
+					t.Errorf("%d drops: the %s asked for %s %d times, want %d", c.drops, what, f, n, c.tries)
+				}
+			}
+			if n := strings.Count(string(b), "slept 2\n"); n != 3*min(c.drops, 3) {
+				t.Errorf("%d drops: the %s paused %d times, want %d", c.drops, what, n, 3*min(c.drops, 3))
+			}
+		}
+
+		root, asked := t.TempDir(), filepath.Join(t.TempDir(), "asked")
+		(guideRun{signature: "good", drops: c.drops, asked: asked}).run(t, root, install)
+		check("install", asked)
+		got := entries(t, filepath.Join(root, "porch"))
+		if works && !slices.Equal(got, []string{"docker-compose.yml"}) {
+			t.Errorf("%d drops: the install left %q, want the compose file", c.drops, got)
+		}
+		if !works && len(got) != 0 {
+			t.Errorf("%d drops: the install left %q from downloads that never finished", c.drops, got)
+		}
+
+		home, asked := t.TempDir(), filepath.Join(t.TempDir(), "asked")
+		dir := filepath.Join(home, "porch")
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "docker-compose.yml"), []byte(inUse), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		(guideRun{signature: "good", drops: c.drops, asked: asked}).run(t, home, update)
+		check("update", asked)
+		want := inUse
+		if works {
+			want = fetched
+		}
+		if b, err := os.ReadFile(filepath.Join(dir, "docker-compose.yml")); err != nil || string(b) != want {
+			t.Errorf("%d drops: the compose file in use is %q, want %q", c.drops, b, want)
+		}
+		if got := entries(t, dir); !slices.Equal(got, []string{"docker-compose.yml"}) {
+			t.Errorf("%d drops: the update left %q", c.drops, got)
+		}
+	}
+
+	// The command line's own download, beside the service's.
+	scan := named(t, guideBlock(t, `"porch-scan_${V}_${OS}_${A}"`), "v9.9.9")
+	root, asked := t.TempDir(), filepath.Join(t.TempDir(), "asked")
+	(guideRun{drops: 2, asked: asked}).run(t, root, scan)
+	if b, err := os.ReadFile(asked); err != nil || strings.Count(string(b), "/porch-scan_v9.9.9_") != 3 {
+		t.Errorf("porch-scan was not asked for a third time after two drops: %q %v", b, err)
+	}
+
+	// And where no folder was made, nothing is asked for at all.
+	asked = filepath.Join(t.TempDir(), "asked")
+	(guideRun{signature: "good", asked: asked}).run(t, t.TempDir(), update)
+	if b, err := os.ReadFile(asked); err == nil {
+		t.Errorf("run where there is no installation, the update still asked for %q", b)
 	}
 }
 

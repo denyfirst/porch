@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -185,8 +186,9 @@ func TestTheUpdateLinesStartWhereTheInstallIsAndOnlyThere(t *testing.T) {
 	cmds := src[strings.Index(src, "function updateCommands("):strings.Index(src, "function drawCommands(")]
 	cd := strings.Index(cmds, `[C("cd"), " ~/porch"],`)
 	guard := strings.Index(cmds, `[C("grep"), " ", F("-qs"), " ", S("'" + RELEASE_IMAGE + "@sha256:'"), " docker-compose.yml ", O("&&"), " ", C("mkdir"), " ", F("-p"), " " + dir],`)
-	fetch := strings.Index(cmds, `[C("for"), " f "`)
-	if cd < 0 || guard < cd || fetch < guard {
+	fetch := strings.Index(cmds, `[C("test"), " ", F("-d"), " " + dir + " ", O("&&"), " ",
+      C("for"), " f "`)
+	if cd < 0 || guard < cd || fetch < guard || strings.Count(cmds, `C("curl")`) != 1 {
 		t.Error("the update lines do not go to ~/porch and check the compose file is Porch's before fetching anything")
 	}
 	if jsConst(t, src, "RELEASE_IMAGE") != "ghcr.io/denyfirst/porch" {
@@ -257,5 +259,44 @@ func TestTheUpdateCommandsVerifyInTheReleasesNamespace(t *testing.T) {
 	}
 	if strings.Contains(cmds, `F("-n"), " file "`) || strings.Contains(cmds, `S("'" + RELEASE_SIGNER + "'")`) {
 		t.Error("the commands still verify every release in file, with a key line that names no namespace")
+	}
+}
+
+// The page's download line says what the guide's does, word for word: each
+// file tried up to three times, into the folder the line before it made and
+// only where it did. The guide's is run in cmd/porchd
+// (TestADroppedDownloadIsTriedAgain); this reads the page's as text.
+func TestTheUpdateDownloadIsTheGuides(t *testing.T) {
+	src := script(t)
+	cmds := src[strings.Index(src, "function updateCommands("):strings.Index(src, "function drawCommands(")]
+	at := strings.Index(cmds, `[C("test"), " ", F("-d")`)
+	if at < 0 {
+		t.Fatal("the update commands have no download line")
+	}
+	line := cmds[at : at+strings.Index(cmds[at:], "],\n")]
+
+	// The line is strings and three names joined: read in order, they are
+	// what the page shows.
+	var said strings.Builder
+	for _, m := range regexp.MustCompile(`"((?:[^"\\]|\\.)*)"|\b(dir|version|RELEASE_PAGE)\b`).FindAllStringSubmatch(line, -1) {
+		switch m[2] {
+		case "dir":
+			said.WriteString("update-${V}")
+		case "version":
+			said.WriteString("${V}")
+		case "RELEASE_PAGE":
+			said.WriteString(jsConst(t, src, "RELEASE_PAGE"))
+		default:
+			said.WriteString(strings.ReplaceAll(m[1], `\"`, `"`))
+		}
+	}
+	guide, err := os.ReadFile(filepath.Join("..", "..", "docs", "self-host.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The guide's folder is quoted, because its release is a variable.
+	want := strings.ReplaceAll(said.String(), `test -d update-${V} `, `test -d "update-${V}" `)
+	if !slices.Contains(strings.Split(string(guide), "\n"), want) {
+		t.Errorf("the guide has no such line as the page's download:\n%s", want)
 	}
 }
