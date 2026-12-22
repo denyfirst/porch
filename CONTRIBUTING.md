@@ -156,8 +156,7 @@ comm -23 /tmp/cited /tmp/defined     # must be empty
 
 - **Signing a release.** A workflow builds on a machine the maintainer does
   not control and cannot sign; the maintainer signs and does not build.
-  Taking over the workflow alone yields nothing. The maintainer's machine is
-  the one that has to be kept.
+  Compromising either alone yields nothing.
 - **Publishing and deploying**, by [`docs/releasing.md`](docs/releasing.md).
 - **Merging.** A person looks at the result.
 

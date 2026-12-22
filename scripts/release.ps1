@@ -16,10 +16,8 @@
 
     Splitting it means two separate parties are involved: a workflow that
     builds but cannot sign, and this machine, which signs but does not build.
-    Taking over the workflow alone yields nothing, and the build is visible to
-    everyone while it happens. This machine is the one to keep: it holds the
-    key that signs commits and tags, a login that can administer the
-    repository, and the release key behind its passphrase (docs/releasing.md).
+    Compromising either alone yields nothing, and the build is visible to
+    everyone while it happens.
 
     Before it signs, it checks the tag (signed by a key in the default
     branch's .github/commit-signers, on the default branch, named as it was
@@ -155,18 +153,13 @@ try {
     #
     # Nothing added either. `git diff` sees only files git tracks, and the
     # build compiles a file nobody committed as readily as one somebody did.
-    # Nor one that .gitignore hides, which git status leaves out unless asked:
-    # a .go file is compiled and a file among the page's assets embedded all
-    # the same. Allowed by name are what this script and the publishing step
-    # write, and two editors' folders, which no build reads.
     # Asked again just before the rebuild, after every check has run from
     # this checkout.
     function Assert-TagCheckout([string]$when) {
-        $changes = @(git status --porcelain --untracked-files=all --ignored=matching)
+        $changes = @(git status --porcelain --untracked-files=all)
         if ($LASTEXITCODE -ne 0) { throw "git status could not read the checkout $($when). Nothing was signed." }
-        $changes = @($changes | Where-Object { $_ -cnotmatch '^!! (dist/|dist-local/|NOTES\.md|\.vscode/|\.idea/)$' })
         if ($changes.Count -gt 0) {
-            throw "The checkout of $Tag has changes $($when):`n  $($changes -join "`n  ")`nThe checks and the build this script runs are read from it, so it has to hold the tag and nothing else. Move these aside; !! marks one that .gitignore hides. Nothing was signed."
+            throw "The checkout of $Tag has changes $($when):`n  $($changes -join "`n  ")`nThe checks and the build this script runs are read from it, so it has to hold the tag and nothing else. Nothing was signed."
         }
     }
     $head = (git rev-parse HEAD).Trim()

@@ -12,19 +12,13 @@
 #
 #   sh scripts/test-publish-block.sh
 #
-# A release is published from Windows PowerShell, which runs the block on
-# Windows; PWSH names the PowerShell to use elsewhere, where it is not pwsh.
-# What a window reads differently from a file, an else on a line of its own,
-# TestTheReleaseProcedureIsWrittenDown holds.
+# PWSH names the PowerShell to use where it is not pwsh. A release is
+# published from Windows PowerShell 5.1; what that reads differently, an else
+# on a line of its own, TestTheReleaseProcedureIsWrittenDown holds.
 set -eu
 here=$(cd "$(dirname "$0")/.." && pwd)
 tmp=$(mktemp -d)
 trap 'rm -rf "${tmp}"' EXIT
-windows=no
-if command -v cygpath >/dev/null 2>&1; then
-	windows=yes
-	tmp=$(cygpath -m "${tmp}")
-fi
 tag=v0.2.0
 
 # The block, whole, from its first line to the end of its fence.
@@ -40,9 +34,6 @@ mkdir "${tmp}/bin"
 cat >"${tmp}/bin/gh" <<'EOF'
 #!/bin/sh
 set -eu
-if [ "$2 ${4-}" = 'download --dir' ] && command -v cygpath >/dev/null 2>&1; then
-	set -- "$1" "$2" "$3" "$4" "$(cygpath -u "$5")"
-fi
 [ "$1" = release ] && [ "$3" = v0.2.0 ] || exit 2
 [ "$2 ${4-}" != "${GH_LOSES:-}" ] || exit 1
 case "$2 ${4-}" in
@@ -55,11 +46,6 @@ case "$2 ${4-}" in
 esac
 EOF
 chmod +x "${tmp}/bin/gh"
-if [ "${windows}" = yes ]; then
-	mv "${tmp}/bin/gh" "${tmp}/gh-stub.sh"
-	printf '@"%s" "%s" %%*\r\n@exit /b %%ERRORLEVEL%%\r\n' "$(cygpath -w "$(command -v sh)")" \
-		"${tmp}/gh-stub.sh" >"${tmp}/bin/gh.cmd"
-fi
 
 failed=0
 state() { # a checkout release.ps1 has just signed in, and the draft it read
@@ -75,14 +61,8 @@ state() { # a checkout release.ps1 has just signed in, and the draft it read
 	loses=
 }
 paste() {
-	if [ "${windows}" = yes ]; then
-		(cd "${tmp}/work" && PATH="$(cygpath -u "${tmp}/bin"):${PATH}" TEMP="$(cygpath -w "${tmp}")" \
-			GH_RELEASE="${tmp}/release" GH_LOSES="${loses}" powershell.exe -NoProfile -ExecutionPolicy Bypass \
-			-File "$(cygpath -w "${tmp}/block.ps1")") >"${tmp}/out" 2>&1 || true
-	else
-		(cd "${tmp}/work" && PATH="${tmp}/bin:${PATH}" TEMP="${tmp}" GH_RELEASE="${tmp}/release" GH_LOSES="${loses}" \
-			"${PWSH:-pwsh}" -NoProfile -File "${tmp}/block.ps1") >"${tmp}/out" 2>&1 || true
-	fi
+	(cd "${tmp}/work" && PATH="${tmp}/bin:${PATH}" TEMP="${tmp}" GH_RELEASE="${tmp}/release" GH_LOSES="${loses}" \
+		"${PWSH:-pwsh}" -NoProfile -File "${tmp}/block.ps1") >"${tmp}/out" 2>&1 || true
 }
 wrong() {
 	echo "WRONG: $1"

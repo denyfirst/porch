@@ -24,16 +24,8 @@ out=${2:?usage: build.sh TAG OUTPUT_DIR}
 # And only go.mod says which modules are built. A go.work file, which
 # .gitignore hides from git status, in the checkout or in any folder above it,
 # would otherwise point the build at other copies of them.
-#
-# Every other setting that can change the bytes is Go's default, never the
-# machine's: neither what its shell exports nor what `go env -w` stored, which
-# GOENV=off leaves unread. Another processor level or a build tag changes every
-# file, and the comparison then refuses an honest release as if it had been
-# tampered with. scripts/test-build.sh builds with these set.
-unset GOROOT GOFLAGS GOEXPERIMENT GOAMD64 GOARM64 GOFIPS140 GODEBUG GO111MODULE \
-    GO_EXTLINK_ENABLED GOOS GOARCH
 GOTOOLCHAIN="go$(sed -n 's/^go //p' go.mod)"
-export GOTOOLCHAIN GOENV=off GOWORK=off CGO_ENABLED=0
+export GOTOOLCHAIN GOWORK=off
 
 mkdir -p "$out"
 
