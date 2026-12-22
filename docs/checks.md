@@ -365,8 +365,10 @@ leaves out:
   certificate transparency logs, the revocation lists and responders, CAA or
   the HTTPS record. A certificate the operator's own authority vouches for is
   reported as trusted by it, never by a public root, and the rules that bind
-  a public authority, random serial numbers and the browsers' logging policy,
-  are not applied to it. A leaf it signed itself is a complete chain: the
+  a public authority, random serial numbers, the limit on a certificate's
+  lifetime and the browsers' logging policy, are not applied to it; a lifetime
+  past that limit is reported. A certificate the server presents to older
+  clients is read the same way as the one it presents to current ones. A leaf it signed itself is a complete chain: the
   server is not expected to send the authority, any more than a root. Two of
   [the limits](#limits) are then not on the report: that the verdict rests on
   one root store, where the operator's authority decided it, and that the

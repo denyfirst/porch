@@ -215,9 +215,10 @@ type LeafFinding struct {
 	DaysRemaining int `json:"daysRemaining"`
 
 	// ValidityDays is the certificate's own lifetime, and MaxValidityDays the
-	// limit that applied when it was issued.
+	// limit that applied when it was issued: none, and left out, where the
+	// operator's own authority issued it.
 	ValidityDays    int `json:"validityDays"`
-	MaxValidityDays int `json:"maxValidityDays"`
+	MaxValidityDays int `json:"maxValidityDays,omitempty"`
 }
 
 // GradeLeaf applies the certificate rules. The caller supplies now so results
@@ -228,6 +229,9 @@ func GradeLeaf(f LeafFacts, now time.Time) LeafFinding {
 		DaysRemaining:   int(f.NotAfter.Sub(now).Hours() / 24),
 		ValidityDays:    lifetimeDays(f.NotBefore, f.NotAfter),
 		MaxValidityDays: MaxValidityDays(f.NotBefore),
+	}
+	if f.PrivateAuthority {
+		out.MaxValidityDays = 0
 	}
 
 	add := func(id string, v Verdict, title, rationale string, refs ...Reference) {
@@ -531,7 +535,13 @@ func GradeLeaf(f LeafFacts, now time.Time) LeafFinding {
 	}
 
 	// ── Lifetime ─────────────────────────────────────────────────────
-	if out.ValidityDays > out.MaxValidityDays {
+	//
+	// Not for a chain the operator's own authority vouches for, as with the
+	// serial above: the limit is the CA/Browser Forum's, it binds the
+	// authorities browsers trust, and "grounds for revocation" is a sentence
+	// about one of those. Tools that make a private authority issue for years
+	// by default. DescribeLifetime says how long it is, and grades nothing.
+	if out.MaxValidityDays > 0 && out.ValidityDays > out.MaxValidityDays {
 		add("cert.validity-too-long", Weak,
 			fmt.Sprintf("Lifetime of %d days exceeds the %d-day limit", out.ValidityDays, out.MaxValidityDays),
 			fmt.Sprintf("A certificate issued on %s may run for at most %d days under Ballot SC-081v3. A "+
@@ -550,6 +560,24 @@ func GradeLeaf(f LeafFacts, now time.Time) LeafFinding {
 	}
 
 	return out
+}
+
+// DescribeLifetime says how long a certificate from the operator's own
+// authority runs, where that is longer than a public one may.
+//
+// A note and not a finding: no document this rule set follows limits a private
+// authority, and a limit chosen here would be one this project invented (R21).
+// Said at all because the reason behind the public limit does not stop at a
+// network's edge.
+func DescribeLifetime(f LeafFacts) []Note {
+	days, public := lifetimeDays(f.NotBefore, f.NotAfter), MaxValidityDays(f.NotBefore)
+	if !f.PrivateAuthority || days <= public {
+		return nil
+	}
+	return []Note{Observed(fmt.Sprintf("This certificate is valid for %d days. A public authority could have "+
+		"issued one for at most %d; your own sets its own limit, so this is not graded. The longer a certificate "+
+		"runs, the longer a stolen key goes on passing for this host, and some clients refuse a long one by "+
+		"limits of their own, which nothing here tests.", days, public))}
 }
 
 // malformedWildcards returns the names whose wildcard is not a whole label.

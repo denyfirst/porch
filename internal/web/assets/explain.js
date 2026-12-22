@@ -69,7 +69,7 @@ const EXPLAIN = Object.freeze({
   },
   "Lifetime": {
     "about": "Its total length, against the current limit",
-    "what": "How long the certificate was issued for, compared with the longest the CA/Browser Forum allowed on the day it was issued. The limit is being shortened in steps.",
+    "what": "How long the certificate was issued for, compared with the longest the CA/Browser Forum allowed on the day it was issued. The limit is being shortened in steps. It binds public authorities, so a certificate your own authority issued is not held to it.",
     "good": "90 days or less, renewed automatically.",
     "src": ["CA/Browser Forum Baseline Requirements", "https://cabforum.org/working-groups/server/baseline-requirements/"]
   },

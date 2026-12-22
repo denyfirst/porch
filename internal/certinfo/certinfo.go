@@ -776,6 +776,7 @@ func Analyse(chain []*x509.Certificate, hostname string, now time.Time, roots *x
 	}
 
 	report.Grade = policy.GradeLeaf(facts, now)
+	report.Notes = append(report.Notes, policy.DescribeLifetime(facts)...)
 
 	// And the rest of the chain, which until 2026-09-02 was graded by
 	// nothing. See policy.GradeIssuer for what is graded there and what is

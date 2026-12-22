@@ -1,7 +1,7 @@
 # Rule set changes
 
 Every verdict names the rule set that graded it. The ones in force are
-`porch-tls-v11`, `porch-web-v6`, `porch-mail-v8`, `porch-dns-v6` and
+`porch-tls-v12`, `porch-web-v6`, `porch-mail-v8`, `porch-dns-v6` and
 `porch-ssh-v2`. Reports
 from two rule sets are not comparable: a server graded `strong` under one and
 `weak` under the next may not have changed at all. This page says what moved,
@@ -16,6 +16,30 @@ Porch. The numbers did not reset, and older sections keep the names they
 shipped under, because those are the names in the reports.
 
 Newest first.
+
+---
+
+## `porch-tls-v11` → `porch-tls-v12`
+
+Released in v0.49.3, 2026-12.
+
+Both changes are to a check from your own network, on certificates your own
+authority issued. A check from the internet is graded as before.
+
+- **Every certificate a server presents is read against your authority.** A
+  server can present one certificate to current clients and another to older
+  ones, and each is graded. The first was read against the public roots and
+  then against the certificate authority given to internal mode; the second
+  against the public roots alone. A server whose two certificates both came
+  from your authority was `cert.chain-untrusted`, insecure, for the second. A
+  second certificate your authority did not issue still is.
+- **`cert.validity-too-long` is not raised for a certificate your authority
+  vouches for.** The limit is the CA/Browser Forum's (Ballot SC-081v3) and
+  binds the authorities browsers trust, as the rule on serial numbers does;
+  no document this rule set follows limits a private one. It was weak. The
+  report says how long the certificate runs, what a public authority could
+  have issued, and that a longer one leaves a stolen key useful for longer,
+  and grades none of it.
 
 ---
 

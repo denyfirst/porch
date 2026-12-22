@@ -459,28 +459,9 @@ func (s *Scanner) scan(ctx context.Context, host, port string) (*Result, error) 
 	defer cancel()
 
 	if len(tlsReport.Certificates) > 0 {
-		certReport, err := certinfo.Analyse(tlsReport.Certificates, host, s.now(), s.Roots, s.certOptions())
+		certReport, err := s.readChain(tlsReport.Certificates, host)
 		if err != nil {
 			return nil, fmt.Errorf("analysing the certificate for %s: %w", out.Target, err)
-		}
-		// From the operator's network, a chain no public root vouches for
-		// is read against the operator's own certificate authority, and the
-		// report says which one it reached: never both in one pool, so a
-		// certificate the operator's authority issued is never reported as
-		// publicly trusted.
-		if s.inside != nil && s.inside.ca != nil && !certReport.Trusted {
-			opt := s.certOptions()
-			opt.YourAuthority = true
-			if theirs, err := certinfo.Analyse(tlsReport.Certificates, host, s.now(), s.inside.ca, opt); err == nil {
-				if theirs.Trusted {
-					certReport = theirs
-				} else {
-					// Said, because the limit on the same report names one
-					// store, and this one was read against as well.
-					certReport.Notes = append(certReport.Notes, policy.Observed("The chain was read against "+
-						"your certificate authority too, the one internal mode was given, and does not reach it."))
-				}
-			}
 		}
 		out.Certificate = certReport
 		out.Verdict = policy.Worst(out.Verdict, certReport.Verdict)
@@ -495,7 +476,7 @@ func (s *Scanner) scan(ctx context.Context, host, port string) (*Result, error) 
 		// only when the leaf is a different certificate, so in the ordinary
 		// case the loop does not run.
 		for _, alt := range tlsReport.AlternateChains {
-			altReport, err := certinfo.Analyse(alt.Certificates, host, s.now(), s.Roots, s.certOptions())
+			altReport, err := s.readChain(alt.Certificates, host)
 			if err != nil {
 				// Not fatal. The chain this report describes was analysed
 				// successfully, and refusing the whole scan because a second
@@ -1542,10 +1523,44 @@ func (s *Scanner) revocationFetched() bool {
 	return true
 }
 
+// readChain reads one chain the server presented against the public roots,
+// and, from the operator's network, against the operator's own certificate
+// authority where no public root vouches for it.
+//
+// The report says which one it reached: never both in one pool, so a
+// certificate the operator's authority issued is never reported as publicly
+// trusted.
+//
+// One function for every chain, because there are two callers: the chain the
+// report describes, and each chain served at another version. The second was
+// read against the public roots alone until porch-tls-v12, so a server with
+// two certificates from one private authority was insecure for the one its
+// older clients get, beside a report that trusted the other.
+func (s *Scanner) readChain(chain []*x509.Certificate, host string) (*certinfo.Report, error) {
+	report, err := certinfo.Analyse(chain, host, s.now(), s.Roots, s.certOptions())
+	if err != nil || report.Trusted || s.inside == nil || s.inside.ca == nil {
+		return report, err
+	}
+	opt := s.certOptions()
+	opt.YourAuthority = true
+	yours, err := certinfo.Analyse(chain, host, s.now(), s.inside.ca, opt)
+	switch {
+	case err != nil:
+		return report, nil
+	case yours.Trusted:
+		return yours, nil
+	}
+	// Said, because the limit on the same report names one store, and this
+	// one was read against as well.
+	report.Notes = append(report.Notes, policy.Observed("The chain was read against "+
+		"your certificate authority too, the one internal mode was given, and does not reach it."))
+	return report, nil
+}
+
 // certOptions is what this scanner lets a certificate report carry.
 //
-// A method rather than a value built at each call site, because there are two
-// of them — the chain the server presented and each chain it serves elsewhere
+// A method rather than a value built where it is used, because a chain is
+// read twice — against the public roots and against the operator's authority
 // — and a decision made twice is a decision that can be made differently.
 func (s *Scanner) certOptions() certinfo.Options {
 	return certinfo.Options{ShowRevocationURLs: s.ShowRevocationURLs}
