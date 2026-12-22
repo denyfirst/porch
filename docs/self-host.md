@@ -604,6 +604,10 @@ program holds it, and no setting reaches it.
   never by a public root, and the rules that bind a public authority, such as
   random serial numbers and the browsers' logging policy, are not applied to
   it.
+- **The fix under a finding is one for your network.** Where a certificate has
+  to be replaced it says how to have your own authority sign one, with the key
+  made on the host and never leaving it. A public authority cannot sign for a
+  name that exists only on your network, and publishes the names it does sign.
 - **The report says it was checked from your network**, and which range
   admitted it. History lists these reports apart, each is compared only with
   one checked from your network before it, and the Overview reads none of

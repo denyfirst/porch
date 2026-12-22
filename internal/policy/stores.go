@@ -31,6 +31,10 @@ type StoreFacts struct {
 
 	// Reason says why nothing was established.
 	Reason string `json:"reason,omitempty"`
+
+	// YourAuthority says the verdict beside these rests on the operator's own
+	// certificate authority, given to internal mode, and on no public store.
+	YourAuthority bool `json:"-"`
 }
 
 // The verdicts, as internal/rootstores writes them.
@@ -91,18 +95,26 @@ func DescribeStores(f StoreFacts) []Note {
 		return nil
 	}
 
+	// What the verdict above these notes rests on, which a check from the
+	// operator's own network may have settled with their own authority.
+	itRestsOn := "that verdict rests on the one store the limits below name"
+	notOnly := "the store the verdict rests on"
+	if f.YourAuthority {
+		itRestsOn = "that verdict rests on your certificate authority"
+		notOnly = "your certificate authority"
+	}
+
 	trusted := f.named(storeTrusted)
 	if len(trusted) == len(f.Stores) {
 		return []Note{Observed(andList(trusted) + " each include a root this chain reaches, as their stores " +
-			"stood on " + f.Retrieved + ", so it is not only the store the verdict rests on that accepts it.")}
+			"stood on " + f.Retrieved + ", so it is not only " + notOnly + " that accepts it.")}
 	}
 
 	var out []Note
 	if names := f.named(storeNotTrusted); len(names) > 0 {
 		out = append(out, Observed(andList(names)+" "+includes(len(names))+" no root this chain reaches, as of "+
 			f.Retrieved+", so a client relying on that store refuses the connection whatever "+
-			"the verdict above says; that verdict rests on the one store the limits below "+
-			"name."))
+			"the verdict above says; "+itRestsOn+"."))
 	}
 	for _, s := range f.Stores {
 		if s.Verdict == storeDistrusted {

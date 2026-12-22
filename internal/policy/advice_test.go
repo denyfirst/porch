@@ -21,7 +21,7 @@ func ruleIDsInSource(t *testing.T) map[string]bool {
 	}
 	ids := map[string]bool{}
 	for _, file := range files {
-		if strings.HasSuffix(file, "_test.go") || file == "advice.go" || file == "evidence.go" {
+		if strings.HasSuffix(file, "_test.go") || file == "advice.go" || file == "advice_network.go" || file == "evidence.go" {
 			continue
 		}
 		source, err := os.ReadFile(file)
@@ -91,8 +91,19 @@ func TestEveryRuleSaysWhatItAnswersAndHowToFixIt(t *testing.T) {
 func TestEveryFixIsAStepAndEveryExampleIsCopyable(t *testing.T) {
 	placeholder := regexp.MustCompile(`\{[^}]*\}`)
 	seen := map[*Fix]bool{}
+	type entry struct {
+		id  string
+		fix *Fix
+	}
+	var all []entry
 	for id, a := range advised {
-		f := a.fix
+		all = append(all, entry{id, a.fix})
+	}
+	for id, fix := range advisedFromNetwork {
+		all = append(all, entry{id + ", from your network", fix})
+	}
+	for _, e := range all {
+		id, f := e.id, e.fix
 		if f == nil || seen[f] {
 			continue
 		}

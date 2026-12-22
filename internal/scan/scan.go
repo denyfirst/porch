@@ -471,8 +471,15 @@ func (s *Scanner) scan(ctx context.Context, host, port string) (*Result, error) 
 		if s.inside != nil && s.inside.ca != nil && !certReport.Trusted {
 			opt := s.certOptions()
 			opt.YourAuthority = true
-			if theirs, err := certinfo.Analyse(tlsReport.Certificates, host, s.now(), s.inside.ca, opt); err == nil && theirs.Trusted {
-				certReport = theirs
+			if theirs, err := certinfo.Analyse(tlsReport.Certificates, host, s.now(), s.inside.ca, opt); err == nil {
+				if theirs.Trusted {
+					certReport = theirs
+				} else {
+					// Said, because the limit on the same report names one
+					// store, and this one was read against as well.
+					certReport.Notes = append(certReport.Notes, policy.Observed("The chain was read against "+
+						"your certificate authority too, the one internal mode was given, and does not reach it."))
+				}
 			}
 		}
 		out.Certificate = certReport
@@ -581,6 +588,7 @@ func (s *Scanner) scan(ctx context.Context, host, port string) (*Result, error) 
 		// The list an authority publishes is fetched from the authority, so
 		// it is not asked from the operator's network: the certificate it
 		// would be asked about names a host on it.
+		facts.FromNetwork = s.inside != nil
 		if s.inside != nil && facts.HasCRL {
 			facts.ListReason = notAskedInside
 		}
@@ -816,6 +824,7 @@ func coverageFacts(r *Result) policy.CoverageFacts {
 
 	if r.Certificate != nil && len(r.Certificate.Chain) > 0 {
 		f.ChainRead = true
+		f.YourAuthority = r.Certificate.TrustedBy != ""
 		f.TransparencyRead = r.Certificate.Transparency.EmbeddedCount > 0 ||
 			(r.TLS != nil && r.TLS.SCTCount > 0)
 		f.TransparencyVerified = f.TransparencyRead && r.transparencyVerified

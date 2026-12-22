@@ -63,8 +63,11 @@ as trusted by it, never by a public root, and the rules that bind a public
 authority are not applied to it; a leaf it signed itself is a complete
 chain, as a leaf a root signed would be. Reach trusts the public roots and it
 together, as a browser in the operator's organisation does, says so, and
-leaves which of them vouched to TLS. Mail and DNS refuse a request from the
-network, and a private address as N1 says. What a check from the network
+leaves which of them vouched to TLS. What a finding from the network advises
+is never a public authority, which would put the host's name in the public
+logs when the advice was followed: the fix is one the operator's own authority
+can sign. Mail and DNS refuse a request from the network, and a private
+address as N1 says. What a check from the network
 finds is kept apart from what the internet sees: History keeps where each
 report was checked from and lists the two apart, a report is compared only
 with one checked from the same place, and the Overview reads no report from
@@ -77,8 +80,8 @@ same place (N16).
 `safedial.CheckInsideRange`, `safedial.CheckInside`,
 `internal/httpapi.Server.handleInside`, `internal/sshscan.Scanner.ScanInside`,
 `internal/scan.Scanner.ScanInside`, `certinfo.Options.YourAuthority`,
-`internal/webscan.Scanner.ScanInside`, `webprobe.Prober.OneHost`, and
-`internal/httpapi.FromNetwork`, which is what the pages offer the choice by.
+`policy.FromYourNetwork`, `internal/webscan.Scanner.ScanInside`,
+`webprobe.Prober.OneHost`, and `internal/httpapi.FromNetwork`, which is what the pages offer the choice by.
 
 *Guarded by:* `TestPrivateTargetsAreRefused`, `TestInternalModeStartsOff`,
 `TestEverySettingIsCheckedBeforeTheCodeIsSpent`,
@@ -112,7 +115,10 @@ same place (N16).
 `TestYourAuthorityIsNamedOnlyWhereItVouched`,
 `TestACounterFromYourOwnAuthorityIsNotAccused`,
 `TestACertificateYourAuthorityIssuedOwesNoBrowserAReceipt`,
-`TestAChainYourAuthorityVouchedForSaysWhoOnThePage`
+`TestAChainYourAuthorityVouchedForSaysWhoOnThePage`,
+`TestNoFixFromYourNetworkNamesAPublicAuthority`,
+`TestAReportFromYourNetworkSaysOnlyWhatIsTrueThere`,
+`TestAReachFindingFromYourNetworkSaysHowToFixAHostThere`
 
 ### N3 — Only implicit-TLS ports are dialled, and a fixed list of services that should not face the internet
 

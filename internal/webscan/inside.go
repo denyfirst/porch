@@ -114,6 +114,7 @@ func (s *Scanner) ScanInside(ctx context.Context, host string, in Inside) (*Resu
 	}
 	out.From = policy.FromNetwork
 	out.Range = in.Range.String()
+	policy.FromYourNetwork(out.Findings)
 	out.Notes = append(out.Notes,
 		policy.Observed(fmt.Sprintf("Checked from your network, at %s, inside %s.", address, in.Range)),
 		policy.Unsettled("From your network only the host asked about is read: a redirect to another "+

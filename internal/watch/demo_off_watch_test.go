@@ -17,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/denyfirst/porch/internal/policy"
 	"github.com/denyfirst/porch/internal/vault"
 )
 
@@ -255,6 +256,46 @@ func TestWhatARunCountsAsNew(t *testing.T) {
 	res := s.run(context.Background())
 	if res.Things != 1 || res.NotRun != 2 || !res.Sent {
 		t.Errorf("a gone proof and a busy host made %+v, want one thing to look at and two not run", res)
+	}
+}
+
+// A server that accepts both retired versions has not changed because a newer
+// Porch says both in one finding. The version table of either report carries
+// one for each version, in the same words, and those are compared; the one
+// that names both is not, so the update sends no message, and a version that
+// was turned on since still does.
+func TestSayingBothRetiredVersionsTogetherIsNotNew(t *testing.T) {
+	kept := func(title string, versions ...string) string {
+		var rows []map[string]any
+		for _, v := range versions {
+			rows = append(rows, map[string]any{"name": v, "grade": map[string]any{"findings": []map[string]string{
+				{"ruleId": "version.deprecated", "title": v + " is deprecated"}}}})
+		}
+		body, err := json.Marshal(map[string]any{"verdict": "insecure", "policy": policy.TLSVersion, "tls": map[string]any{
+			"findings": []map[string]string{{"ruleId": "version.deprecated", "title": title}}, "versions": rows}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(body)
+	}
+	both := kept(policy.BothDeprecatedTitle, "TLS 1.1", "TLS 1.0")
+	for _, c := range []struct {
+		name        string
+		before, now string
+		want        int
+	}{
+		{"the same server, checked before and after the update", kept("TLS 1.1 is deprecated", "TLS 1.1", "TLS 1.0"), both, 0},
+		{"checked twice after it", both, both, 0},
+		{"TLS 1.0 turned on beside 1.1", kept("TLS 1.1 is deprecated", "TLS 1.1"), both, 1},
+		{"TLS 1.0 turned off", both, kept("TLS 1.1 is deprecated", "TLS 1.1"), 0},
+	} {
+		before := read([]byte(c.before))
+		if got := newThings(&before, read([]byte(c.now))); got != c.want {
+			t.Errorf("%s: %d new, want %d", c.name, got, c.want)
+		}
+	}
+	if got := newThings(nil, read([]byte(both))); got != 2 {
+		t.Errorf("with nothing known before, both versions count as %d things, want 2", got)
 	}
 }
 

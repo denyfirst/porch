@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/netip"
 
+	"github.com/denyfirst/porch/internal/certinfo"
 	"github.com/denyfirst/porch/internal/demo"
 	"github.com/denyfirst/porch/internal/exclusion"
 	"github.com/denyfirst/porch/internal/policy"
@@ -97,6 +98,7 @@ func (s *Scanner) ScanInside(ctx context.Context, host, port string, in Inside) 
 	}
 	out.From = policy.FromNetwork
 	out.Range = in.Range.String()
+	out.fromYourNetwork()
 	if out.TLS != nil {
 		out.TLS.Notes = append(out.TLS.Notes,
 			policy.Observed(fmt.Sprintf("Checked from your network, at %s, inside %s.", address, in.Range)),
@@ -105,4 +107,28 @@ func (s *Scanner) ScanInside(ctx context.Context, host, port string, in Inside) 
 				"may issue or for the HTTPS record, so no name on your network leaves it."))
 	}
 	return out, nil
+}
+
+// fromYourNetwork marks the findings of the report as made from the operator's
+// network, so that each says how to fix a host there: with the operator's own
+// authority, and never by asking a public one for a name on the network
+// (policy.FromYourNetwork). The findings of one version or one suite, in the
+// tables, are gathered into the transport's and marked there.
+func (r *Result) fromYourNetwork() {
+	if r.TLS != nil {
+		policy.FromYourNetwork(r.TLS.Findings)
+	}
+	certificates := r.AlternateCertificates
+	if r.Certificate != nil {
+		certificates = append([]*certinfo.Report{r.Certificate}, certificates...)
+	}
+	for _, c := range certificates {
+		policy.FromYourNetwork(c.Grade.Findings)
+		for i := range c.IssuerGrades {
+			policy.FromYourNetwork(c.IssuerGrades[i].Findings)
+		}
+	}
+	if r.Stapling != nil {
+		policy.FromYourNetwork(r.Stapling.Findings)
+	}
 }

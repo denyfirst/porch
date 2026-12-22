@@ -26,6 +26,7 @@ import (
 	"github.com/denyfirst/porch/internal/dnsclient"
 	"github.com/denyfirst/porch/internal/exposure"
 	"github.com/denyfirst/porch/internal/ocspquery"
+	"github.com/denyfirst/porch/internal/policy"
 	"github.com/denyfirst/porch/internal/tlsprobe"
 	"github.com/denyfirst/porch/internal/verify"
 )
@@ -274,6 +275,104 @@ func TestYourCertificateAuthorityIsTrustedForAScanFromYourNetworkAlone(t *testin
 	fromOutside := scanTo(t, "intranet.corp:443", server, nil, nil)
 	if fromOutside.Certificate == nil || fromOutside.Certificate.Trusted || fromOutside.Certificate.TrustedBy != "" {
 		t.Errorf("from the internet the operator's authority was trusted: %+v", fromOutside.Certificate)
+	}
+}
+
+// A report from the network says what is true there, from its first line to
+// its last.
+//
+// Three things were not, in the reports of the first lab. The advice under a
+// certificate was a public authority's, which would publish the host's name.
+// The limits said the verdict rested on this machine's root store, under a
+// note saying the operator's authority alone had decided it. And they said the
+// authority's revocation list is fetched and its responder asked, on a report
+// that asks nobody but the host. From the internet all three are still said.
+func TestAReportFromYourNetworkSaysOnlyWhatIsTrueThere(t *testing.T) {
+	ca, server := insideServer(t)
+	other := newTestCA(t, "Somebody Else's CA").cert
+
+	scanWith := func(authority *x509.Certificate) (*Result, string) {
+		t.Helper()
+		out, err := outsideScanner(map[string]*atomic.Bool{}).ScanInside(context.Background(), "intranet.corp", DefaultPort, Inside{
+			Address: netip.MustParseAddr("10.0.0.9"),
+			Range:   netip.MustParsePrefix("10.0.0.0/24"),
+			Dial:    &insideDialer{server: server},
+			CA:      authority,
+		})
+		if err != nil {
+			t.Fatalf("ScanInside: %v", err)
+		}
+		body, err := json.Marshal(out)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out, string(body)
+	}
+	limits := func(r *Result) []string {
+		return policy.Texts(policy.NotesOfKind(r.Notes(), policy.KindStanding))
+	}
+	const notReached = "your certificate authority too"
+
+	yours, yoursJSON := scanWith(ca)
+	none, noneJSON := scanWith(nil)
+	theirs, theirsJSON := scanWith(other)
+	public := scanTo(t, "intranet.corp:443", server, nil, nil)
+	publicBody, err := json.Marshal(public)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// The advice.
+	if !strings.Contains(string(publicBody), "certbot") {
+		t.Fatal("from the internet nothing advises a public authority, so this proves nothing")
+	}
+	for name, body := range map[string]string{"your authority": yoursJSON, "no authority": noneJSON, "another authority": theirsJSON} {
+		if strings.Contains(body, "certbot") || strings.Contains(body, "letsencrypt") {
+			t.Errorf("%s: a host on the network is advised to ask a public authority", name)
+		}
+	}
+	if !strings.Contains(noneJSON, "give Porch that authority") {
+		t.Error("an untrusted chain on the network is not told that Porch can be given the authority")
+	}
+
+	// Whose store decided it.
+	if slices.Contains(limits(yours), policy.LimitOneTrustStore.Text) {
+		t.Error("your authority decided it, and the limits say this machine's root store did")
+	}
+	if !strings.Contains(yours.Coverage, "checked against your certificate authority") {
+		t.Errorf("your authority decided it, and the coverage says: %s", yours.Coverage)
+	}
+	if strings.Contains(yoursJSON, "the one store the limits below name") {
+		t.Error("a note points at a limit this report does not carry")
+	}
+	for name, r := range map[string]*Result{"no authority": none, "another authority": theirs, "the internet": public} {
+		if !slices.Contains(limits(r), policy.LimitOneTrustStore.Text) || !strings.Contains(r.Coverage, "checked against the trust store") {
+			t.Errorf("%s: a public store decided it, and the report does not say so", name)
+		}
+	}
+	if !strings.Contains(theirsJSON, notReached) {
+		t.Error("an authority that was given and does not reach the chain is not mentioned")
+	}
+	if strings.Contains(noneJSON, notReached) || strings.Contains(yoursJSON, notReached) || strings.Contains(string(publicBody), notReached) {
+		t.Error("an authority nobody gave, or the one that vouched, is said not to reach the chain")
+	}
+
+	// How many addresses of a name were asked.
+	if hop := policy.LimitFirstHop.Text; !slices.Contains(limits(yours), hop) || !strings.Contains(hop, "none from your own network") {
+		t.Error("the limits say each other address of a name was given a handshake, and from the network one address is asked")
+	}
+
+	// What was asked about revocation.
+	for name, r := range map[string]*Result{"your authority": yours, "no authority": none} {
+		if slices.Contains(limits(r), policy.LimitRevocationPublished.Text) {
+			t.Errorf("%s: the limits say a revocation list was fetched, and nobody but the host was asked", name)
+		}
+		if len(limits(r)) == 0 {
+			t.Errorf("%s: the report carries no limit at all", name)
+		}
+	}
+	if !slices.Contains(limits(public), policy.LimitRevocationPublished.Text) {
+		t.Error("from the internet the report no longer says where revocation is read from")
 	}
 }
 

@@ -119,7 +119,7 @@ SSL 3.0 is asked the same way and shown in the version table.
 
 ### Limits
 
-- **Only the first hop was measured.** The endpoint that answered was measured; behind a CDN, proxy or load balancer, the server behind it is not visible. A name with several addresses was measured at one, with one handshake to each other.
+- **Only the first hop was measured.** The endpoint that answered was measured; behind a CDN, proxy or load balancer, the server behind it is not visible. A name with several addresses was measured at one, with one handshake to each other from the internet and none from your own network.
 - **Only the suites this client can offer were offered.** Suites were enumerated among those Go's TLS stack implements. SSL 3.0 and the export-grade, NULL, finite-field DHE and anonymous families were asked with a hand-written hello, which shows whether any suite of a family is accepted, not every one. SSLv2 is not covered, and a refused version may only share no suite with this client.
 - **TLS 1.3 suites are asked from the registry.** Each TLS 1.3 suite in the IANA registry is asked with a hand-written hello, because Go cannot choose among them; suites outside the registry are not asked. Where that hello is answered differently, only the negotiated suite is listed and the report says so.
 - **The verdict rests on one root store.** Trust is checked against one root store, and the verdict rests on that store: on Linux and other unix systems, the store of the machine that ran this scan; on Windows and macOS, the copy of Microsoft's or Apple's store this build carries. Mozilla, Chrome, Microsoft and Apple are compared from dated copies of their stores: which roots they include and Mozilla's distrust dates are applied, and other conditions are named, not applied.
@@ -139,7 +139,8 @@ Every request carries the user agent `porch/1 (+https://porch.denyfirst.dev/priv
   `Origin: https://porch-cors-check.invalid` and nothing else changed, to see
   whether it trusts a site it cannot know (CORS). Its answer is not followed and
   its body is not read.
-- `GET /.well-known/security.txt` (RFC 9116).
+- `GET /.well-known/security.txt` (RFC 9116), read only where it comes back as
+  `text/plain`, as the RFC requires: a page that answers there is not the file.
 - `GET /` on the other form of the name, with or without `www.`. Its answer is
   not followed.
 - One TLS handshake to the site's IPv6 address, if it publishes one, with no
@@ -366,7 +367,10 @@ leaves out:
   reported as trusted by it, never by a public root, and the rules that bind
   a public authority, random serial numbers and the browsers' logging policy,
   are not applied to it. A leaf it signed itself is a complete chain: the
-  server is not expected to send the authority, any more than a root.
+  server is not expected to send the authority, any more than a root. Two of
+  [the limits](#limits) are then not on the report: that the verdict rests on
+  one root store, where the operator's authority decided it, and that the
+  authority's revocation list and responder are asked.
 - **Web** reads a site by its name, on 443 and 80. It follows a redirect
   only on the same name, and does not read the other form of the name, its
   IPv6 addresses or the HSTS preload list. It trusts the public roots and the
@@ -376,7 +380,10 @@ leaves out:
 
 A name is asked of the operator's own DNS server alone. A report from the
 network says so and names the range that admitted the connection; it is
-compared only with a report from the network.
+compared only with a report from the network. The fix under a finding is the
+one for a host on a network: a certificate comes from the operator's own
+authority, since a public one cannot sign for a name that exists only there
+and publishes the names it does sign for.
 
 ## Names
 
