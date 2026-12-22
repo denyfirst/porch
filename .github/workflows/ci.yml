@@ -406,8 +406,9 @@ jobs:
       # What release.ps1 and the two release workflows ask before a release is
       # built, signed or called reproduced: the tag is the maintainer's, and
       # the list says exactly what the release holds. Then release.ps1 itself,
-      # and the block docs/releasing.md has the maintainer paste to publish,
-      # each run in a throwaway repository against drafts it must refuse. All
+      # the block docs/releasing.md has the maintainer paste to publish, and the
+      # statement that pushes a tag, each run in a throwaway repository against
+      # drafts it must refuse and addresses it must not push to. All
       # of it runs once per release, so a mistake in it would otherwise
       # surface on the day it matters.
       - name: The release checks refuse what they must
@@ -417,6 +418,7 @@ jobs:
           sh scripts/test-release-list.sh
           sh scripts/test-release-script.sh
           sh scripts/test-publish-block.sh
+          sh scripts/test-tag-push.sh
 
       # The whole release, built twice: a second time with a machine's own Go
       # settings in the way. Its list goes to the Windows job below.
@@ -460,6 +462,7 @@ jobs:
           sh scripts/test-release-list.sh
           sh scripts/test-release-script.sh
           sh scripts/test-publish-block.sh
+          sh scripts/test-tag-push.sh
 
       - name: Windows builds the files Linux built
         env:
