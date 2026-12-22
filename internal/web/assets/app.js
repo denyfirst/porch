@@ -934,7 +934,11 @@ function certificate(cert, tls, issuance, stapling, report) {
   }
 
   if (grade.validityDays) {
-    pair("Lifetime", grade.validityDays + " days, limit at issuance " + grade.maxValidityDays + " days");
+    // No limit is carried for a certificate the operator's own authority
+    // issued: the one there is binds the authorities browsers trust.
+    pair("Lifetime", grade.validityDays + " days, " + (grade.maxValidityDays
+      ? "limit at issuance " + grade.maxValidityDays + " days"
+      : "a limit your own authority sets"));
   }
 
   pair("Key", leaf.keyBits ? leaf.keyAlgorithm + " " + leaf.keyBits : leaf.keyAlgorithm);

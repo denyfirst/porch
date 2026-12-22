@@ -376,6 +376,163 @@ func TestAReportFromYourNetworkSaysOnlyWhatIsTrueThere(t *testing.T) {
 	}
 }
 
+// twoCertificates serves one certificate to a client that speaks TLS 1.3 and
+// another to one that does not, as a server that keeps an older certificate
+// for older clients does.
+func twoCertificates(t *testing.T, current, older tls.Certificate) string {
+	t.Helper()
+	l, err := tls.Listen("tcp", "127.0.0.1:0", &tls.Config{
+		MinVersion: tls.VersionTLS12,
+		GetCertificate: func(hello *tls.ClientHelloInfo) (*tls.Certificate, error) {
+			if slices.Contains(hello.SupportedVersions, tls.VersionTLS13) {
+				return &current, nil
+			}
+			return &older, nil
+		},
+	})
+	if err != nil {
+		t.Fatalf("listening: %v", err)
+	}
+	t.Cleanup(func() { _ = l.Close() })
+	go func() {
+		for {
+			c, err := l.Accept()
+			if err != nil {
+				return
+			}
+			go func() {
+				_ = c.(*tls.Conn).Handshake()
+				_ = c.Close()
+			}()
+		}
+	}()
+	return l.Addr().String()
+}
+
+// Every certificate a server presents is read against the operator's
+// authority, not only the one the report describes. The certificate older
+// clients get was read against the public roots alone, so a host holding two
+// certificates from one private authority was insecure for the second. One
+// that authority did not issue still is, beside one it did: which clients
+// would be refused is what the second is read for.
+//
+// And neither is held to the lifetime public authorities are limited to: the
+// report says how long it runs and grades nothing for it.
+func TestEveryCertificateFromYourAuthorityIsReadAgainstIt(t *testing.T) {
+	ca, stranger := newTestCA(t, "Corp Internal CA"), newTestCA(t, "Somebody Else's CA")
+	leaf := func(from testCA, serial int64, days int) tls.Certificate {
+		t.Helper()
+		key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+		if err != nil {
+			t.Fatal(err)
+		}
+		der, err := x509.CreateCertificate(rand.Reader, &x509.Certificate{
+			SerialNumber: big.NewInt(serial),
+			Subject:      pkix.Name{CommonName: "intranet.corp"},
+			NotBefore:    time.Now().Add(-time.Hour),
+			NotAfter:     time.Now().Add(time.Duration(days) * 24 * time.Hour),
+			DNSNames:     []string{"intranet.corp"},
+			KeyUsage:     x509.KeyUsageDigitalSignature,
+			ExtKeyUsage:  []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
+		}, from.cert, &key.PublicKey, from.key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return tls.Certificate{Certificate: [][]byte{der}, PrivateKey: key}
+	}
+	scanOf := func(server string, authority *x509.Certificate) *Result {
+		t.Helper()
+		out, err := outsideScanner(map[string]*atomic.Bool{}).ScanInside(context.Background(), "intranet.corp", DefaultPort, Inside{
+			Address: netip.MustParseAddr("10.0.0.9"),
+			Range:   netip.MustParsePrefix("10.0.0.0/24"),
+			Dial:    &insideDialer{server: server},
+			CA:      authority,
+		})
+		if err != nil {
+			t.Fatalf("ScanInside: %v", err)
+		}
+		if out.Certificate == nil || len(out.AlternateCertificates) != 1 {
+			t.Fatalf("the server presents two certificates and the report has %d beside the first, so this proves nothing",
+				len(out.AlternateCertificates))
+		}
+		return out
+	}
+	found := func(r *Result, rule string) bool {
+		return slices.ContainsFunc(r.Findings(), func(f policy.Finding) bool { return f.RuleID == rule })
+	}
+	const long = "valid for 731 days"
+
+	both := scanOf(twoCertificates(t, leaf(ca, 7, 90), leaf(ca, 8, 730)), ca.cert)
+	second := both.AlternateCertificates[0]
+	if !second.Trusted || second.TrustedBy != "your certificate authority" {
+		t.Errorf("the certificate older clients get reads as trusted=%v by %q; your authority issued it", second.Trusted, second.TrustedBy)
+	}
+	for _, rule := range []string{"cert.chain-untrusted", "cert.chain-incomplete", "cert.serial-entropy", "cert.validity-too-long"} {
+		if found(both, rule) {
+			t.Errorf("%s raised for two certificates your own authority issued", rule)
+		}
+	}
+	if both.Verdict == policy.Insecure {
+		t.Error("a server with two certificates from your authority is insecure")
+	}
+	if !strings.Contains(strings.Join(policy.Texts(second.Notes), " "), long) {
+		t.Errorf("a certificate of two years is not remarked on: %q", policy.Texts(second.Notes))
+	}
+	if strings.Contains(strings.Join(policy.Texts(both.Certificate.Notes), " "), "A public authority could have issued") {
+		t.Error("a certificate of ninety days is remarked on for its lifetime")
+	}
+
+	// A second certificate from somebody else is refused by a client that was
+	// given your authority, and is still said to be.
+	mixed := scanOf(twoCertificates(t, leaf(ca, 7, 90), leaf(stranger, 8, 90)), ca.cert)
+	if !mixed.Certificate.Trusted || mixed.AlternateCertificates[0].Trusted ||
+		!found(mixed, "cert.chain-untrusted") || mixed.Verdict != policy.Insecure {
+		t.Errorf("a second certificate from another authority is passed: %s", mixed.Verdict)
+	}
+
+	// With no authority given, neither is trusted, and the public limit is
+	// what a certificate nobody vouches for is read against.
+	none := scanOf(twoCertificates(t, leaf(ca, 7, 90), leaf(ca, 8, 730)), nil)
+	if none.Certificate.Trusted || none.AlternateCertificates[0].Trusted || !found(none, "cert.validity-too-long") {
+		t.Error("with no authority given, a private certificate is read as though one had been")
+	}
+}
+
+// A chain a public root vouches for is a public certificate wherever it is
+// read from, and the operator's authority is not asked about it. An operator
+// may hand internal mode the certificate of a public authority: read against
+// that first, every certificate it ever issued would be a private one, and
+// held to none of the rules that bind its issuer.
+func TestAPublicChainIsNotReadAgainstYourAuthority(t *testing.T) {
+	authority, server := insideServer(t)
+	for name, given := range map[string]*x509.Certificate{
+		"the authority that issued it": authority,
+		"another authority":            newTestCA(t, "Somebody Else's CA").cert,
+	} {
+		s := outsideScanner(map[string]*atomic.Bool{})
+		s.Roots = x509.NewCertPool()
+		s.Roots.AddCert(authority)
+		out, err := s.ScanInside(context.Background(), "intranet.corp", DefaultPort, Inside{
+			Address: netip.MustParseAddr("10.0.0.9"),
+			Range:   netip.MustParsePrefix("10.0.0.0/24"),
+			Dial:    &insideDialer{server: server},
+			CA:      given,
+		})
+		if err != nil {
+			t.Fatalf("ScanInside: %v", err)
+		}
+		if c := out.Certificate; !c.Trusted || c.TrustedBy != "" {
+			t.Errorf("given %s, a chain a public root vouches for reads as trusted=%v by %q", name, c.Trusted, c.TrustedBy)
+		}
+		if !slices.ContainsFunc(out.Findings(), func(f policy.Finding) bool { return f.RuleID == "cert.serial-entropy" }) {
+			t.Errorf("given %s, a public certificate is not held to the rules that bind its issuer", name)
+		}
+		if strings.Contains(strings.Join(policy.Texts(out.Certificate.Notes), " "), "your certificate authority") {
+			t.Errorf("given %s, a public chain is said to have been read against your authority", name)
+		}
+	}
+}
+
 // A scan from the network needs the place internal mode located and its
 // dialer, connects only to the ports a scan may, and refuses an excluded name
 // as a scan from the internet does. Nothing is dialled for any of them.

@@ -60,10 +60,11 @@ files a site should never serve are asked of the host through the same
 dialer. The operator's certificate authority, where one was given, is
 trusted for these checks alone. For TLS a chain it vouches for is reported
 as trusted by it, never by a public root, and the rules that bind a public
-authority are not applied to it; a leaf it signed itself is a complete
-chain, as a leaf a root signed would be. Reach trusts the public roots and it
-together, as a browser in the operator's organisation does, says so, and
-leaves which of them vouched to TLS. What a finding from the network advises
+authority are not applied to it, whichever of the server's certificates it
+is; a leaf it signed itself is a complete chain, as a leaf a root signed would
+be. A chain a public root vouches for is never read against it. Reach trusts
+the public roots and it together, as a browser in the operator's organisation
+does, says so, and leaves which of them vouched to TLS. What a finding from the network advises
 is never a public authority, which would put the host's name in the public
 logs when the advice was followed: the fix is one the operator's own authority
 can sign. Mail and DNS refuse a request from the network, and a private
@@ -114,6 +115,9 @@ same place (N16).
 `TestTheOperatorsAuthorityComesWithWhereTheCheckConnects`,
 `TestYourAuthorityIsNamedOnlyWhereItVouched`,
 `TestACounterFromYourOwnAuthorityIsNotAccused`,
+`TestEveryCertificateFromYourAuthorityIsReadAgainstIt`,
+`TestAPublicChainIsNotReadAgainstYourAuthority`,
+`TestALongLifetimeFromYourOwnAuthorityIsReportedAndNotGraded`,
 `TestACertificateYourAuthorityIssuedOwesNoBrowserAReceipt`,
 `TestAChainYourAuthorityVouchedForSaysWhoOnThePage`,
 `TestNoFixFromYourNetworkNamesAPublicAuthority`,

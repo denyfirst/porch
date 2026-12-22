@@ -1,6 +1,8 @@
 package policy
 
 import (
+	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -312,5 +314,53 @@ func TestACounterFromYourOwnAuthorityIsNotAccused(t *testing.T) {
 	facts.PrivateAuthority = true
 	if fires(facts, "cert.serial-entropy") {
 		t.Error("a counter from your own authority is held to the CA/Browser Forum's requirement")
+	}
+}
+
+// The CA/Browser Forum's limit on a certificate's lifetime binds the
+// authorities browsers trust, and not the operator's own: tools that make a
+// private authority issue for two years by default, and every one of those was
+// graded weak for a rule its issuer never agreed to. How long it runs is said,
+// with what a public one could have run and why it matters, and graded by
+// nothing.
+func TestALongLifetimeFromYourOwnAuthorityIsReportedAndNotGraded(t *testing.T) {
+	long := ordinaryLeaf()
+	long.NotAfter = long.NotBefore.AddDate(2, 3, 0)
+	long.ChainTrusted = true
+	if !fires(long, "cert.validity-too-long") {
+		t.Fatal("a long certificate under a public root is not found, so this test proves nothing")
+	}
+	if notes := DescribeLifetime(long); len(notes) != 0 {
+		t.Errorf("a finding already says it for a public certificate, and a note says it again: %+v", notes)
+	}
+
+	long.PrivateAuthority = true
+	graded := GradeLeaf(long, certNow)
+	if fires(long, "cert.validity-too-long") || graded.Verdict != Strong {
+		t.Errorf("a certificate from your own authority is held to the CA/Browser Forum's limit: %+v", graded)
+	}
+	body, err := json.Marshal(graded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(body), "maxValidityDays") || !strings.Contains(string(body), "validityDays") {
+		t.Errorf("the report carries a limit that did not apply, or no lifetime: %s", body)
+	}
+	days, public := lifetimeDays(long.NotBefore, long.NotAfter), MaxValidityDays(long.NotBefore)
+	said := strings.Join(Texts(NotesOfKind(DescribeLifetime(long), KindObserved)), " ")
+	for _, want := range []string{
+		fmt.Sprintf("valid for %d days", days), fmt.Sprintf("at most %d;", public), "not graded", "stolen key",
+	} {
+		if !strings.Contains(said, want) {
+			t.Errorf("the note does not say %q: %q", want, said)
+		}
+	}
+
+	// One a public authority could have issued has nothing to say.
+	short := ordinaryLeaf()
+	short.ChainTrusted, short.PrivateAuthority = true, true
+	short.NotAfter = short.NotBefore.AddDate(0, 0, public-1)
+	if notes := DescribeLifetime(short); len(notes) != 0 {
+		t.Errorf("an ordinary lifetime is remarked on: %+v", notes)
 	}
 }

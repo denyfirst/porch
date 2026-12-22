@@ -602,8 +602,9 @@ program holds it, and no setting reaches it.
   nothing more and grades the server on the rest.
 - **A certificate your authority vouches for** is reported as trusted by it,
   never by a public root, and the rules that bind a public authority, such as
-  random serial numbers and the browsers' logging policy, are not applied to
-  it.
+  random serial numbers, the limit on a certificate's lifetime and the
+  browsers' logging policy, are not applied to it. One valid for longer than
+  a public certificate may be is said to be, and not graded for it.
 - **The fix under a finding is one for your network.** Where a certificate has
   to be replaced it says how to have your own authority sign one, with the key
   made on the host and never leaving it. A public authority cannot sign for a
