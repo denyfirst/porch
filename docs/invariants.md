@@ -2370,7 +2370,12 @@ and `internal/web/assets/app.js`
 ### S3 — The procedure that builds a release is pinned to that release
 
 *Enforced in:* `.github/workflows/build-release.yml`,
-`.github/workflows/reproduce.yml`, `scripts/release.ps1`
+`.github/workflows/reproduce.yml`, `scripts/release.ps1`, each with the tag's
+own `scripts/build.sh` and no other; `scripts/build.sh` (the Go and the modules
+`go.mod` names); every workflow (a runner named by its version)
+
+*Guarded by:* `TestABuildUsesOnlyWhatGoModNames`,
+`TestEveryRunnerIsNamedByItsVersion`
 
 ### S4 — A published release cannot be replaced by a workflow
 
@@ -2392,7 +2397,11 @@ and `internal/web/assets/app.js`
 ### S6 — What reaches `main` is what was signed
 
 *Enforced in:* the repository's pull request settings (merge commits only);
-`.github/commit-signers`
+`.github/workflows/ci.yml`, the job `Every commit in this pull request is
+signed by a known key`, which reads `.github/commit-signers` from `main` and
+never from the pull request
+
+*Guarded by:* `TestAPullRequestCannotBringItsOwnSigner`
 
 ### S8 — A release is built only from source that passes its own gates
 
@@ -2401,8 +2410,13 @@ steps
 
 ### S9 — A published release is checked, in public, for a signature
 
-*Enforced in:* `.github/workflows/reproduce.yml`, the `Check that the release
-is actually signed` and `Check that the tag trusts the same keys` steps
+*Enforced in:* `.github/workflows/reproduce.yml`, the `Fetch the published
+release and check every file against its list`, `Check that the release is
+actually signed` and `Check that the tag trusts the same keys` steps;
+`scripts/check-release-list.sh`
+
+*Guarded by:* `TestTheReproductionReadsEveryPublishedFile`,
+`TestTheReleaseChecksAreRunByCI`, and `scripts/test-release-list.sh`
 
 ### S10 — A binary can say which release it is
 
@@ -2425,8 +2439,9 @@ is actually signed` and `Check that the tag trusts the same keys` steps
 
 ### S12 — A tag cannot be moved or deleted
 
-*Enforced in:* the repository's tag ruleset — restrict deletions and restrict
-updates, both on
+*Enforced in:* the repository's settings: a ruleset over `v*` tags that
+restricts updates and deletions and that nobody can bypass, a second one that
+lets only an administrator create such a tag, and immutable releases
 
 ### S13 — The release procedure is written down, and its first instruction works
 
@@ -2435,7 +2450,8 @@ updates, both on
 *Guarded by:* `TestTheSignatureUploadedIsTheOneMadeForThatTag`,
 `TestTheReleaseProcedureIsWrittenDown`,
 `TestTheDocumentedInvocationIsTheOneThatWorks`,
-`TestEveryRunCommandNamesItsRun`
+`TestEveryRunCommandNamesItsRun`, and `scripts/test-publish-block.sh`, which
+runs the block that publishes
 
 ### S14 — A gate goes red for its own subject, and for nothing else
 
@@ -2470,6 +2486,7 @@ latest, and checks the signed list is that release's)
 ### S17 — The image a server runs is the one the release signed
 
 *Enforced in:* `internal/ociimage`, `scripts/build.sh`, `docker-compose.yml`,
+`scripts/release.ps1` (the rebuild and comparison, which always run),
 `.github/workflows/build-release.yml`, `.github/workflows/reproduce.yml`,
 `internal/web.pageImageDigest`
 
@@ -2522,6 +2539,20 @@ install), `internal/web/assets/app.js` (`updateCommands`)
 `TestTheUpdateCommandsLeaveNothingBehind`,
 `TestAServerHoldsTheReleaseAndNothingElse`,
 `TestTheUpdateLinesStartWhereTheInstallIsAndOnlyThere`
+
+### S20 — A release is cut from the maintainer's tag, and only the tag's own files run where the key is
+
+*Enforced in:* `scripts/check-release-tag.sh`; the `Check the release tag` job
+of `.github/workflows/build-release.yml` and `.github/workflows/reproduce.yml`,
+which holds no token and is the only one that runs `main`'s code;
+`scripts/release.ps1`, which runs the tag's own copy from a checkout holding
+the tag and nothing else
+
+*Guarded by:* `TestTheTagIsCheckedInAJobWithNothingToTake`,
+`TestATagsCharactersAreCheckedBeforeItsPattern`,
+`TestOnlyTheTagsOwnFilesRunWhereTheKeyIs`,
+`TestTheReleaseChecksAreRunByCI`, `scripts/test-release-tag.sh` and
+`scripts/test-release-script.sh`
 
 ---
 

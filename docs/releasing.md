@@ -83,12 +83,13 @@ no checks exist and exits, because none is queued yet. Wait a few seconds.
   `ghcr.io/denyfirst/porch` by digest and reads it back anonymously; if GitHub
   created the package private, make it public, link it to this repository,
   and run the workflow again for the same tag.
-- **`bash`**, for `-Compare`. Git for Windows ships one.
+- **`bash`**: the script checks the tag and the list, and rebuilds, with it.
+  Git for Windows ships one.
 - **A way to run the script.** Windows refuses script files by default. Run it
   in a child process instead of changing the machine's policy:
 
 ```powershell
-powershell.exe -ExecutionPolicy Bypass -File .\scripts\release.ps1 -Tag v0.2.0 -Compare
+powershell.exe -ExecutionPolicy Bypass -File .\scripts\release.ps1 -Tag v0.2.0
 ```
 
 ---
@@ -96,7 +97,8 @@ powershell.exe -ExecutionPolicy Bypass -File .\scripts\release.ps1 -Tag v0.2.0 -
 ## The dry run
 
 Once, on a tag you are not releasing, before the first release and after any
-change to `release.ps1` or `build.sh`:
+change to `release.ps1`, `build.sh`, the `check-release-*.sh` scripts or the
+two release workflows:
 
 ```powershell
 git checkout main
@@ -105,7 +107,9 @@ git tag -s v0.2.0-rc1 -m "Dry run of the release procedure. Not a release."
 git push origin v0.2.0-rc1
 do { Start-Sleep 5; $id = gh run list --workflow=build-release.yml --limit 1 --branch v0.2.0-rc1 --json databaseId --jq '.[].databaseId' } until ($id)
 gh run watch $id
-powershell.exe -ExecutionPolicy Bypass -File .\scripts\release.ps1 -Tag v0.2.0-rc1 -Compare
+git checkout v0.2.0-rc1
+powershell.exe -ExecutionPolicy Bypass -File .\scripts\release.ps1 -Tag v0.2.0-rc1
+git checkout main
 ```
 
 Stop there: do not upload or publish. Tags cannot be deleted or moved, so the
@@ -150,9 +154,14 @@ do { Start-Sleep 5; $id = gh run list --workflow=build-release.yml --limit 1 --b
 gh run watch $id
 ```
 
-Always give `gh run watch` the run's id; without one it opens a menu.
+Always give `gh run watch` the run's id; without one it opens a menu. A run
+that lists its job and no steps is waiting in GitHub's queue for a machine,
+sometimes for minutes. Leave it: a tag pushed again changes nothing, and a
+run cancelled has to be started again by hand.
 
-The workflow builds every artifact, runs `go vet`, `go test` and
+The workflow first checks the tag, in a job that holds no token: signed by a
+key in `main`'s `.github/commit-signers`, carrying its own name, and on
+`main`. Then it builds every artifact, runs `go vet`, `go test` and
 `govulncheck` against the tagged source, writes `SHA256SUMS` and `BUILD`, and
 leaves a **draft** release nobody else can see. To rebuild after a failure:
 
@@ -160,7 +169,13 @@ leaves a **draft** release nobody else can see. To rebuild after a failure:
 gh workflow run build-release.yml -f tag=v0.2.0
 ```
 
-Check that both gate steps ran:
+A build started by hand skips one check only, that no pull request is open
+against `main`. So where that check stopped the build, read which pull request
+it names. One this release needs is merged, and the next number is cut: the
+tag holds none of it. One it does not need, such as somebody's from a fork
+opened after you looked, is no reason to leave the tag unbuilt.
+
+Check that the gate steps ran:
 
 ```powershell
 $id = gh run list --workflow=build-release.yml --limit 1 --branch v0.2.0 --json databaseId --jq '.[].databaseId'
@@ -171,13 +186,25 @@ gh run view $id --log | Select-String "Refuse to stage"
 
 ```powershell
 git checkout v0.2.0
-powershell.exe -ExecutionPolicy Bypass -File .\scripts\release.ps1 -Tag v0.2.0 -Compare
+powershell.exe -ExecutionPolicy Bypass -File .\scripts\release.ps1 -Tag v0.2.0
 ```
 
-`-Compare` rebuilds every artifact from the checked-out tag and compares.
-**Expect every artifact to match, on Windows too.** If the Go on your PATH is
-the version `go.mod` names, the build uses the installed `GOROOT`; read the
-`goroot` line in `BUILD` before treating a difference as anything else.
+It needs the tag checked out with nothing changed and nothing added: move
+aside any file it names. Then, every time and in this order:
+
+1. it checks the tag, with the tag's own copy of
+   `scripts/check-release-tag.sh`. `main`'s signers and history are read as
+   data, and nothing of `main` runs on the machine that holds the key;
+2. it downloads the draft and reads `SHA256SUMS` line by line against it:
+   every file listed once with its hash, the release's own files named, and
+   nothing in the draft off the list;
+3. it rebuilds every artifact from the tag and compares.
+
+The comparison was once an option, `-Compare`. The word is still accepted and
+changes nothing. **Expect every artifact to match, on Windows too.** If the Go
+on your PATH is the version `go.mod` names, the build uses the installed
+`GOROOT`; read the `goroot` line in `BUILD` before treating a difference as
+anything else.
 
 Any difference refuses the signature, and so does anything else the script
 does not accept. It says why and signs nothing. Do not work around it.
@@ -188,44 +215,54 @@ The notes go on before the release is published, or the draft's "not signed
 yet" text goes public. Write them to `NOTES.md` outside the commit, then:
 
 ```powershell
-$sig = 'dist\v0.2.0\SHA256SUMS.sig'; $got = Join-Path $env:TEMP ('sig-' + [guid]::NewGuid())
+$dir = 'dist\v0.2.0'; $sig = 'dist\v0.2.0\SHA256SUMS.sig'; $got = Join-Path $env:TEMP ('release-' + [guid]::NewGuid())
 if (-not (Test-Path NOTES.md)) { Write-Host 'STOP: NOTES.md does not exist; nothing was uploaded' } elseif (Test-Path $sig) {
 gh release upload v0.2.0 dist\v0.2.0\SHA256SUMS.sig --clobber
 gh release edit v0.2.0 --notes-file NOTES.md
 $body = (gh release view v0.2.0 --json body --jq .body) -join "`n"
 $noted = ($body.Length -gt 0) -and ($body -notmatch 'no signature yet')
-gh release download v0.2.0 --pattern SHA256SUMS.sig --dir $got
-$ok = (Test-Path "$got\SHA256SUMS.sig") -and ((Get-FileHash "$got\SHA256SUMS.sig").Hash -eq (Get-FileHash $sig).Hash)
+gh release download v0.2.0 --dir $got
+$mine = @(Get-ChildItem -Force -File $dir | ForEach-Object { $_.Name + ' ' + (Get-FileHash $_.FullName).Hash } | Sort-Object) -join "`n"
+$theirs = @(Get-ChildItem -Force -File $got -ErrorAction SilentlyContinue | ForEach-Object { $_.Name + ' ' + (Get-FileHash $_.FullName).Hash } | Sort-Object) -join "`n"
+$ok = ($mine -match 'SHA256SUMS\.sig ') -and ($theirs -ceq $mine)
 Remove-Item -Recurse -Force $got -ErrorAction SilentlyContinue
 if ($ok -and $noted) {
 gh release edit v0.2.0 --draft=false
 Remove-Item NOTES.md
-} elseif (-not $noted) { Write-Host 'STOP: the notes are not on the release; it stays a draft' } else { Write-Host 'STOP: the release does not carry the signature release.ps1 made; it stays a draft' }
+} elseif (-not $noted) { Write-Host 'STOP: the notes are not on the release; it stays a draft' } else { Write-Host 'STOP: the draft does not hold exactly the files release.ps1 checked and signed; it stays a draft' }
 } else { Write-Host "STOP: $sig does not exist, so release.ps1 signed nothing; nothing was uploaded" }
 ```
 
 The signature comes from the directory named for the tag, which only
 `release.ps1` writes, so a signature made for another tag cannot be uploaded.
 
+The release is published only once everything downloaded back from it is, by
+name and hash, exactly what `release.ps1` left in `dist\v0.2.0`: the files it
+checked and rebuilt, and the signature it made, with nothing missing and
+nothing added. Until it is published a draft can still change: the build
+workflow run again, or anybody who can write to the repository, can replace a
+file on it. Until 2026-12-22 the signature alone was compared.
+
 The block is one statement. PowerShell reads it to the last brace before it
-runs any of it, so no step that fails can be followed by the publish, and the
-release is published only once the signature downloaded back from it is the
-one `release.ps1` wrote. That holds only while every `elseif` and `else` sits
-on the line its brace closes: pasted into a PowerShell window, an `if` runs as
-soon as its brace closes at the end of a line, and an `elseif` on the next
-line is a command of its own that does not exist. On 2026-10-23 the block for
-v0.30.1 stopped there, having uploaded nothing. On 2026-10-16 these were four lines: `release.ps1`
-had signed nothing, the upload failed, and the next lines published v0.29.1
-unsigned. `reproduce.yml` failed within minutes, and the release went back to
-draft until it was signed.
+runs any of it, so no step that fails can be followed by the publish. On
+2026-10-16 these were four lines: `release.ps1` had signed nothing, the upload
+failed, and the next lines published v0.29.1 unsigned. `reproduce.yml` failed
+within minutes, and the release went back to draft until it was signed.
+
+It stays one statement only while every `elseif` and `else` sits on the line
+its brace closes: pasted into a PowerShell window, an `if` runs as soon as its
+brace closes at the end of a line, and an `elseif` on the next line is a
+command of its own that does not exist. On 2026-10-23 the block for v0.30.1
+stopped there, having uploaded nothing.
 
 It is published only once the notes read back from it are not the draft's
 either. On 2026-10-21 `NOTES.md` had not been written, `gh release edit` said
 so, and the block went on to publish v0.30.0, signed, under "This draft has no
 signature yet". The notes went on afterwards.
 
-Publication starts `reproduce.yml`: it verifies the signature, checks the tag
-and the default branch trust the same keys, rebuilds on a runner and compares.
+Publication starts `reproduce.yml`: it checks the tag as the build did, holds
+every published file to the list, verifies the signature, checks the tag and
+the default branch trust the same keys, rebuilds on a runner and compares.
 Watch the run for this tag, not the newest run:
 
 ```powershell
@@ -283,9 +320,10 @@ only an attacker. What every deploy does is public:
 | Signed tag | Which commit is being released, and by whom |
 | Public build | The binaries correspond to that commit, in a log anyone can read |
 | Gates in the workflow | That commit passes its own tests and carries no known reachable vulnerability |
-| `release.ps1` checks | The build record names this tag, this commit, and a build script that exists in this history |
+| `release.ps1` checks | The tag is the maintainer's and on `main`; the build record names it, its commit and its build script; the list holds every file and no other; the maintainer's own rebuild is the same bytes |
 | The signature | The list of hashes came from the key in `.allowed_signers` |
-| `reproduce.yml` | Someone other than the maintainer can rebuild the same bytes, and the release is signed |
+| The publish block | What is published is what was checked and signed, and nothing else |
+| `reproduce.yml` | A machine that is not the maintainer's rebuilds the same bytes, and the release is signed and holds only what its list names |
 
 No one of these is enough alone.
 
@@ -295,5 +333,13 @@ No one of these is enough alone.
 
 - **Merge commits only.** Squash and rebase merging are disabled: a rebase
   cannot keep a commit signature, and GitHub does not re-sign.
-- **Tags cannot be deleted or moved.** Otherwise a signature over a tag says
-  nothing about what was released.
+- **Tags cannot be deleted or moved**, and nobody can bypass that. Otherwise a
+  signature over a tag says nothing about what was released.
+- **Only an administrator can create a `v*` tag.** This is a ruleset of its
+  own, because it needs a bypass and the one above must have none: in one
+  ruleset, whoever may create a tag could move it too.
+- **Releases are immutable.** Once a release is published its files cannot be
+  added to, replaced or removed, and its tag cannot be moved.
+- **`main` is protected**, for everybody: every change through a pull request,
+  no force-push, signed commits only, and the CI jobs required. A job that is
+  renamed or added is not required until the ruleset names it.

@@ -36,7 +36,7 @@ concurrency:
 jobs:
   build:
     name: Build and test
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
     steps:
@@ -136,7 +136,7 @@ jobs:
 
   vulncheck:
     name: Known vulnerabilities
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
     steps:
@@ -187,7 +187,7 @@ jobs:
   # morning after they stopped thinking about it.
   fuzz-targets:
     name: Every fuzz target is listed
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
     steps:
@@ -244,7 +244,7 @@ jobs:
   # check for the same reason.
   invariant-citations:
     name: Every invariant cites a test that exists
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
     steps:
@@ -339,7 +339,7 @@ jobs:
   # at the single worst moment to be improvising.
   build-command:
     name: One build command, and a release script that parses
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
     steps:
@@ -401,6 +401,21 @@ jobs:
 
           Write-Host 'scripts/release.ps1 parses.'
 
+      # What release.ps1 and the two release workflows ask before a release is
+      # built, signed or called reproduced: the tag is the maintainer's, and
+      # the list says exactly what the release holds. Then release.ps1 itself,
+      # and the block docs/releasing.md has the maintainer paste to publish,
+      # each run in a throwaway repository against drafts it must refuse. All
+      # of it runs once per release, so a mistake in it would otherwise
+      # surface on the day it matters.
+      - name: The release checks refuse what they must
+        run: |
+          set -eu
+          sh scripts/test-release-tag.sh
+          sh scripts/test-release-list.sh
+          sh scripts/test-release-script.sh
+          sh scripts/test-publish-block.sh
+
   # A commit that reaches main unsigned is a commit nobody can attribute.
   #
   # This does not catch every way that can happen, and saying which is the
@@ -415,41 +430,52 @@ jobs:
   commit-signatures:
     name: Every commit in this pull request is signed by a known key
     if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
     steps:
-      - name: Check out enough history to see the branch
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      - name: Fetch the pull request's history without checking it out
         run: |
           set -eu
 
+          # GITHUB_SHA is the merge commit GitHub makes for this pull request:
+          # main as it is now, and the pull request's head. Both sides are
+          # read from it rather than from names or identifiers in the event.
+          #
           # Full history, blobs on demand. A shallow fetch cannot express
           # base..head, and a full clone downloads every file this repository
           # has ever held to read a handful of signatures.
           git init -q
           git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
-          git fetch -q --no-tags --filter=blob:none origin \
-            "+${BASE_SHA}:refs/base" "+${HEAD_SHA}:refs/head"
-          git checkout -q refs/head
+          git fetch -q --no-tags --filter=blob:none origin "${GITHUB_SHA}"
+          git update-ref refs/merge FETCH_HEAD
 
-      - name: Verify each one against .github/commit-signers
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          read -r -a parents <<< "$(git rev-list --parents -n 1 refs/merge)"
+          if [ "${#parents[@]}" -ne 3 ]; then
+            echo "The pull request's merge commit does not have exactly two parents."
+            exit 1
+          fi
+          git update-ref refs/base "${parents[1]}"
+          git update-ref refs/head "${parents[2]}"
+
+      - name: Verify each one against main's .github/commit-signers
         run: |
           set -eu
 
-          if [ ! -f .github/commit-signers ]; then
-            echo ".github/commit-signers is missing, so nothing can be verified."
+          # The list main holds, never the pull request's own copy. Until
+          # 2026-12-22 the pull request was checked out and its copy read, so
+          # one that added a key to the list and signed with that key passed
+          # a check named for refusing it. Nothing of the pull request is
+          # checked out in this job at all.
+          signers="${RUNNER_TEMP}/commit-signers"
+          if ! git show refs/base:.github/commit-signers > "${signers}" || [ ! -s "${signers}" ]; then
+            echo "main has no .github/commit-signers, so nothing can be verified."
             echo "A check that cannot run must not pass quietly."
             exit 1
           fi
 
           git config gpg.format ssh
-          git config gpg.ssh.allowedSignersFile "${PWD}/.github/commit-signers"
+          git config gpg.ssh.allowedSignersFile "${signers}"
 
           bad=0
           checked=0
@@ -464,15 +490,22 @@ jobs:
             bad=$((bad + 1))
           done
 
+          if [ "${checked}" -eq 0 ]; then
+            echo "The pull request has no commit to check, so this proves nothing."
+            exit 1
+          fi
+
           if [ "${bad}" -ne 0 ]; then
             echo
-            echo "${bad} of ${checked} commits cannot be attributed to a key this"
-            echo "repository publishes. Sign them:"
+            echo "${bad} of ${checked} commits cannot be attributed to a key main"
+            echo "publishes. Sign them:"
             echo
-            echo "  git rebase --exec \"git commit --amend --no-edit -S\" ${BASE_SHA}"
+            echo "  git rebase --exec \"git commit --amend --no-edit -S\" $(git merge-base refs/base refs/head)"
             echo "  git push --force-with-lease"
             echo
-            echo "If the key is new, add it to .github/commit-signers in this branch."
+            echo "A new key is added to .github/commit-signers by a pull request of its"
+            echo "own, signed with a key main already has. One that adds a key and signs"
+            echo "with it is what this refuses."
             exit 1
           fi
 
@@ -480,7 +513,7 @@ jobs:
 
   staticcheck:
     name: Static analysis
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
     steps:
@@ -515,7 +548,7 @@ jobs:
 
   gosec:
     name: Security linter
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
     steps:

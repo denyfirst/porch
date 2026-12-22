@@ -148,9 +148,6 @@ func TestSelfHostChecksTheSignatureTheWayVerifyMdDoes(t *testing.T) {
 		t.Error("the self-hosting page does not point at docs/verify.md")
 	}
 	procedure := repoFile(t, "docs/verify.md")
-	if !strings.Contains(procedure, "https://raw.githubusercontent.com/denyfirst/porch/main/.allowed_signers") {
-		t.Error("docs/verify.md no longer says where the key file is published")
-	}
 	for _, part := range []string{
 		"-I releases@denyfirst.dev",
 		"-n porch-release@denyfirst.dev",
@@ -855,6 +852,10 @@ func TestTheInstallNamesTheReleaseKeysFingerprint(t *testing.T) {
 // The install carries the release key rather than fetching it, and a check
 // that fails leaves nothing for the next step to start.
 //
+// docs/verify.md writes it out as well since 2026-12-22: it was the guide for
+// checking a release by hand, and still told a reader to fetch the key from
+// where the release was.
+//
 // Fetched from GitHub, the key came from where the release came from, so
 // whoever could replace one could replace the other, and only a reader
 // comparing the fingerprint by eye stood in the way. Written out on the Porch
@@ -885,7 +886,7 @@ func TestTheInstallCarriesTheReleaseKeyAndFailsClosed(t *testing.T) {
 	}
 	want := "echo '" + lines[0] + "' > allowed_signers"
 
-	for _, path := range []string{"internal/web/assets/porch.html", "docs/self-host.md"} {
+	for _, path := range []string{"internal/web/assets/porch.html", "docs/self-host.md", "docs/verify.md"} {
 		body := repoFile(t, path)
 		if strings.HasSuffix(path, ".html") {
 			body = html.UnescapeString(regexp.MustCompile(`<[^>]*>`).ReplaceAllString(body, ""))
@@ -899,10 +900,11 @@ func TestTheInstallCarriesTheReleaseKeyAndFailsClosed(t *testing.T) {
 		if !found {
 			t.Errorf("%s does not write out the release key from .allowed_signers: want %q", path, want)
 		}
-		if strings.Contains(body, "main/.allowed_signers -o allowed_signers") {
-			t.Errorf("%s still fetches the release key from GitHub", path)
+		if regexp.MustCompile(`(?m)^.*(curl|wget)\b.*allowed_signers`).MatchString(body) {
+			t.Errorf("%s fetches the release key from GitHub", path)
 		}
-		if !strings.Contains(body, "|| { rm -f docker-compose.yml; echo 'STOP:") {
+		// verify.md checks files a reader already has and starts nothing.
+		if path != "docs/verify.md" && !strings.Contains(body, "|| { rm -f docker-compose.yml; echo 'STOP:") {
 			t.Errorf("%s leaves the compose file in place when a check fails", path)
 		}
 	}
@@ -967,6 +969,18 @@ func TestEveryCheckOfThisReleaseNamesPorchsNamespace(t *testing.T) {
 		if path == "docs/verify.md" {
 			if earlier = strings.Index(body, "### Releases before v0.46.0"); earlier < 0 {
 				t.Fatal("docs/verify.md no longer says how to check a release before v0.46.0")
+			}
+			// The release its first commands name is one those commands can
+			// verify. They named v0.26.17 until 2026-12-22, which is signed in
+			// "file": followed as written, the guide refused a good release.
+			named := regexp.MustCompile(`(?m)^\$?V ?= ?"?(v[0-9.]+)"?$`).FindAllStringSubmatch(body, -1)
+			if len(named) != 2 {
+				t.Errorf("docs/verify.md names %d releases to check, one for each shell", len(named))
+			}
+			for _, m := range named {
+				if updates.Namespace(m[1]) != ns {
+					t.Errorf("docs/verify.md checks %s in %s, which it is not signed in", m[1], ns)
+				}
 			}
 		}
 		plain := regexp.MustCompile(`<[^>]*>`).ReplaceAllString(body[:earlier], "")

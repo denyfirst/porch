@@ -1,11 +1,12 @@
 <#
 .SYNOPSIS
-    Signs a release that was built in public, and publishes it.
+    Checks and signs a release that was built in public.
 
 .DESCRIPTION
     The binaries are not built here. A workflow builds them from the tagged
     source on a machine nobody controls, in a log anyone can read, and this
-    downloads that result, checks it, signs the checksums and publishes.
+    downloads that result, checks it and signs the checksums. Publishing is a
+    step of its own, the block in docs/releasing.md.
 
     The reason is the one that matters most about a release. A signature says
     the artifacts came from whoever holds the key; it says nothing about
@@ -18,10 +19,25 @@
     Compromising either alone yields nothing, and the build is visible to
     everyone while it happens.
 
-    Optionally rebuilds locally and compares. It is off by default because it
-    needs bash and a checkout of the tag, not because of the platform: the
-    claim that it only held on Linux was tested on 2026-08-23 and is wrong.
-    See -Compare.
+    Before it signs, it checks the tag (signed by a key in the default
+    branch's .github/commit-signers, on the default branch, named as it was
+    made), reads the list line by line against the draft's files, and
+    rebuilds every file from the tag here and compares. Each of these always
+    runs. Until 2026-12-22 the comparison was an option, the tag was taken as
+    it stood, and the list was read loosely: a line the script could not read
+    was skipped and a file in the draft off the list was never seen, so a
+    signature could vouch for bytes nobody here had rebuilt, or cover a
+    release that held a file no signature named. Rootwell's review of the
+    procedure it had copied from here found them, and this is its answer.
+
+    It runs nothing but the tag's own files: its tag check, its list check
+    and its build script come from the checkout, and the default branch is
+    read only as data, for its signers and its history. This machine holds
+    the key, and a commit landed after the tag is not code that was read for
+    this release.
+
+    It needs the tag checked out, with nothing changed or added, and bash
+    (Git for Windows has one).
 
 .PARAMETER Tag
     The version being released, such as v0.1.0.
@@ -31,9 +47,11 @@
     key on purpose: one being lost must not cost the other.
 
 .PARAMETER Compare
-    Rebuild locally and compare against what the workflow produced.
+    Accepted and ignored: the comparison always runs. Older notes and muscle
+    memory still type it, and refusing the word would only stop an honest run.
 
-    This used to say the comparison only meant something on Linux, because a
+    The comparison rebuilds every file here and compares it with what the
+    workflow produced. This used to say it only meant something on Linux, because a
     cross-compile from Windows puts a different GOROOT into the runtime
     package and -trimpath does not reach it. Measured on 2026-08-23, from
     Windows, against v0.3.0: ten artifacts, ten identical. The reason is in
@@ -66,13 +84,6 @@
     protects this step is that the script is in this repository and has been
     read.
 
-.EXAMPLE
-    powershell.exe -ExecutionPolicy Bypass -File .\scripts\release.ps1 -Tag v0.2.0 -Compare
-
-    -Compare needs the tag checked out. It rebuilds from the tag's own build
-    script, and against a different working tree it reports a difference count
-    for the wrong source.
-
 .NOTES
     The whole procedure, including the dry run that has to happen before a
     first release and after any change to this script, is docs/releasing.md.
@@ -81,7 +92,8 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidatePattern('^v\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$')]
+    # A release, or a candidate for one. Nothing else is a tag this signs.
+    [ValidatePattern('^v\d+\.\d+\.\d+(-rc\d+)?$')]
     [string]$Tag,
 
     [string]$SigningKey = "$env:USERPROFILE\.ssh\id_ed25519_denyfirst_release",
@@ -130,6 +142,86 @@ try {
     if (-not $tagged) {
         throw "Tag $Tag does not exist locally. Create and push it first:`n  git tag -s $Tag -m 'notes'`n  git push origin $Tag"
     }
+    $tagged = "$tagged".Trim()
+
+    # ── The checkout, bash and the tag, before anything is downloaded ──────
+    #
+    # The comparison further down rebuilds from this checkout, and the checks
+    # below are scripts in it, so it has to be the tag with nothing changed.
+    # This was checked only when -Compare was given, so a run without it
+    # read its checks from whatever happened to be checked out.
+    #
+    # Nothing added either. `git diff` sees only files git tracks, and the
+    # build compiles a file nobody committed as readily as one somebody did.
+    # Asked again just before the rebuild, after every check has run from
+    # this checkout.
+    function Assert-TagCheckout([string]$when) {
+        $changes = @(git status --porcelain --untracked-files=all)
+        if ($LASTEXITCODE -ne 0) { throw "git status could not read the checkout $($when). Nothing was signed." }
+        if ($changes.Count -gt 0) {
+            throw "The checkout of $Tag has changes $($when):`n  $($changes -join "`n  ")`nThe checks and the build this script runs are read from it, so it has to hold the tag and nothing else. Nothing was signed."
+        }
+    }
+    $head = (git rev-parse HEAD).Trim()
+    if ($head -ne $tagged) {
+        throw "HEAD is $head but $Tag points at $tagged. Check out the tag first:`n  git checkout $Tag`nNothing was signed."
+    }
+    Assert-TagCheckout 'before anything runs'
+
+    # Git for Windows ships bash, and puts only its cmd\ directory on PATH.
+    # So `bash` is absent from an ordinary PowerShell session on a machine
+    # that has a perfectly good one, and the first version of this threw
+    # there — on the maintainer's own machine, which is the one machine it
+    # exists to run on. Measured 2026-08-20: Get-Command found nothing
+    # while C:\Program Files\Git\bin\bash.exe existed and built all ten
+    # artifacts. A check that cannot start is a check that never runs.
+    #
+    # Interpolated rather than joined: an unset variable yields a path that
+    # Test-Path simply calls false, which is the answer wanted here.
+    $bash = Get-Command bash -ErrorAction SilentlyContinue
+    if (-not $bash) {
+        foreach ($candidate in @(
+                "$env:ProgramFiles\Git\bin\bash.exe",
+                "${env:ProgramFiles(x86)}\Git\bin\bash.exe",
+                "$env:LOCALAPPDATA\Programs\Git\bin\bash.exe")) {
+            if (Test-Path $candidate) {
+                $bash = Get-Command $candidate
+                Write-Host "  bash is not on PATH; using $candidate" -ForegroundColor DarkGray
+                break
+            }
+        }
+    }
+    if (-not $bash) {
+        throw @"
+This script needs bash, to check the tag and the list and to run
+scripts/build.sh, and none was found.
+
+Looked on PATH and in the places Git for Windows installs one. Install Git for
+Windows, or run this step on Linux. Rebuilding by hand is not a substitute — a
+second copy of the build command is the thing the comparison exists to avoid.
+Nothing was signed.
+"@
+    }
+
+    # Signed by a key in the default branch's .github/commit-signers, named
+    # as it was made, and on the default branch: a tag on a side branch, or a
+    # signed tag pushed again under another name, is not signed for. Until
+    # 2026-12-22 nothing here asked who had made the tag.
+    #
+    # The tag's own copy of the check, from this checkout, though it means a
+    # tag brings the script that decides whether it is trusted. On this
+    # machine the other way buys nothing and costs the most: this script and
+    # the build are the tag's already, and the default branch's copy is code a
+    # commit landed after the tag could change, run where the key is, before
+    # anything was compared. The default branch is fetched for its signers and
+    # its history, which the check reads as data. The release workflows run
+    # the default branch's copy, in a job of its own that holds no token and
+    # hands the build only its answer.
+    Write-Host "Checking the tag" -ForegroundColor Cyan
+    git fetch --quiet --no-tags origin main
+    if ($LASTEXITCODE -ne 0) { throw "Could not fetch the default branch to check $Tag against. Nothing was signed." }
+    & $bash.Source scripts/check-release-tag.sh $Tag refs/remotes/origin/main
+    if ($LASTEXITCODE -ne 0) { throw "$Tag is not a tag this script signs for, as said above. Nothing was signed." }
 
     # ── Fetch what the workflow built ──────────────────────────────────────
     #
@@ -199,8 +291,8 @@ try {
     }
 
     $recordedCommit = Read-BuildField 'commit'
-    if ($recordedCommit -ne $tagged.Trim()) {
-        throw "The build records commit $recordedCommit but $Tag points at $($tagged.Trim())."
+    if ($recordedCommit -ne $tagged) {
+        throw "The build records commit $recordedCommit but $Tag points at $tagged."
     }
 
     $recordedTag = Read-BuildField 'tag'
@@ -239,191 +331,110 @@ try {
         }
     }
 
-    # The revision is kept beside the hash, not only the label. -Compare below
-    # runs the script this loop matched, and "the tag" is not something bash
-    # can be handed.
-    $scriptSources = [ordered]@{
-        "the tag $Tag" = @{ Rev = "${Tag}:scripts/build.sh";     Hash = Get-BlobSha256 "${Tag}:scripts/build.sh" }
-        'origin/main'  = @{ Rev = 'origin/main:scripts/build.sh'; Hash = Get-BlobSha256 'origin/main:scripts/build.sh' }
-    }
-
-    $scriptSource = $null
-    $scriptRev = $null
-    foreach ($candidate in $scriptSources.GetEnumerator()) {
-        if ($candidate.Value.Hash -and $candidate.Value.Hash -eq $recordedScript) {
-            $scriptSource = $candidate.Key
-            $scriptRev = $candidate.Value.Rev
-            break
-        }
-    }
-
-    if (-not $scriptSource) {
-        $seen = ($scriptSources.GetEnumerator() |
-            ForEach-Object { "    $($_.Key): $(if ($_.Value.Hash) { $_.Value.Hash } else { 'absent' })" }) -join "`n"
+    # The tag's own script, and only that. This accepted origin/main's too
+    # until 2026-12-22, for v0.1.0, which was cut before its script existed.
+    # Every tag since carries one, and a second accepted source is a second
+    # answer to what built the release.
+    $scriptRev = "${Tag}:scripts/build.sh"
+    $tagScript = Get-BlobSha256 $scriptRev
+    if (-not $tagScript -or $tagScript -ne $recordedScript) {
         throw @"
-The release was built by a script this repository does not contain.
+The release was not built by $Tag's own scripts/build.sh.
 
   recorded in BUILD: $recordedScript
-$seen
+  the tag's script:  $(if ($tagScript) { $tagScript } else { 'absent' })
 
 scripts/build.sh decides the build flags and therefore the bytes, so a
-procedure nobody can point at is a binary nobody can account for. Fetch
-origin, read the diff, and only sign once the hash above is one you can
-find in the history. Nothing was signed.
+procedure other than the tag's is a binary nobody can account for. Nothing
+was signed.
 "@
     }
-    Write-Host "  build script matches $scriptSource" -ForegroundColor DarkGray
+    Write-Host "  build script matches the tag's" -ForegroundColor DarkGray
 
-    Write-Host "`nVerifying every hash in the list" -ForegroundColor Cyan
-    $bad = 0
+    # Line by line, as sha256sum writes it, against every file in the draft:
+    # nothing skipped or trimmed, nothing listed twice, nothing in the draft
+    # off the list, every file there with its hash, and the release's own
+    # files named. The loop this replaces skipped a line it could not read,
+    # trimmed the names, and never looked at the draft for a file the list
+    # left out. reproduce.yml runs the same script on what was published.
+    Write-Host "`nChecking the list against the draft's files" -ForegroundColor Cyan
+    & $bash.Source scripts/check-release-list.sh "dist/$Tag" $Tag
+    if ($LASTEXITCODE -ne 0) { throw "The draft's list does not say exactly what the draft holds, as said above. Nothing was signed." }
+
+    # ── Rebuild and compare, always ────────────────────────────────────────
+    #
+    # Was optional, behind -Compare, and off by default until 2026-12-22: a
+    # signature made without it vouched for bytes nobody here had rebuilt.
+    # -Compare is still accepted and changes nothing.
+
+    Assert-TagCheckout 'after the checks, before the rebuild'
+
+    Write-Host "`nRebuilding locally to compare" -ForegroundColor Cyan
+    Write-Host "  (identical bytes are expected wherever the toolchain came from the module cache;" -ForegroundColor DarkGray
+    Write-Host "   compare the goroot line in BUILD before reading a difference as tampering)" -ForegroundColor DarkGray
+
+    $local = Join-Path $repoRoot 'dist-local'
+    if (Test-Path $local) { Remove-Item -Recurse -Force $local }
+    New-Item -ItemType Directory -Path $local | Out-Null
+
+    $buildScript = Join-Path ([System.IO.Path]::GetTempPath()) "denyfirst-build-$([System.IO.Path]::GetRandomFileName()).sh"
+    try {
+        cmd /c "git show `"$scriptRev`" > `"$buildScript`" 2>nul" | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw "Could not read $scriptRev. Nothing was signed." }
+
+        # Extracted, then hashed again. The first check said a matching
+        # blob exists in the history; this one says the bytes about to be
+        # executed are that blob.
+        $extracted = (Get-FileHash -Algorithm SHA256 $buildScript).Hash.ToLower()
+        if ($extracted -ne $recordedScript) {
+            throw "The extracted build script hashes $extracted, not the $recordedScript in BUILD. Nothing was signed."
+        }
+
+        & $bash.Source $buildScript $Tag 'dist-local'
+        if ($LASTEXITCODE -ne 0) { throw 'The local rebuild failed. Nothing was signed.' }
+    }
+    finally {
+        Remove-Item $buildScript -ErrorAction SilentlyContinue
+    }
+
+    # Named, not only counted. "3 different" out of ten is a number an
+    # operator cannot act on; the three names say at once whether this is
+    # one platform's toolchain or something that needs stopping for.
+    $same = 0; $different = @()
+    Get-ChildItem $local -File | ForEach-Object {
+        $theirs = Join-Path $dist $_.Name
+        if (-not (Test-Path $theirs)) { $different += "$($_.Name) (not in the release)"; return }
+        $mine = (Get-FileHash -Algorithm SHA256 $_.FullName).Hash.ToLower()
+        if ($mine -eq (Get-FileHash -Algorithm SHA256 $theirs).Hash.ToLower()) { $same++ }
+        else { $different += $_.Name }
+    }
+
+    # And the other way round: everything the list names was rebuilt
+    # here. BUILD aside, which is a record rather than a build and is read
+    # field by field above. A file only the workflow produced is one the
+    # signature would vouch for with nothing to compare it against.
+    $rebuilt = @(Get-ChildItem $local -File | ForEach-Object { $_.Name })
     foreach ($line in Get-Content $checksums) {
-        if ($line -notmatch '^([0-9a-f]{64})\s+(.+)$') { continue }
-        $want = $Matches[1]
-        $name = $Matches[2].Trim()
-
-        $file = Join-Path $dist $name
-        if (-not (Test-Path $file)) {
-            Write-Host "  missing: $name" -ForegroundColor Red
-            $bad++
-            continue
-        }
-        $have = (Get-FileHash -Algorithm SHA256 $file).Hash.ToLower()
-        if ($have -ne $want) {
-            Write-Host "  mismatch: $name" -ForegroundColor Red
-            $bad++
-        }
+        # Read as check-release-list.sh has already required: two spaces, a
+        # plain name, nothing to trim.
+        if ($line -notmatch '^[0-9a-f]{64}  (.+)$') { throw "SHA256SUMS changed while this script read it. Nothing was signed." }
+        $name = $Matches[1]
+        if ($name -ne 'BUILD' -and $rebuilt -notcontains $name) { $different += "$name (not rebuilt here)" }
     }
-    if ($bad -gt 0) { throw "$bad file(s) do not match the checksum list. Nothing was signed." }
-    Write-Host "  every file matches" -ForegroundColor DarkGray
 
-    # ── Optionally rebuild and compare ─────────────────────────────────────
+    Write-Host "  $same identical, $($different.Count) different" -ForegroundColor DarkGray
+    foreach ($name in $different) { Write-Host "    differs: $name" -ForegroundColor Yellow }
+    Remove-Item -Recurse -Force $local
 
-    if ($Compare) {
-        Write-Host "`nRebuilding locally to compare" -ForegroundColor Cyan
-        Write-Host "  (identical bytes are expected wherever the toolchain came from the module cache;" -ForegroundColor DarkGray
-        Write-Host "   compare the goroot line in BUILD before reading a difference as tampering)" -ForegroundColor DarkGray
-
-        $local = Join-Path $repoRoot 'dist-local'
-        if (Test-Path $local) { Remove-Item -Recurse -Force $local }
-        New-Item -ItemType Directory -Path $local | Out-Null
-
-        $head = (git rev-parse HEAD).Trim()
-        if ($head -ne $tagged.Trim()) {
-            # Was a warning, which meant the comparison ran against whatever
-            # was checked out and reported a difference count for the wrong
-            # source. A check whose result cannot be interpreted is worse than
-            # no check: the number looks like evidence.
-            throw "HEAD is $head but $Tag points at $($tagged.Trim()). Check out the tag before comparing:`n  git checkout $Tag"
-        }
-
-        # The build command is not written out here.
-        #
-        # It used to be. This script carried its own transcription of the go
-        # build line, beside the copy in scripts/build.sh that actually
-        # produced the release — the second copy of a command whose own header
-        # says two copies drift. This is the worst place for that pair to
-        # drift: the comparison would report every artifact different, on an
-        # honest release, on the machine holding the signing key, at the moment
-        # the maintainer is deciding whether to sign. A check that cries wolf
-        # is a check that gets waved through, and then it is worse than absent.
-        #
-        # So the script BUILD names is the script that runs, taken from the
-        # revision matched above rather than from the working tree, which may
-        # have moved on since the tag.
-        # Git for Windows ships bash, and puts only its cmd\ directory on PATH.
-        # So `bash` is absent from an ordinary PowerShell session on a machine
-        # that has a perfectly good one, and the first version of this threw
-        # there — on the maintainer's own machine, which is the one machine it
-        # exists to run on. Measured 2026-08-20: Get-Command found nothing
-        # while C:\Program Files\Git\bin\bash.exe existed and built all ten
-        # artifacts. A check that cannot start is a check that never runs.
-        #
-        # Interpolated rather than joined: an unset variable yields a path that
-        # Test-Path simply calls false, which is the answer wanted here.
-        $bash = Get-Command bash -ErrorAction SilentlyContinue
-        if (-not $bash) {
-            foreach ($candidate in @(
-                    "$env:ProgramFiles\Git\bin\bash.exe",
-                    "${env:ProgramFiles(x86)}\Git\bin\bash.exe",
-                    "$env:LOCALAPPDATA\Programs\Git\bin\bash.exe")) {
-                if (Test-Path $candidate) {
-                    $bash = Get-Command $candidate
-                    Write-Host "  bash is not on PATH; using $candidate" -ForegroundColor DarkGray
-                    break
-                }
-            }
-        }
-
-        if (-not $bash) {
-            # A throw rather than a warning. A comparison that quietly did not
-            # happen reads, three lines later, exactly like one that passed.
-            throw @"
--Compare needs bash to run scripts/build.sh, and none was found.
-
-Looked on PATH and in the places Git for Windows installs one. Install Git for
-Windows, or run this step on Linux, where the comparison is meaningful anyway.
-Rebuilding by hand is not a substitute — a second copy of the build command is
-the thing this check exists to avoid. Nothing was signed.
-"@
-        }
-
-        $buildScript = Join-Path ([System.IO.Path]::GetTempPath()) "denyfirst-build-$([System.IO.Path]::GetRandomFileName()).sh"
-        try {
-            cmd /c "git show `"$scriptRev`" > `"$buildScript`" 2>nul" | Out-Null
-            if ($LASTEXITCODE -ne 0) { throw "Could not read $scriptRev. Nothing was signed." }
-
-            # Extracted, then hashed again. The first check said a matching
-            # blob exists in the history; this one says the bytes about to be
-            # executed are that blob.
-            $extracted = (Get-FileHash -Algorithm SHA256 $buildScript).Hash.ToLower()
-            if ($extracted -ne $recordedScript) {
-                throw "The extracted build script hashes $extracted, not the $recordedScript in BUILD. Nothing was signed."
-            }
-
-            & $bash.Source $buildScript $Tag 'dist-local'
-            if ($LASTEXITCODE -ne 0) { throw 'The local rebuild failed. Nothing was signed.' }
-        }
-        finally {
-            Remove-Item $buildScript -ErrorAction SilentlyContinue
-        }
-
-        # Named, not only counted. "3 different" out of ten is a number an
-        # operator cannot act on; the three names say at once whether this is
-        # one platform's toolchain or something that needs stopping for.
-        $same = 0; $different = @()
-        Get-ChildItem $local -File | ForEach-Object {
-            $theirs = Join-Path $dist $_.Name
-            if (-not (Test-Path $theirs)) { $different += "$($_.Name) (not in the release)"; return }
-            $mine = (Get-FileHash -Algorithm SHA256 $_.FullName).Hash.ToLower()
-            if ($mine -eq (Get-FileHash -Algorithm SHA256 $theirs).Hash.ToLower()) { $same++ }
-            else { $different += $_.Name }
-        }
-
-        # And the other way round: everything the list names was rebuilt
-        # here. BUILD aside, which is a record rather than a build and is read
-        # field by field above. A file only the workflow produced is one the
-        # signature would vouch for with nothing to compare it against.
-        $rebuilt = @(Get-ChildItem $local -File | ForEach-Object { $_.Name })
-        foreach ($line in Get-Content $checksums) {
-            if ($line -notmatch '^[0-9a-f]{64}\s+(.+)$') { continue }
-            $name = $Matches[1].Trim()
-            if ($name -ne 'BUILD' -and $rebuilt -notcontains $name) { $different += "$name (not rebuilt here)" }
-        }
-
-        Write-Host "  $same identical, $($different.Count) different" -ForegroundColor DarkGray
-        foreach ($name in $different) { Write-Host "    differs: $name" -ForegroundColor Yellow }
-        Remove-Item -Recurse -Force $local
-
-        # A refusal, not a line to read. The passphrase prompt comes next,
-        # and until 2026-10-01 it came after a difference count too: the
-        # count was printed, and the signature over the files it counted was
-        # one keystroke away. The image's digest in particular is trusted
-        # because this comparison holds it (S17), so a difference is never
-        # signed past. If it is the toolchain -- BUILD's goroot line against
-        # `go env GOROOT` here -- that is fixed here, and this run again.
-        if ($different.Count -gt 0) {
-            throw "$($different.Count) file(s) built here are not the release's. Compare the goroot line in BUILD with go env GOROOT before reading this as tampering. Nothing was signed."
-        }
+    # A refusal, not a line to read. The passphrase prompt comes next,
+    # and until 2026-10-01 it came after a difference count too: the
+    # count was printed, and the signature over the files it counted was
+    # one keystroke away. The image's digest in particular is trusted
+    # because this comparison holds it (S17), so a difference is never
+    # signed past. If it is the toolchain -- BUILD's goroot line against
+    # `go env GOROOT` here -- that is fixed here, and this run again.
+    if ($different.Count -gt 0) {
+        throw "$($different.Count) file(s) built here are not the release's. Compare the goroot line in BUILD with go env GOROOT before reading this as tampering. Nothing was signed."
     }
 
     # ── Sign ───────────────────────────────────────────────────────────────
@@ -432,9 +443,6 @@ the thing this check exists to avoid. Nothing was signed.
     # nobody checks in full; signing the list means one verification covers
     # every artifact, and the list itself is the record of what was released.
 
-    # In Porch's own namespace, which .allowed_signers trusts the key for and
-    # nothing else: every denyfirst product's list is signed by the same key,
-    # and until v0.45.0 all of them in "file".
     Write-Host "`nSigning SHA256SUMS" -ForegroundColor Cyan
     ssh-keygen -Y sign -f $SigningKey -n $Namespace $checksums
     if ($LASTEXITCODE -ne 0) {
@@ -466,14 +474,17 @@ the thing this check exists to avoid. Nothing was signed.
         }
     }
     else {
-        Write-Warning ".allowed_signers is missing, so the signature was not checked the way a user would."
+        # A stop, not a warning: the tag is checked out unchanged, so the
+        # file is missing from the tag itself, and a signature nobody can
+        # check the way a user would is not one to upload.
+        Remove-Item -Force "$checksums.sig" -ErrorAction SilentlyContinue
+        throw '.allowed_signers is missing from the tag, so the signature could not be checked the way a user would. It was removed. Nothing was signed.'
     }
 
     Write-Host "`nSigned." -ForegroundColor Green
-    Write-Host "Upload the signature, then the notes, then publish (docs/releasing.md):" -ForegroundColor Green
-    Write-Host "  gh release upload $Tag dist\$Tag\SHA256SUMS.sig --clobber" -ForegroundColor DarkGray
-    Write-Host "  gh release edit $Tag --notes-file NOTES.md" -ForegroundColor DarkGray
-    Write-Host "  gh release edit $Tag --draft=false" -ForegroundColor DarkGray
+    Write-Host "Publish with the block in docs/releasing.md, Publish: it uploads the" -ForegroundColor Green
+    Write-Host "signature and the notes, and publishes only if the draft still holds" -ForegroundColor Green
+    Write-Host "exactly the files in dist\$Tag, the ones checked and signed here." -ForegroundColor Green
 }
 finally {
     Pop-Location
