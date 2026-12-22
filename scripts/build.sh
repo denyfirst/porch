@@ -19,6 +19,14 @@ set -euo pipefail
 tag=${1:?usage: build.sh TAG OUTPUT_DIR}
 out=${2:?usage: build.sh TAG OUTPUT_DIR}
 
+# Exactly the toolchain go.mod names, whatever Go is on PATH: left to itself a
+# newer one builds with itself, and every hash then differs from the release's.
+# And only go.mod says which modules are built. A go.work file, which
+# .gitignore hides from git status, in the checkout or in any folder above it,
+# would otherwise point the build at other copies of them.
+GOTOOLCHAIN="go$(sed -n 's/^go //p' go.mod)"
+export GOTOOLCHAIN GOWORK=off
+
 mkdir -p "$out"
 
 # The targets. Adding one here adds it to the release and to every
@@ -63,10 +71,10 @@ done
 # stamps times and compresses as its version does, and two builds of the same
 # binaries then name two digests. This one writes every byte itself, so the
 # image reproduces like the binaries do: the release workflow pushes it, the
-# maintainer's -Compare rebuilds it and signs only if it matches, and the
-# compose file the signature covers names it by digest, which a registry
-# cannot answer with anything else. go run, not a flag on go build: the tool
-# builds no release binary, so the release build command stays in one place.
+# maintainer rebuilds it and signs only if it matches, and the compose file
+# the signature covers names it by digest, which a registry cannot answer with
+# anything else. go run, not a flag on go build: the tool builds no release
+# binary, so the release build command stays in one place.
 digest="$(go run ./internal/ociimage/porch-image build -tag "${tag}" -dist "${out}" -compose docker-compose.yml)"
 
 # The build that runs on denyfirst.dev.

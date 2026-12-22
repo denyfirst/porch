@@ -78,15 +78,18 @@ func TestTheReleaseProcedureIsWrittenDown(t *testing.T) {
 		t.Error("docs/releasing.md publishes the release before its notes replace the draft's")
 	}
 
-	// And it is published only from inside one statement that has seen the
-	// signature on the release. On 2026-10-16 the publish was a line of its
-	// own: release.ps1 had signed nothing, the upload failed, and the next
-	// line put v0.29.1 out unsigned.
+	// And it is published only from inside one statement that has read the
+	// whole release back. On 2026-10-16 the publish was a line of its own:
+	// release.ps1 had signed nothing, the upload failed, and the next line put
+	// v0.29.1 out unsigned. Then only the signature was read back, until
+	// 2026-12-22, so a file changed on the draft after it was checked went out
+	// with it. scripts/test-publish-block.sh runs the block itself.
 	signed := strings.Index(page, "elseif (Test-Path $sig) {")
-	download := strings.Index(page, "gh release download v0.2.0 --pattern SHA256SUMS.sig")
+	download := strings.Index(page, "gh release download v0.2.0 --dir $got")
+	compared := strings.Index(page, `$ok = ($mine -match 'SHA256SUMS\.sig ') -and ($theirs -ceq $mine)`)
 	gate := strings.Index(page, "if ($ok -and $noted) {")
-	if signed < 0 || download < 0 || gate < 0 || !(signed < download && download < gate && gate < publish) {
-		t.Error("docs/releasing.md publishes without first downloading the signature back from the release and comparing it")
+	if signed < 0 || download < signed || compared < download || gate < compared || publish < gate {
+		t.Error("docs/releasing.md publishes without first downloading the whole release back and comparing it with what was signed")
 	}
 
 	// And only with the notes on it, read back from the release. On
@@ -389,8 +392,16 @@ func TestTheSignatureUploadedIsTheOneMadeForThatTag(t *testing.T) {
 	}
 	script := string(raw)
 
-	if !strings.Contains(script, `gh release upload $Tag dist\$Tag\SHA256SUMS.sig --clobber`) {
-		t.Error("release.ps1 prints an upload that does not name the tag's own signature")
+	// The commands that publish are in one place, the block above. A copy
+	// printed here was the short form, without the comparison, and the last
+	// thing on the screen when it was time to publish.
+	for _, command := range []string{"gh release upload", "gh release edit"} {
+		if strings.Contains(script, command) {
+			t.Errorf("release.ps1 gives its own %q; docs/releasing.md has the one that compares first", command)
+		}
+	}
+	if !strings.Contains(script, "Publish with the block in docs/releasing.md") {
+		t.Error("release.ps1 no longer says where the block that publishes is")
 	}
 	if !regexp.MustCompile(`(?m)^\s*\$dist = Join-Path \$distRoot \$Tag\s*$`).MatchString(script) {
 		t.Error("release.ps1 no longer keeps each tag's files in a directory of its own")
@@ -432,7 +443,7 @@ func TestTheSignatureUploadedIsTheOneMadeForThatTag(t *testing.T) {
 
 // A comparison that finds a difference signs nothing.
 //
-// S17 says release.ps1 -Compare signs only if every byte matches, and until
+// S17 says release.ps1 signs only if every byte matches, and until
 // 2026-10-01 that was a description of the maintainer rather than of the
 // script: it printed "n identical, m different" and went straight on to the
 // passphrase prompt. The image's digest is trusted because this comparison
@@ -446,7 +457,7 @@ func TestADifferenceInTheComparisonSignsNothing(t *testing.T) {
 	}
 	script := string(raw)
 
-	compare := strings.Index(script, "if ($Compare) {")
+	compare := strings.Index(script, "Assert-TagCheckout 'after the checks, before the rebuild'")
 	sign := strings.Index(script, "ssh-keygen -Y sign")
 	if compare < 0 || sign < compare {
 		t.Fatal("release.ps1 no longer compares before it signs, so this test checks nothing")
