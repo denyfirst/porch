@@ -110,12 +110,12 @@ two release workflows:
 ```powershell
 git checkout main
 git pull
-if ((git remote get-url origin) -match 'denyfirst/porch(\.git)?$') {
-  git tag -s v0.2.0-rc1 -m "Dry run of the release procedure. Not a release."
-} else {
-  Write-Host 'STOP: not the porch repository, nothing tagged' -ForegroundColor Red
-}
-git push origin v0.2.0-rc1
+git tag -s v0.2.0-rc1 -m "Dry run of the release procedure. Not a release."
+if ("$(git remote get-url --push origin)" -notmatch '^\S*[:/]denyfirst/porch(\.git)?$') {
+Write-Host "STOP: this is not porch's repository; nothing was pushed. Take the tag away here: git tag -d v0.2.0-rc1"
+} elseif ("$(git rev-parse 'v0.2.0-rc1^{commit}')" -cne "$(git rev-parse main)") {
+Write-Host 'STOP: v0.2.0-rc1 is not on the commit main is on; nothing was pushed'
+} else { git push origin v0.2.0-rc1 }
 do { Start-Sleep 5; $id = gh run list --workflow=build-release.yml --limit 1 --branch v0.2.0-rc1 --json databaseId --jq '.[].databaseId' } until ($id)
 gh run watch $id
 git worktree add --detach ..\porch-release v0.2.0-rc1
@@ -160,28 +160,28 @@ git log --oneline -1              # the commit this will release
 # name the tag about to be cut. Any output here is a stop.
 Select-String -Path docs\policy-changes.md -Pattern 'Unreleased' -CaseSensitive
 
-if ((git remote get-url origin) -match 'denyfirst/porch(\.git)?$') {
-  git tag -s v0.2.0 -m "porch v0.2.0"
-} else {
-  Write-Host 'STOP: not the porch repository, nothing tagged' -ForegroundColor Red
-}
+git tag -s v0.2.0 -m "porch v0.2.0"
 
-# The tag has to be new, and on the commit just read.
+# Pushed only from this repository, and only on the commit just read.
 # An existing tag means either that this version is already released or that
 # something older than you think is about to be published. Both are a stop:
 # cut the next number.
-# Quoted, or PowerShell eats {commit}.
-git rev-parse "v0.2.0^{commit}"
-git rev-parse main
-
-git push origin v0.2.0
+if ("$(git remote get-url --push origin)" -notmatch '^\S*[:/]denyfirst/porch(\.git)?$') {
+Write-Host "STOP: this is not porch's repository; nothing was pushed. Take the tag away here: git tag -d v0.2.0"
+} elseif ("$(git rev-parse 'v0.2.0^{commit}')" -cne "$(git rev-parse main)") {
+Write-Host 'STOP: v0.2.0 is not on the commit main is on; nothing was pushed'
+} else { git push origin v0.2.0 }
 do { Start-Sleep 5; $id = gh run list --workflow=build-release.yml --limit 1 --branch v0.2.0 --json databaseId --jq '.[].databaseId' } until ($id)
 gh run watch $id
 ```
 
-The tag is made only where `origin` is this repository. A window left in
-another product's folder tags that product, its rules keep the tag for ever,
-and on 2026-12-22 a candidate for Porch became one of porch-action's.
+The push looks at the repository and the commit itself: a line to read is
+easily passed over, and a pushed tag stays for ever. On 2026-12-22 a candidate
+for Porch became one of porch-action's, because the window was in that
+folder. After a `STOP`, end the wait for a build with Ctrl+C. The quotes
+around `"$(...)"` stay: without them a folder with no address gives PowerShell
+nothing to compare, and the push goes on. CI runs both statements
+(`scripts/test-tag-push.sh`).
 
 Always give `gh run watch` the run's id; without one it opens a menu. A run
 that lists its job and no steps is waiting in GitHub's queue for a machine,
