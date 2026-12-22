@@ -638,7 +638,7 @@ func TestAServerHoldsTheReleaseAndNothingElse(t *testing.T) {
 	// release's: a signature says who made a release, not that it is the
 	// newest, so GitHub's latest is not taken.
 	fetch := []string{
-		`for f in docker-compose.yml SHA256SUMS SHA256SUMS.sig; do curl -fsSLO "https://github.com/denyfirst/porch/releases/download/${V}/${f}"; done`,
+		`for f in docker-compose.yml SHA256SUMS SHA256SUMS.sig; do for try in 1 2 3; do curl -fsSLO "https://github.com/denyfirst/porch/releases/download/${V}/${f}" && break; sleep 2; done; done`,
 		`ssh-keygen -Y verify -f allowed_signers -I releases@denyfirst.dev -n porch-release@denyfirst.dev -s SHA256SUMS.sig < SHA256SUMS && awk -v v="${V}" 'NF == 2 && length($1) == 64 && $1 !~ /[^0-9a-f]/ { n[$2]++ } END { exit !(n["docker-compose.yml"] == 1 && n["porchd_" v "_linux_amd64"] == 1) }' SHA256SUMS && sha256sum --ignore-missing -c SHA256SUMS || { rm -f docker-compose.yml; echo 'STOP: docker-compose.yml did not verify and was removed'; }`,
 		// Which only the check needs (TestTheInstallKeepsOnlyTheComposeFile).
 		`rm -f allowed_signers SHA256SUMS SHA256SUMS.sig`,

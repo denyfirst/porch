@@ -2542,7 +2542,8 @@ install), `internal/web/assets/app.js` (`updateCommands`)
 `TestWhatEarlierLinesLeftIsRemoved`,
 `TestTheUpdateCommandsLeaveNothingBehind`,
 `TestAServerHoldsTheReleaseAndNothingElse`,
-`TestTheUpdateLinesStartWhereTheInstallIsAndOnlyThere`
+`TestTheUpdateLinesStartWhereTheInstallIsAndOnlyThere`,
+`TestADroppedDownloadIsTriedAgain`, `TestTheUpdateDownloadIsTheGuides`
 
 ### S20 — A release is cut from the maintainer's tag, and only the tag's own files run where the key is
 

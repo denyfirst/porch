@@ -6508,9 +6508,14 @@ function updateCommands(version) {
     // replaces nothing (reported on 2026-11-30).
     [C("cd"), " ~/porch"],
     [C("grep"), " ", F("-qs"), " ", S("'" + RELEASE_IMAGE + "@sha256:'"), " docker-compose.yml ", O("&&"), " ", C("mkdir"), " ", F("-p"), " " + dir],
-    [C("for"), " f ", C("in"), " docker-compose.yml SHA256SUMS SHA256SUMS.sig", O(";"), " ", C("do"), " ",
+    // A dropped download is tried again, up to three times; and only where the
+    // line above made the folder, so nothing is asked of GitHub elsewhere.
+    [C("test"), " ", F("-d"), " " + dir + " ", O("&&"), " ",
+      C("for"), " f ", C("in"), " docker-compose.yml SHA256SUMS SHA256SUMS.sig", O(";"), " ", C("do"), " ",
+      C("for"), " try ", C("in"), " 1 2 3", O(";"), " ", C("do"), " ",
       C("curl"), " ", F("-fsSL"), " ", F("-o"), " ", S("\"" + dir + "/${f}\""), " ",
-      S("\"" + RELEASE_PAGE + "download/" + version + "/${f}\""), O(";"), " ", C("done")],
+      S("\"" + RELEASE_PAGE + "download/" + version + "/${f}\""), " ", O("&&"), " ", C("break"), O(";"), " ",
+      C("sleep"), " 2", O(";"), " ", C("done"), O(";"), " ", C("done")],
     [C("echo"), " ", S("'" + signer + "'"), " ", O(">"), " " + dir + "/allowed_signers"],
     [C("if"), " ", C("ssh-keygen"), " ", F("-Y"), " verify ", F("-f"), " " + dir + "/allowed_signers ",
       F("-I"), " releases@denyfirst.dev ", F("-n"), " " + namespace + " ", F("-s"), " " + dir + "/SHA256SUMS.sig ",

@@ -78,7 +78,7 @@ the compose file is the only thing a server has to check.
    ```sh
    V=vX.Y.Z
    mkdir -p porch && cd porch
-   for f in docker-compose.yml SHA256SUMS SHA256SUMS.sig; do curl -fsSLO "https://github.com/denyfirst/porch/releases/download/${V}/${f}"; done
+   for f in docker-compose.yml SHA256SUMS SHA256SUMS.sig; do for try in 1 2 3; do curl -fsSLO "https://github.com/denyfirst/porch/releases/download/${V}/${f}" && break; sleep 2; done; done
    echo 'releases@denyfirst.dev namespaces="porch-release@denyfirst.dev" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDD7Ie9zRf76RynH052/Abkv5k2nzosQd2DihyQMixVR' > allowed_signers
    ssh-keygen -Y verify -f allowed_signers -I releases@denyfirst.dev -n porch-release@denyfirst.dev -s SHA256SUMS.sig < SHA256SUMS && awk -v v="${V}" 'NF == 2 && length($1) == 64 && $1 !~ /[^0-9a-f]/ { n[$2]++ } END { exit !(n["docker-compose.yml"] == 1 && n["porchd_" v "_linux_amd64"] == 1) }' SHA256SUMS && sha256sum --ignore-missing -c SHA256SUMS || { rm -f docker-compose.yml; echo 'STOP: docker-compose.yml did not verify and was removed'; }
    rm -f allowed_signers SHA256SUMS SHA256SUMS.sig
@@ -90,6 +90,12 @@ the compose file is the only thing a server has to check.
    `docker-compose.yml: OK`. Otherwise it prints `STOP` and removes the
    compose file, so the next step has nothing to start. The last line
    removes the key and the signed list, which only the check needs.
+
+   Each file is tried up to three times, so a dropped connection is not the
+   end: a `curl:` error above a good check is a try that was repeated. `STOP`
+   with `curl:` errors above it means that a download kept failing, or that
+   `V` names no release. Check `V` and paste the lines again. `STOP` without
+   them means that a file is not what the signed list says.
 
    The key is written out rather than fetched: a key fetched from GitHub comes
    from the same place as the release, and whoever could replace one could
@@ -223,7 +229,7 @@ By hand, with `V` set to the release you are moving to:
 V=vX.Y.Z
 cd ~/porch
 grep -qs 'ghcr.io/denyfirst/porch@sha256:' docker-compose.yml && mkdir -p "update-${V}"
-for f in docker-compose.yml SHA256SUMS SHA256SUMS.sig; do curl -fsSL -o "update-${V}/${f}" "https://github.com/denyfirst/porch/releases/download/${V}/${f}"; done
+test -d "update-${V}" && for f in docker-compose.yml SHA256SUMS SHA256SUMS.sig; do for try in 1 2 3; do curl -fsSL -o "update-${V}/${f}" "https://github.com/denyfirst/porch/releases/download/${V}/${f}" && break; sleep 2; done; done
 echo 'releases@denyfirst.dev namespaces="porch-release@denyfirst.dev" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDD7Ie9zRf76RynH052/Abkv5k2nzosQd2DihyQMixVR' > "update-${V}/allowed_signers"
 if ssh-keygen -Y verify -f "update-${V}/allowed_signers" -I releases@denyfirst.dev -n porch-release@denyfirst.dev -s "update-${V}/SHA256SUMS.sig" < "update-${V}/SHA256SUMS" && awk -v v="${V}" 'NF == 2 && length($1) == 64 && $1 !~ /[^0-9a-f]/ { n[$2]++ } END { exit !(n["docker-compose.yml"] == 1 && n["porchd_" v "_linux_amd64"] == 1) }' "update-${V}/SHA256SUMS" && (cd "update-${V}" && sha256sum --ignore-missing -c SHA256SUMS); then cp "update-${V}/docker-compose.yml" docker-compose.yml && sudo docker compose up -d && rm -r "update-${V}" && sudo docker image prune -a -f --filter label=org.opencontainers.image.source=https://github.com/denyfirst/porch; else rm -rf "update-${V}"; echo "STOP: ${V} did not verify; its download was removed and nothing was changed"; fi
 ```
@@ -233,10 +239,11 @@ elsewhere, change that line. The second goes on only where the compose file
 is Porch's, so run anywhere else, in another project's folder included,
 nothing is fetched and nothing is changed. They fetch into a folder of their
 own, check the signature, that the signed list is `V`'s and Porch's, not an
-older release's or another product's, and the compose file's digest. Only then is the new compose file put in place
-of the one in use. Each line is safe on its own: a pasted line runs whether or
-not the one before it worked, and nothing beside the compose file in use is
-written until the last one has verified. If anything does not verify, the last
+older release's or another product's, and the compose file's digest. Only then
+is the new compose file put in place of the one in use. A dropped download is
+tried again, up to three times. Each line is safe on its own: a pasted line
+runs whether or not the one before it worked, and nothing beside the compose
+file in use is written until the last one has verified. If anything does not verify, the last
 line removes the folder and prints `STOP`. The data directory, the password
 and every published record stay.
 
@@ -863,7 +870,7 @@ cover it:
 ```sh
 V=vX.Y.Z
 OS=$(uname -s | tr '[:upper:]' '[:lower:]'); A=$(uname -m | sed 's/x86_64/amd64/; s/aarch64/arm64/')
-for f in "porch-scan_${V}_${OS}_${A}" SHA256SUMS SHA256SUMS.sig; do curl -fsSLO "https://github.com/denyfirst/porch/releases/download/${V}/${f}"; done
+for f in "porch-scan_${V}_${OS}_${A}" SHA256SUMS SHA256SUMS.sig; do for try in 1 2 3; do curl -fsSLO "https://github.com/denyfirst/porch/releases/download/${V}/${f}" && break; sleep 2; done; done
 mv "porch-scan_${V}_${OS}_${A}" porch-scan && chmod +x porch-scan
 ```
 
