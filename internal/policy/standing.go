@@ -46,7 +46,8 @@ var (
 		Title: "Only the first hop was measured",
 		Text: "The endpoint that answered was measured; behind a CDN, proxy or load balancer, " +
 			"the server behind it is not visible. A name with several addresses was measured " +
-			"at one, with one handshake to each other.",
+			"at one, with one handshake to each other from the internet and none from your own " +
+			"network.",
 	}
 
 	LimitCipherSuitesOffered = StandingLimit{

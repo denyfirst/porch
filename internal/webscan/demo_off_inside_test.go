@@ -371,3 +371,41 @@ func TestAReachCheckFromYourNetworkNeedsANameAndItsDialer(t *testing.T) {
 		t.Errorf("dialled %v", got)
 	}
 }
+
+// A finding of a Reach check from the network says how to fix a host there.
+// The word preload asks for the domain to be put in a public list compiled
+// into browsers, so from the network the fix is to take it out, and from the
+// internet it is still either.
+func TestAReachFindingFromYourNetworkSaysHowToFixAHostThere(t *testing.T) {
+	a := newAuthority(t, "Corp Internal CA")
+	secure := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Strict-Transport-Security", "max-age=63072000; preload")
+		if r.URL.Path != "/" {
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	secure.TLS = &tls.Config{Certificates: []tls.Certificate{a.leaf(t, "intranet.corp")}}
+	secure.StartTLS()
+	t.Cleanup(secure.Close)
+	at := secure.Listener.Addr().String()
+
+	out, err := outside(map[string]*atomic.Bool{}).ScanInside(context.Background(), "intranet.corp", Inside{
+		Address: netip.MustParseAddr("10.0.0.9"),
+		Range:   netip.MustParsePrefix("10.0.0.0/24"),
+		Dial:    &insideDialer{site: &site{secure: at, plain: at}},
+		CA:      a.cert,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range out.Findings {
+		if f.RuleID != "hsts.preload-ineffective" {
+			continue
+		}
+		if _, fix := f.Advice(); fix == nil || !strings.HasPrefix(fix.Steps, "Remove the word preload") {
+			t.Errorf("a host on the network is advised: %+v", fix)
+		}
+		return
+	}
+	t.Fatalf("the finding was not raised, so this proves nothing: %+v", out.Findings)
+}

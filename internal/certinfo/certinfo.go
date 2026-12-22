@@ -865,11 +865,18 @@ func Analyse(chain []*x509.Certificate, hostname string, now time.Time, roots *x
 	// needs the caveat as much as a reader of "trusted".
 	// And what four clients' stores make of it, beside the verdict.
 	stores := judgeStores(chain, now)
+	stores.YourAuthority = report.TrustedBy != ""
 	report.Stores = &stores
 	report.StoresLine = policy.StoresLine(stores)
 	report.Notes = append(report.Notes, policy.DescribeStores(stores)...)
 
-	report.standing(policy.LimitOneTrustStore)
+	// Except where the operator's own authority decided it: no public store
+	// did, and the note above that says whose word it was is the whole of it.
+	// The limit under it named the root store of this machine, in the same
+	// report, as what the verdict rested on.
+	if report.TrustedBy == "" {
+		report.standing(policy.LimitOneTrustStore)
+	}
 
 	if !facts.ChainComplete {
 		if report.Trusted {

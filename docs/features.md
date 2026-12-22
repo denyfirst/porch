@@ -188,6 +188,13 @@ Each line names a test that holds it.
   `TestBothFacesOfTheReportShowTheSameFacts`
 - A report says what it measured and where it reached.
   `TestTheCoverageLineSaysWhatWasReached`
+- A server that accepts TLS 1.0 and TLS 1.1 is told of both, in one finding,
+  and two reports are compared by the version table's own.
+  `TestBothRetiredVersionsAreNamed` `TestSayingBothRetiredVersionsTogetherIsNotNew`
+  `TestTheFindingForBothRetiredVersionsIsNotCompared`
+- The security contact, read only where it is served as text/plain: a page at
+  its address is not the file.
+  `TestAPageThatAnswersThereIsNotTheFile`
 - Files that should never be served, recognised by what they are.
   `TestEachFileIsRecognisedByWhatItIs`
 - Services that should never face the internet, asked once and sent nothing.
@@ -283,6 +290,14 @@ Each line names a test that holds it.
   the report counts one certificate as one (porch-tls-v11).
   `TestALeafYourAuthoritySignedItselfIsACompleteChain`
   `TestAChainYourAuthorityVouchedForSaysWhoOnThePage`
+- A finding from your network says how to fix a host there: a certificate
+  from your own authority, with a request to have it sign, and never from a
+  public one, which would publish the host's name. The report says your
+  authority decided the chain where it did, and does not say a revocation list
+  was asked where none was.
+  `TestNoFixFromYourNetworkNamesAPublicAuthority` `TestFromYourNetworkOnlyTheFixDiffers`
+  `TestAReportFromYourNetworkSaysOnlyWhatIsTrueThere`
+  `TestAReachFindingFromYourNetworkSaysHowToFixAHostThere`
 - Reach from your network (self-hosted, on the Reach page): one site by
   its name, on 443 and 80, read through internal mode's dialer at the address
   it located. A redirect is followed only on the same name; neither the other

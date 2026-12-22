@@ -272,6 +272,8 @@ func TestTheTransportVerdictMatrix(t *testing.T) {
 			[]VersionResult{timedOut(tls.VersionTLS13), tls12, refused(tls.VersionTLS11), refused(tls.VersionTLS10)}, policy.Ungraded, ""},
 		{"accepts TLS 1.3 and still accepts TLS 1.0",
 			[]VersionResult{tls13, tls12, refused(tls.VersionTLS11), accepted(tls.VersionTLS10, tls.TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA)}, policy.Insecure, "version.deprecated"},
+		{"accepts TLS 1.3 and still accepts TLS 1.1 and 1.0",
+			[]VersionResult{tls13, tls12, accepted(tls.VersionTLS11, tls.TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA), accepted(tls.VersionTLS10, tls.TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA)}, policy.Insecure, "version.deprecated"},
 		{"accepts TLS 1.3 and stopped answering partway through the TLS 1.2 suites",
 			[]VersionResult{tls13, unfinished, refused(tls.VersionTLS11), refused(tls.VersionTLS10)}, policy.Ungraded, ""},
 		{"refuses every version",
@@ -288,5 +290,52 @@ func TestTheTransportVerdictMatrix(t *testing.T) {
 				t.Errorf("a server that %s is graded without %s: %+v", row.situation, row.rule, findings)
 			}
 		})
+	}
+}
+
+// A server that accepts both retired versions is told of both, in one finding.
+//
+// Findings are said once per rule, and both versions break the same one. The
+// first alone survived: a server accepting TLS 1.1 and TLS 1.0 was told that
+// TLS 1.1 is deprecated, and an operator who fixed what the report named was
+// left with the older of the two. Each version by itself keeps its own name,
+// and so does each row of the version table, which is what two reports are
+// compared by.
+func TestBothRetiredVersionsAreNamed(t *testing.T) {
+	accepted := func(version uint16) VersionResult {
+		return VersionResult{
+			Version: version, Name: versionName(version), Supported: true,
+			Grade:              policy.GradeVersion(version),
+			Ciphers:            []CipherResult{gradeCipher(tls.TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256)},
+			CipherListComplete: true,
+		}
+	}
+	refused := func(version uint16) VersionResult {
+		return VersionResult{Version: version, Name: versionName(version), Refused: true, Error: "server refused"}
+	}
+	for _, row := range []struct {
+		results []VersionResult
+		want    []string
+	}{
+		{[]VersionResult{accepted(tls.VersionTLS12), accepted(tls.VersionTLS11), accepted(tls.VersionTLS10)}, []string{policy.BothDeprecatedTitle}},
+		{[]VersionResult{accepted(tls.VersionTLS12), accepted(tls.VersionTLS11), refused(tls.VersionTLS10)}, []string{"TLS 1.1 is deprecated"}},
+		{[]VersionResult{accepted(tls.VersionTLS12), refused(tls.VersionTLS11), accepted(tls.VersionTLS10)}, []string{"TLS 1.0 is deprecated"}},
+		{[]VersionResult{accepted(tls.VersionTLS12), refused(tls.VersionTLS11), refused(tls.VersionTLS10)}, nil},
+	} {
+		_, findings := summarise(row.results)
+		var got []string
+		for _, f := range findings {
+			if f.RuleID == "version.deprecated" {
+				got = append(got, f.Title)
+			}
+		}
+		if !slices.Equal(got, row.want) {
+			t.Errorf("the findings for the retired versions are %q, want %q", got, row.want)
+		}
+		for _, v := range row.results {
+			if len(v.Grade.Findings) == 1 && v.Grade.Findings[0].Title != v.Name+" is deprecated" {
+				t.Errorf("the version table's own finding for %s reads %q", v.Name, v.Grade.Findings[0].Title)
+			}
+		}
 	}
 }

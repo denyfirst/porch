@@ -801,6 +801,20 @@ func summarise(results []VersionResult) (policy.Verdict, []policy.Finding) {
 		}
 	}
 
+	// Two retired versions are one finding that names both. Said once per rule,
+	// it named whichever came first and left the other for the reader to find.
+	accepts := func(version uint16) bool {
+		return slices.ContainsFunc(results, func(v VersionResult) bool { return v.Supported && v.Version == version })
+	}
+	if accepts(tls.VersionTLS10) && accepts(tls.VersionTLS11) {
+		both := policy.BothDeprecated()
+		for i, f := range findings {
+			if f.RuleID == both.RuleID {
+				findings[i] = both
+			}
+		}
+	}
+
 	// A missing version is graded here, where the versions are seen
 	// together, because no single row can say it. Only a server that answered
 	// something: with nothing accepted there is no connection to describe.

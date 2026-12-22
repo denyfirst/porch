@@ -19,6 +19,7 @@ package securitytxt
 import (
 	"context"
 	"io"
+	"mime"
 	"net"
 	"net/http"
 	"net/url"
@@ -138,6 +139,9 @@ type Fetcher struct {
 	KeepContacts bool
 }
 
+// notPlainText is what a report says of an answer that is not the file.
+const notPlainText = "something answers at its address, but not as text/plain, which RFC 9116 requires of it, so it was not read as one"
+
 // Fetch asks one host for its security.txt.
 //
 // Every failure returns Facts rather than an error, with Reason saying which
@@ -176,6 +180,17 @@ func (f *Fetcher) Fetch(ctx context.Context, host string) Facts {
 		// no security contact, which is a fact about the site and the one the
 		// report carries.
 		return Facts{Asked: true}
+	}
+
+	// A page is not the file. RFC 9116 §3 says the file MUST be served as
+	// text/plain, and a site that answers every address with its front page
+	// answers this one with it too: until v0.49.2 that was reported as a
+	// security.txt published and naming no contact. Said in these words and
+	// not the server's, whose header is text it chose (I6). A file with the
+	// wrong type gets the same sentence, which is true of it, and says what
+	// to change.
+	if kind, _, err := mime.ParseMediaType(resp.Header.Get("Content-Type")); err != nil || kind != "text/plain" {
+		return Facts{Asked: true, Reason: notPlainText}
 	}
 
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBody+1))

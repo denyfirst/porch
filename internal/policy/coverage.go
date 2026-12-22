@@ -50,6 +50,10 @@ type CoverageFacts struct {
 	// trust store, whatever the check concluded.
 	ChainRead bool
 
+	// YourAuthority is true where the store that decided was the operator's
+	// own certificate authority, given to internal mode, and no public one.
+	YourAuthority bool
+
 	// RevocationRead is true only for a stapled response that verified. A
 	// response that could not be read established nothing, and no authority
 	// is ever asked.
@@ -78,7 +82,10 @@ func Coverage(f CoverageFacts) string {
 	if f.CipherListComplete && f.SuitesGraded > 0 {
 		reached = append(reached, "every cipher suite this client can offer was tried")
 	}
-	if f.ChainRead {
+	switch {
+	case f.ChainRead && f.YourAuthority:
+		reached = append(reached, "the chain was checked against your certificate authority")
+	case f.ChainRead:
 		reached = append(reached, "the chain was checked against the trust store")
 	}
 	if f.RevocationRead {
