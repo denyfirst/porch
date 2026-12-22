@@ -111,20 +111,26 @@ two release workflows:
 git checkout main
 git pull
 git tag -s v0.2.0-rc1 -m "Dry run of the release procedure. Not a release."
-git push origin v0.2.0-rc1
+if ("$(git remote get-url --push origin)" -notmatch '^\S*[:/]denyfirst/porch(\.git)?$') {
+Write-Host "STOP: this is not porch's repository; nothing was pushed. Take the tag away here: git tag -d v0.2.0-rc1"
+} elseif ("$(git rev-parse 'v0.2.0-rc1^{commit}')" -cne "$(git rev-parse main)") {
+Write-Host 'STOP: v0.2.0-rc1 is not on the commit main is on; nothing was pushed'
+} else { git push origin v0.2.0-rc1 }
 do { Start-Sleep 5; $id = gh run list --workflow=build-release.yml --limit 1 --branch v0.2.0-rc1 --json databaseId --jq '.[].databaseId' } until ($id)
 gh run watch $id
-git checkout v0.2.0-rc1
+git worktree add --detach ..\porch-release v0.2.0-rc1
+Set-Location ..\porch-release
 powershell.exe -ExecutionPolicy Bypass -File .\scripts\release.ps1 -Tag v0.2.0-rc1
-git checkout main
 ```
 
 Stop there: do not upload or publish. Tags cannot be deleted or moved, so the
 `-rc1` tag stays for ever; that is the rule working. Delete the draft, without
-`--cleanup-tag`:
+`--cleanup-tag`, and the folder:
 
 ```powershell
+Set-Location ..\porch
 gh release delete v0.2.0-rc1 --yes
+git worktree remove ..\porch-release
 ```
 
 ---
@@ -156,18 +162,26 @@ Select-String -Path docs\policy-changes.md -Pattern 'Unreleased' -CaseSensitive
 
 git tag -s v0.2.0 -m "porch v0.2.0"
 
-# The tag has to be new, and on the commit just read.
+# Pushed only from this repository, and only on the commit just read.
 # An existing tag means either that this version is already released or that
 # something older than you think is about to be published. Both are a stop:
 # cut the next number.
-# Quoted, or PowerShell eats {commit}.
-git rev-parse "v0.2.0^{commit}"
-git rev-parse main
-
-git push origin v0.2.0
+if ("$(git remote get-url --push origin)" -notmatch '^\S*[:/]denyfirst/porch(\.git)?$') {
+Write-Host "STOP: this is not porch's repository; nothing was pushed. Take the tag away here: git tag -d v0.2.0"
+} elseif ("$(git rev-parse 'v0.2.0^{commit}')" -cne "$(git rev-parse main)") {
+Write-Host 'STOP: v0.2.0 is not on the commit main is on; nothing was pushed'
+} else { git push origin v0.2.0 }
 do { Start-Sleep 5; $id = gh run list --workflow=build-release.yml --limit 1 --branch v0.2.0 --json databaseId --jq '.[].databaseId' } until ($id)
 gh run watch $id
 ```
+
+The push looks at the repository and the commit itself: a line to read is
+easily passed over, and a pushed tag stays for ever. On 2026-12-22 a candidate
+for Porch became one of porch-action's, because the window was in that
+folder. After a `STOP`, end the wait for a build with Ctrl+C. The quotes
+around `"$(...)"` stay: without them a folder with no address gives PowerShell
+nothing to compare, and the push goes on. CI runs both statements
+(`scripts/test-tag-push.sh`).
 
 Always give `gh run watch` the run's id; without one it opens a menu. A run
 that lists its job and no steps is waiting in GitHub's queue for a machine,
@@ -199,16 +213,21 @@ gh run view $id --log | Select-String "Refuse to stage"
 
 ### Sign
 
+In a folder of its own, beside the one you work in:
+
 ```powershell
-git checkout v0.2.0
+git worktree add --detach ..\porch-release v0.2.0
+Set-Location ..\porch-release
 powershell.exe -ExecutionPolicy Bypass -File .\scripts\release.ps1 -Tag v0.2.0
 ```
 
 It needs the tag checked out with nothing changed and nothing added, and it
-looks for the files `.gitignore` hides too, because the build reads them. Move
-aside any file it names; `!!` marks a hidden one. What the release itself
-leaves there it allows, and two editors' folders: `dist`, `dist-local`,
-`NOTES.md`, `.vscode` and `.idea`. Then, every time and in this order:
+looks for the files `.gitignore` hides too, because the build reads them. A
+folder somebody works in gathers such files: old builds, logs, a tool's
+settings. The new one holds the tag and nothing else, so there is nothing to
+move aside. What the release itself leaves there is allowed, and two editors'
+folders: `dist`, `dist-local`, `NOTES.md`, `.vscode` and `.idea`. `!!` in what
+it prints marks a hidden file. Then, every time and in this order:
 
 1. it checks the tag, with the tag's own copy of
    `scripts/check-release-tag.sh`. `main`'s signers and history are read as
@@ -232,7 +251,8 @@ does not accept. It says why and signs nothing. Do not work around it.
 ### Publish
 
 The notes go on before the release is published, or the draft's "not signed
-yet" text goes public. Write them to `NOTES.md` outside the commit, then:
+yet" text goes public. Still in `..\porch-release`, write them to `NOTES.md`,
+then:
 
 ```powershell
 $dir = 'dist\v0.2.0'; $sig = 'dist\v0.2.0\SHA256SUMS.sig'; $got = Join-Path $env:TEMP ('release-' + [guid]::NewGuid())
@@ -300,7 +320,12 @@ Check the release from outside, as somebody who trusts none of this would.
 Download every published file into an empty folder and follow
 [verify.md](verify.md): the signature, every hash, the tag's signature and
 commit against `BUILD`, and the image's digest. Read the notes on the page
-too. Then delete the folder.
+too. Then delete that folder, and the one the release was signed in:
+
+```powershell
+Set-Location ..\porch
+git worktree remove ..\porch-release
+```
 
 Release notes say what an upgrader has to be told, and link
 `docs/policy-changes.md` when a rule set moved. `--notes-file` is read from the

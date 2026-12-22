@@ -70,6 +70,40 @@ func TestTheReleaseProcedureIsWrittenDown(t *testing.T) {
 		}
 	}
 
+	// A tag is pushed only by the statement that looks where it goes, which
+	// scripts/test-tag-push.sh runs, and signed for only in a folder that
+	// holds it and nothing else. On 2026-12-22 the first candidate cut by this
+	// page was pushed to another product, whose window it was pasted in, and
+	// the second was refused for the old builds the maintainer's own folder
+	// had gathered.
+	tagged := 0
+	for _, block := range regexp.MustCompile("(?s)```powershell\n(.*?)```").FindAllStringSubmatch(page, -1) {
+		for _, m := range regexp.MustCompile(`(?m)^\s*git tag -s (\S+)`).FindAllStringSubmatchIndex(block[1], -1) {
+			tagged++
+			tag := block[1][m[2]:m[3]]
+			if !strings.Contains(block[1][m[1]:], "\nif (\"$(git remote get-url --push origin)\" -notmatch '^\\S*[:/]denyfirst/porch(\\.git)?$') {\n") ||
+				!strings.Contains(block[1][m[1]:], "\n} else { git push origin "+tag+" }\n") {
+				t.Errorf("docs/releasing.md pushes %s wherever the window is", tag)
+			}
+		}
+		for _, m := range regexp.MustCompile(`(?m)^powershell\.exe .*release\.ps1 -Tag (\S+)$`).FindAllStringSubmatchIndex(block[1], -1) {
+			tag := block[1][m[2]:m[3]]
+			own := "git worktree add --detach ..\\porch-release " + tag + "\nSet-Location ..\\porch-release\n"
+			if strings.TrimSpace(block[1][:m[0]]) != "" && !strings.HasSuffix(block[1][:m[0]], own) {
+				t.Errorf("docs/releasing.md signs %s outside a folder of its own", tag)
+			}
+		}
+	}
+	if n := strings.Count(page, "git push"); n != 2 {
+		t.Errorf("docs/releasing.md pushes in %d places; the two that look first are the only ones there should be", n)
+	}
+	if tagged != 2 {
+		t.Errorf("docs/releasing.md makes %d tags, for the dry run and for the release", tagged)
+	}
+	if n := strings.Count(page, "git worktree remove ..\\porch-release"); n != 2 {
+		t.Errorf("docs/releasing.md removes the folder it signs in %d times, once for each it makes", n)
+	}
+
 	// The notes go on before the release is published: the draft's own text
 	// says it is unsigned, and v0.24.0 and v0.25.0 were both published saying so.
 	notes := strings.Index(page, "gh release edit v0.2.0 --notes-file NOTES.md")
@@ -238,7 +272,7 @@ func TestTheDeployProcedureIsWrittenDown(t *testing.T) {
 			"a rollback carries the release that replaced it; a .bak nobody could account for is what the alternative looks like"},
 		{"The running process is checked, not the file",
 			"a failed restart leaves the old process serving while the new file looks correct"},
-		{`git rev-parse "v0.2.0^{commit}"`,
+		{`git rev-parse 'v0.2.0^{commit}'`,
 			"the tag has to be on the commit just read, and quoted, or PowerShell hands git the tag's first parent — which on a merge commit is the previous tip and looks exactly like the failure this check is for"},
 		{"An existing tag means either that",
 			"an existing tag is a stop: on 2026-09-01 the release carried on past `fatal: tag already exists` and shipped, signed and deployed the commit before the change it was for"},
