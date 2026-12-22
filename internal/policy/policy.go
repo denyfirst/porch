@@ -203,6 +203,11 @@ type Finding struct {
 
 	// Policy records which rule set produced this verdict.
 	Policy string `json:"policy"`
+
+	// network says the finding was made from the operator's own network
+	// (FromYourNetwork). It chooses the fix, and nothing else: the rule, the
+	// verdict and the words above are the same wherever a check is made from.
+	network bool
 }
 
 var (
@@ -602,6 +607,39 @@ type VersionFinding struct {
 	Preferred bool `json:"preferred"`
 }
 
+func deprecatedVersion(title, rationale string) Finding {
+	return Finding{
+		RuleID:     "version.deprecated",
+		Verdict:    Insecure,
+		Title:      title,
+		Rationale:  rationale,
+		References: []Reference{rfc8996, nist80052, bsiTR02102},
+		Policy:     TLSVersion,
+	}
+}
+
+// BothDeprecatedTitle is the title of the one finding a server that accepts
+// TLS 1.0 and TLS 1.1 gets (BothDeprecated).
+//
+// A comparison of two reports leaves it out (internal/watch, and app.js): the
+// version table of the same report carries a finding for each version, in the
+// words it always had, and those are what is compared. Compared itself, a
+// report made before the two were said together would differ from one made
+// after on a server that had not changed.
+const BothDeprecatedTitle = "TLS 1.0 and TLS 1.1 are deprecated"
+
+// BothDeprecated is the finding for a server that accepts both versions RFC
+// 8996 retired.
+//
+// One rule and one thing to change, so one finding, and it names both. Findings
+// are said once per rule, and until 2026-12-22 that kept the first alone: a
+// server accepting both was told "TLS 1.1 is deprecated", and an operator who
+// turned off what the report named had TLS 1.0 left.
+func BothDeprecated() Finding {
+	return deprecatedVersion(BothDeprecatedTitle,
+		"RFC 8996 states that these versions MUST NOT be used and MUST NOT be negotiated. They rely on SHA-1 and MD5 and offer no AEAD suites.")
+}
+
 // GradeVersion grades one protocol version.
 //
 // TLS 1.0 and 1.1 are graded insecure rather than weak. RFC 8996 states that
@@ -630,14 +668,8 @@ func GradeVersion(version uint16) VersionFinding {
 		}
 		return VersionFinding{
 			Verdict: Insecure,
-			Findings: []Finding{{
-				RuleID:     "version.deprecated",
-				Verdict:    Insecure,
-				Title:      name + " is deprecated",
-				Rationale:  "RFC 8996 states that this version MUST NOT be used and MUST NOT be negotiated. It relies on SHA-1 and MD5 and offers no AEAD suites.",
-				References: []Reference{rfc8996, nist80052, bsiTR02102},
-				Policy:     TLSVersion,
-			}},
+			Findings: []Finding{deprecatedVersion(name+" is deprecated",
+				"RFC 8996 states that this version MUST NOT be used and MUST NOT be negotiated. It relies on SHA-1 and MD5 and offers no AEAD suites.")},
 		}
 
 	case version == VersionTLS12:

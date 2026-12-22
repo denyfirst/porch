@@ -63,9 +63,14 @@ type advice struct {
 }
 
 // Advice is the question a finding answers and how to fix it; neither, for
-// a rule nothing here speaks for.
+// a rule nothing here speaks for. A finding made from the operator's own
+// network carries the fix for a host there, where that is another one
+// (advice_network.go).
 func (f Finding) Advice() (Concern, *Fix) {
 	a := advised[f.RuleID]
+	if fix, ok := advisedFromNetwork[f.RuleID]; ok && f.network {
+		return a.concern, fix
+	}
 	return a.concern, a.fix
 }
 
@@ -89,13 +94,13 @@ func concernsOf(rules []string) []Concern {
 // the rows of the report that settle it (evidence.go).
 func (f Finding) MarshalJSON() ([]byte, error) {
 	type plain Finding
-	a := advised[f.RuleID]
+	concern, fix := f.Advice()
 	return json.Marshal(struct {
 		plain
 		Concern Concern  `json:"concern,omitempty"`
 		Fix     *Fix     `json:"fix,omitempty"`
 		SeenIn  []string `json:"seenIn,omitempty"`
-	}{plain(f), a.concern, a.fix, seenIn[f.RuleID]})
+	}{plain(f), concern, fix, seenIn[f.RuleID]})
 }
 
 // Fixes shared by several rules.

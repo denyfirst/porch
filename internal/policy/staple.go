@@ -119,6 +119,10 @@ type StapleFacts struct {
 	ResponderURLs []string
 	CRLURLs       []string
 
+	// FromNetwork says the check was made from the operator's own network,
+	// where neither a list nor a responder is asked.
+	FromNetwork bool
+
 	// The fields below carry what a revocation list established, where one was
 	// fetched. They are the second source for the same question, and they
 	// exist because the first one dried up: the CA/Browser Forum made OCSP
@@ -358,7 +362,12 @@ func GradeStapling(f StapleFacts) StapleFinding {
 	if f.QueryStatus != "" || f.QueryReason != "" {
 		out.observe("This certificate's own responder was asked whether it has been revoked.")
 	}
-	out.standing(LimitRevocationPublished)
+	// Except from the operator's own network, where neither the list nor the
+	// responder is asked, and the limit saying both are would contradict the
+	// note on the same report that says so (scan.ScanInside).
+	if !f.FromNetwork {
+		out.standing(LimitRevocationPublished)
+	}
 	switch {
 	case f.Stapled && f.IssuerMissing:
 		out.unsettled(

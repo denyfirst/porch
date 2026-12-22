@@ -140,6 +140,50 @@ func TestTheThreeKindsOfNothing(t *testing.T) {
 	}
 }
 
+// A page is not the file, whatever address it answers at.
+//
+// RFC 9116 §3: the file MUST have the content type text/plain. A site that
+// answers every address with its front page answered this one too, with 200,
+// and was reported as publishing a security.txt that names no contact. The
+// reason says so in this package's words, and never in the header's, which is
+// the server's to choose.
+func TestAPageThatAnswersThereIsNotTheFile(t *testing.T) {
+	answer := func(kind []string, body string) Facts {
+		return serve(t, func(w http.ResponseWriter, r *http.Request) {
+			w.Header()["Content-Type"] = kind
+			_, _ = w.Write([]byte(body))
+		})
+	}
+	const file = "Contact: mailto:security@example.test\nExpires: 2027-01-31T23:59:00Z\n"
+
+	for name, kind := range map[string][]string{
+		"a page":                 {"text/html; charset=utf-8"},
+		"no type at all":         nil,
+		"a type nobody can read": {"text/plain/\u202emalformed; ="},
+		"a download":             {"application/octet-stream"},
+		"a name that begins so":  {"text/plainer"},
+	} {
+		got := answer(kind, file)
+		if !got.Asked || got.Served || got.Contacts != 0 || got.Reason != notPlainText {
+			t.Errorf("%s was read as %+v", name, got)
+		}
+	}
+	for _, kind := range []string{"text/plain", "text/plain; charset=utf-8", "Text/Plain;charset=UTF-8"} {
+		if got := answer([]string{kind}, file); !got.Served || got.Contacts != 1 || got.Reason != "" {
+			t.Errorf("the file served as %q was read as %+v", kind, got)
+		}
+	}
+
+	// And a page for an address that is not there is still no file.
+	missing := serve(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		w.WriteHeader(http.StatusNotFound)
+	})
+	if missing.Reason != "" || missing.Served {
+		t.Errorf("a 404 with a page of its own was read as %+v", missing)
+	}
+}
+
 // A host cannot make this carry an unbounded file.
 //
 // This is text chosen by whoever is being measured, and the only bound that

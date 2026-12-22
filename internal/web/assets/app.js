@@ -5030,6 +5030,10 @@ function reportFindings(report) {
       return;
     }
     if (typeof node.ruleId === "string" && typeof node.title === "string") {
+      // Said of both retired versions at once. The version table of the same
+      // report carries a finding for each, in the words older reports have,
+      // and those are what is compared.
+      if (node.title === "TLS 1.0 and TLS 1.1 are deprecated") return;
       const key = node.ruleId + "\u0000" + node.title;
       if (!found.has(key)) found.set(key, { ruleId: node.ruleId, title: node.title });
       return;

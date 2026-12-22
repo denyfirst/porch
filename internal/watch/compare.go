@@ -5,6 +5,7 @@ import (
 	"strconv"
 
 	"github.com/denyfirst/porch/internal/ctsearch"
+	"github.com/denyfirst/porch/internal/policy"
 )
 
 // reading is what a report says that Watch compares: whether it was graded,
@@ -138,7 +139,14 @@ func walk(node any, depth int, keys map[string]bool) {
 		rule, okRule := v["ruleId"].(string)
 		title, okTitle := v["title"].(string)
 		if okRule && okTitle {
-			keys[rule+"\x00"+title] = true
+			// The one finding that names both retired versions is left out:
+			// the version table beside it carries a finding for each, in the
+			// words reports kept before it had, and those are compared.
+			// Counted, it would have Watch say something new was found on
+			// every server that accepts both, the day Porch was updated.
+			if title != policy.BothDeprecatedTitle {
+				keys[rule+"\x00"+title] = true
+			}
 			return
 		}
 		for _, item := range v {

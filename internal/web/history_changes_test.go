@@ -3,6 +3,8 @@ package web
 import (
 	"strings"
 	"testing"
+
+	"github.com/denyfirst/porch/internal/policy"
 )
 
 // A report opened from History says what changed since the one kept before
@@ -85,5 +87,22 @@ func TestAReportIsComparedOnlyWhereTheComparisonMeansSomething(t *testing.T) {
 	}
 	if n := strings.Count(source, `"/api/v1/history/" + previous.id`); n != 2 {
 		t.Errorf("the earlier report is asked for in %d places, want History's and a check page's", n)
+	}
+}
+
+// Reports are compared by the finding of each version, and the one that names
+// both retired versions is passed over, in the title the program gives it:
+// otherwise every server that accepts both would read as changed by the
+// update that put them in one finding.
+func TestTheFindingForBothRetiredVersionsIsNotCompared(t *testing.T) {
+	source := script(t)
+	body := source[strings.Index(source, "function reportFindings(report) {"):]
+	body = body[:strings.Index(body, "\n}\n")]
+	skip := strings.Index(body, `if (node.title === "`+policy.BothDeprecatedTitle+`") return;`)
+	if skip < 0 {
+		t.Fatal("reportFindings compares the finding that names both retired versions, or knows it by another title")
+	}
+	if key := strings.Index(body, "found.set("); key < skip {
+		t.Error("the finding is passed over only after it was counted")
 	}
 }
