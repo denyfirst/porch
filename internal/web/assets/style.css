@@ -308,7 +308,11 @@ a:hover { text-decoration-thickness: 2px; }
   font-size: 0.92rem;
 }
 
+/* The padding is the room a finger or a pointer needs, 24 pixels and more;
+   the margin takes it back, so the bar is no taller for it. */
 .masthead-nav a {
+  margin-block: -0.3rem;
+  padding-block: 0.3rem;
   color: var(--ink-soft);
   text-decoration: none;
 }
@@ -2245,6 +2249,9 @@ td.dns-record { font-family: var(--mono); font-size: 0.84rem; overflow-wrap: any
   vertical-align: 0.1em;
   cursor: pointer;
 }
+/* Nineteen pixels to look at, and more than the 24 a target needs to press. */
+.explain-open { position: relative; }
+.explain-open::after { content: ""; position: absolute; inset: -0.35rem; border-radius: 50%; }
 .explain-open:hover,
 .explain-open:focus-visible { border-color: var(--tool); color: var(--tool); }
 .explain-open:focus-visible { outline: 2px solid var(--tool); outline-offset: 2px; }
@@ -2480,7 +2487,7 @@ td.dns-record { font-family: var(--mono); font-size: 0.84rem; overflow-wrap: any
   text-transform: none;
 }
 .report-body .notes-title { font-weight: 650; color: var(--ink); }
-.report-body .notes li { border-left: 0; padding-left: 0; }
+.report-body .notes li { border-left: 0; padding-left: 0; overflow-wrap: anywhere; }
 .report-body .notes-method { margin-top: 0.9rem; }
 
 /* The inventory's evidence, in a card of its own under the cover. */
@@ -2967,6 +2974,68 @@ td.dns-record { font-family: var(--mono); font-size: 0.84rem; overflow-wrap: any
 
 .button-secondary:hover { border-color: var(--ink-faint); }
 
+/* What changes colour under the pointer does it over a moment, not at once:
+   every button, and the links in the bars and the rail. At once for a reader
+   who asked for less motion. */
+.submit,
+.button,
+.update-check,
+.update-how > summary { transition: background-color 200ms ease-out, border-color 200ms ease-out; }
+
+.masthead-nav a,
+.colophon-links a,
+.theme-toggle,
+.rail-item,
+.rail-fold,
+.rail-signout,
+.signin-back,
+.icon-button,
+.download,
+.proof-copy,
+.proof-cancel,
+.command-copy,
+.command-box-copy,
+.explain-open,
+.report-again,
+.report-nav-item,
+.history-open,
+.history-delete,
+.check-grid .check,
+.checks .check-elsewhere,
+.disclosure-mail,
+.checked-list > summary,
+.watch-way > summary { transition: color 150ms ease-out, background-color 150ms ease-out, border-color 150ms ease-out; }
+
+@media (prefers-reduced-motion: reduce) {
+  .submit,
+  .button,
+  .update-check,
+  .update-how > summary,
+  .masthead-nav a,
+  .colophon-links a,
+  .theme-toggle,
+  .rail-item,
+  .rail-fold,
+  .rail-signout,
+  .signin-back,
+  .icon-button,
+  .download,
+  .proof-copy,
+  .proof-cancel,
+  .command-copy,
+  .command-box-copy,
+  .explain-open,
+  .report-again,
+  .report-nav-item,
+  .history-open,
+  .history-delete,
+  .check-grid .check,
+  .checks .check-elsewhere,
+  .disclosure-mail,
+  .checked-list > summary,
+  .watch-way > summary { transition: none; }
+}
+
 .text-link {
   display: inline-block;
   font-size: 0.95rem;
@@ -3106,28 +3175,6 @@ a.card:hover { border-color: var(--link); }
 /* The cursor after the one thing that is allowed. */
 
 /* A perforated edge along the top, in the accent. */
-
-/* The ticks land one after another as the card comes into view, and all
-   four have landed by the time the whole card is on the screen. Only where
-   the browser can tie an animation to scrolling, and only for a reader who
-   did not ask for less motion; everywhere else they are simply there. */
-@media (prefers-reduced-motion: no-preference) {
-  @supports (animation-timeline: view()) {
-
-    
-  }
-}
-
-/* The stamp, the same kind the release record carries, saying the other
-   thing. It lands as the card comes into view, where the browser can tie
-   that to scrolling and the reader did not ask for less motion. */
-
-@media (prefers-reduced-motion: no-preference) {
-  @supports (animation-timeline: view()) {
-
-    
-  }
-}
 
 .porch-hero {
   display: grid;
@@ -3421,6 +3468,7 @@ a:hover.arrow-down::after    { transform: translateY(2px) rotate(135deg); }
 /* Quiet links in the footer, as the design has them; they brighten on hover
    and keep an underline only then. */
 .colophon-links a {
+  padding-block: 0.3rem;
   color: var(--ink-soft);
   text-decoration: none;
 }
@@ -5521,6 +5569,9 @@ main > .band:last-child { border-bottom: 0; }
 
 .workspace .state-row + .state-row { border-top: 1px solid var(--rule); }
 
+/* A fingerprint has no space to break at. */
+.workspace .state-grid dd { min-width: 0; overflow-wrap: anywhere; }
+
 .workspace .state-grid dt {
   padding-right: 1.5rem;
   font-family: var(--sans);
@@ -6365,7 +6416,13 @@ main > .band:last-child { border-bottom: 0; }
 .history-table { width: 100%; }
 .history-table th { text-align: left; font-weight: 600; color: var(--ink-faint); font-size: 0.78rem; }
 .history-table td { font-family: var(--sans); white-space: nowrap; vertical-align: middle; }
-.history-target { font-weight: 600; white-space: normal; overflow-wrap: normal; }
+/* A long name breaks before it pushes the row's buttons off the page.
+   Proportional figures in the words, because tabular ones give a full stop
+   and a comma a digit's width and a name read as "example . org". */
+.history-table td.history-target { font-weight: 600; white-space: normal; overflow-wrap: anywhere; }
+.history-target,
+.history-table td[class^="mark-"],
+.overview-domain { font-variant-numeric: normal; }
 .history-actions { text-align: right; white-space: nowrap; }
 .history-status:empty, .history-status[hidden] { display: none; }
 .history-empty { margin: 0; color: var(--ink-soft); }
@@ -6391,6 +6448,30 @@ main > .band:last-child { border-bottom: 0; }
 .history-delete:hover { color: var(--insecure); border-color: var(--insecure); }
 #history-report { margin-top: 1.5rem; }
 
+/* Where the page is narrow, a row becomes a card, as the Overview's do: the
+   name, what is known of it on one line under it, and its buttons at the end
+   of that line or below. A table of five columns ran off a phone, and its
+   buttons with it. */
+@container workspace (max-width: 44rem) {
+  .history-table:not([hidden]),
+  .history-table tbody { display: block; }
+  .history-table thead { display: none; }
+  .history-table tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.15rem 0.55rem;
+    padding: 0.8rem 0;
+    border-bottom: 1px solid var(--rule);
+  }
+  .history-table tbody tr:first-child { padding-top: 0; }
+  .history-table tbody tr:last-child { padding-bottom: 0; border-bottom: 0; }
+  .history-table td { padding: 0; border-bottom: 0; }
+  .history-table td.history-target { order: -1; flex: 0 0 100%; font-size: 0.9rem; }
+  .history-table td.history-actions { margin-left: auto; }
+  .history-actions .history-open { margin-left: 0; }
+}
+
 /* What changed since the report kept before the one opened. */
 .history-changes {
   margin: 0 0 1.5rem;
@@ -6398,6 +6479,9 @@ main > .band:last-child { border-bottom: 0; }
   border: 1px solid var(--rule);
   border-radius: var(--radius);
 }
+/* In a check's own card it is inset with everything else on the card. */
+.report-check > .history-changes { margin: 1.2rem var(--card-pad); }
+.history-changes li { overflow-wrap: anywhere; }
 .history-changes h3 { margin: 0 0 0.5rem; font-size: 0.95rem; }
 .history-changes p { margin: 0 0 0.5rem; }
 .history-changes ul { margin: 0 0 0.6rem; padding-left: 1.2rem; }
@@ -6492,6 +6576,10 @@ button.overview-name:focus-visible { outline: 2px solid var(--tool); outline-off
 .overview-row-sub .overview-domain { padding-left: 1.5rem; }
 .overview-row-sub .overview-name { font-weight: 500; }
 .overview-kept { display: block; margin-top: 0.125rem; font-size: 0.75rem; color: var(--ink-faint); }
+/* Each fact is a block in its line, so a narrow column breaks the line
+   between two facts and not after the word Kept. */
+.overview-watched,
+.overview-pq { display: inline-block; }
 .overview-watched { white-space: nowrap; color: var(--ink-soft); }
 .overview-watched:not(:first-child)::before { content: "\00a0\00b7\00a0"; color: var(--ink-faint); }
 /* Post-quantum, beside Watched daily: in the accent where every check that
@@ -6869,6 +6957,7 @@ button.overview-name:focus-visible { outline: 2px solid var(--tool); outline-off
   .watch-way-test { grid-template-columns: minmax(0, 1fr); row-gap: 0.25rem; }
   .watch-send-problem { grid-column: 1; }
   .watch-step-list { padding-left: 2rem; }
+  .watch-step-list p code { white-space: normal; overflow-wrap: anywhere; }
 }
 
 /* The sign-in page's footer sits at the foot of the window, centred under the
@@ -7013,6 +7102,28 @@ button.overview-name:focus-visible { outline: 2px solid var(--tool); outline-off
   .chain .col-address   { width: auto; }
   .chain .col-transport { width: calc(10.5ch + 0.5rem); }
   .chain .col-response  { width: 11.5ch; }
+}
+
+/*
+  On the narrowest phones nothing is left for it: at 320 pixels the address
+  stood in a column one or two letters wide, a page long, with its heading
+  under the next one. There a hop is a block, its address on a line of its own
+  and what is known of it on the line under that.
+*/
+@media (max-width: 22.5rem) {
+  .chain,
+  .chain tbody { display: block; }
+  .chain thead { display: none; }
+  .chain tr {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.1rem 0.9rem;
+    padding: 0.62rem 0.75rem;
+    border-bottom: 1px solid var(--rule);
+  }
+  .chain tbody tr:last-child { border-bottom: 0; }
+  .report-body .chain tbody tr > td { padding: 0; border-bottom: 0; }
+  .report-body .chain tbody tr > td.address { flex: 0 0 100%; }
 }
 
 /*
