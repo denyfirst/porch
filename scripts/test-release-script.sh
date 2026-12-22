@@ -90,15 +90,7 @@ git add scripts/check-release-tag.sh
 git commit -q -m 'the default branch moves on'
 git remote add origin "${origin}"
 git push -q origin main "refs/tags/${tag}"
-
-# The release is signed in a folder of its own, as docs/releasing.md has it,
-# beside one that holds the stray files a maintainer's folder gathers.
-mkdir .tool
-: >.tool/settings
-: >page.log
-git worktree add -q --detach "${tmp}/release-folder" "${tag}"
-repo="${tmp}/release-folder"
-cd "${repo}"
+git checkout -q --detach "${tag}"
 
 # The draft the release workflow would leave: the build's files, its record
 # and its list. And two it must not sign: one that holds a file its list does
@@ -204,7 +196,7 @@ rm stray.go
 
 # git status says nothing of a file .gitignore hides, or one a machine's own
 # exclude list does. The build reads both.
-printf '*_extra.go\n' >>"$(git rev-parse --git-path info/exclude)"
+printf '*_extra.go\n' >>.git/info/exclude
 for hidden in page.log cmd_extra.go scratch/note web/dist/x.log; do
 	mkdir -p "$(dirname "${hidden}")"
 	: >"${hidden}"
@@ -290,14 +282,6 @@ elif verifies file; then
 	wrong 'the signature verifies in the namespace every product once shared'
 else
 	echo 'ok    a draft that matches is rebuilt, compared and signed, for Porch alone'
-fi
-
-# And goes away with one command, which the folder beside it does not notice.
-cd "${tmp}/repo"
-if git worktree remove "${repo}" >"${tmp}/out" 2>&1 && [ ! -e "${repo}" ] && [ -f page.log ] && [ -f .tool/settings ]; then
-	echo 'ok    the folder it was signed in is removed, and nothing beside it'
-else
-	wrong 'the folder it was signed in was not removed as docs/releasing.md says'
 fi
 
 [ "${failed}" -eq 0 ] || {

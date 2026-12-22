@@ -25,7 +25,7 @@ record of what was released.
 
 ```sh
 # The release you are checking, as its tag. Every command below reads it.
-V=vX.Y.Z
+V=v0.49.3
 
 # The public key that signs releases, written out rather than fetched: a key
 # fetched from GitHub comes from the same place as the release.
@@ -150,7 +150,7 @@ anonymously and fails unless every byte is the one the release signed.
 On Windows:
 
 ```powershell
-$V = "vX.Y.Z"
+$V = "v0.49.3"
 (Get-FileHash -Algorithm SHA256 ".\porch-scan_${V}_windows_amd64.exe").Hash.ToLower()
 ```
 
