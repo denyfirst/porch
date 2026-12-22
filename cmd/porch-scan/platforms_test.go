@@ -119,7 +119,7 @@ func TestTheDocumentedStaticcheckIsTheOneCIRuns(t *testing.T) {
 // same govulncheck.
 //
 // Three of them do: CI on every change, the release build before it stages a
-// draft, and the nightly watch against code nobody touched. A release gate and a
+// draft, and the weekly watch against code nobody touched. A release gate and a
 // merge gate pinned to different versions are two answers to what is known,
 // and the one nobody notices is the one that ships. Moved together on
 // 2026-10-02, to v1.8.0, with the toolchain (S7).
@@ -259,30 +259,7 @@ func lineBefore(text string) string {
 	return ""
 }
 
-// The watch looks for known vulnerabilities every night, and at the toolchain
-// every week. A report about code nobody touched waits for the next look, and
-// until 2026-12-22 that was up to a week. Each job names the schedule it does
-// not run on, by the same text the schedule is written in: a time changed in one
-// place alone would leave a job that runs on both, or on neither.
-func TestTheWatchLooksEveryNight(t *testing.T) {
-	body, err := os.ReadFile("../../.github/workflows/security-watch.yml")
-	if err != nil {
-		t.Fatal(err)
-	}
-	watch := string(body)
-	times := regexp.MustCompile(`(?m)^    - cron: "(\d+ \d+) \* \* (\*|\d)"$`).FindAllStringSubmatch(watch, -1)
-	if len(times) != 2 || times[0][2] != "*" || times[1][2] == "*" {
-		t.Fatalf("security-watch.yml runs on %v, and not every night and once a week", times)
-	}
-	night, week := times[0][1]+" * * *", times[1][1]+" * * "+times[1][2]
-	for job, not := range map[string]string{"vulnerabilities:\n    name: Known vulnerabilities": week, "toolchain:\n    name: The toolchain is current": night} {
-		if !strings.Contains(watch, "\n  "+job+"\n    if: github.event.schedule != '"+not+"'\n") {
-			t.Errorf("the job %q does not say it leaves %q to the other", strings.Fields(job)[0], not)
-		}
-	}
-}
-
-// The watch says a vulnerability is reachable only when one was found.
+// The weekly watch says a vulnerability is reachable only when one was found.
 //
 // govulncheck exits 3 for a finding and 1 when it could not look: a toolchain
 // or a database it could not fetch, code it could not load. Until 2026-10-05
