@@ -112,3 +112,16 @@ func TestAChainYourAuthorityVouchedForSaysWhoOnThePage(t *testing.T) {
 		t.Error("the chain row does not say which authority vouched where it was the operator's own")
 	}
 }
+
+// The lifetime is set beside the limit that applied when the certificate was
+// issued, and beside none where none did: a report from the operator's
+// network carries no limit for a certificate their own authority issued, and
+// a row reading "limit at issuance undefined days" is what a page that did
+// not know would draw.
+func TestTheLifetimeRowNamesNoLimitWhereNoneApplies(t *testing.T) {
+	source := strings.Join(strings.Fields(script(t)), " ")
+	want := `pair("Lifetime", grade.validityDays + " days, " + (grade.maxValidityDays ? "limit at issuance " + grade.maxValidityDays + " days" : "a limit your own authority sets"));`
+	if !strings.Contains(source, want) {
+		t.Error("the lifetime row does not ask whether a limit applied before it names one")
+	}
+}

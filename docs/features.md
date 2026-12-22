@@ -290,6 +290,13 @@ Each line names a test that holds it.
   the report counts one certificate as one (porch-tls-v11).
   `TestALeafYourAuthoritySignedItselfIsACompleteChain`
   `TestAChainYourAuthorityVouchedForSaysWhoOnThePage`
+- Every certificate a server presents is read against your authority, the one
+  older clients get as well, and none is held to the lifetime a public
+  authority is limited to; a longer one is reported, not graded (porch-tls-v12).
+  `TestEveryCertificateFromYourAuthorityIsReadAgainstIt`
+  `TestALongLifetimeFromYourOwnAuthorityIsReportedAndNotGraded`
+  `TestTheLifetimeRowNamesNoLimitWhereNoneApplies`
+  `TestAPublicChainIsNotReadAgainstYourAuthority`
 - A finding from your network says how to fix a host there: a certificate
   from your own authority, with a request to have it sign, and never from a
   public one, which would publish the host's name. The report says your

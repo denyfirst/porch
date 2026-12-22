@@ -86,7 +86,15 @@ import (
 // was cert.chain-incomplete, weak, which said command-line tools would fail
 // against a server they accept. A chain read against a public store is read
 // as before.
-const TLSVersion = "porch-tls-v11"
+// v12, 2026-12-22. From the operator's network, two verdicts on certificates
+// the operator's own authority issued. A second chain, served at an older
+// version, is read against that authority as the first is: it was read against
+// the public roots alone, so a server holding two certificates of one private
+// authority was insecure with cert.chain-untrusted. And
+// cert.validity-too-long is not raised for a chain that authority vouches
+// for: the limit is the CA/Browser Forum's, for public authorities. The
+// lifetime is reported instead.
+const TLSVersion = "porch-tls-v12"
 
 // Informational is what the name inventory carries where a check carries a
 // rule-set name, and it is a word rather than a version deliberately.
