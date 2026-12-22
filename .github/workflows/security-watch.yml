@@ -8,13 +8,17 @@ name: Security watch
 # and crypto/x509 heavily, so a report can become true about untouched code
 # on a day nobody committed anything.
 #
-# A weekly run means the longest this project can be quietly vulnerable is
-# seven days rather than however long it is between commits.
+# A nightly run means the longest this project can be quietly vulnerable is a
+# day rather than however long it is between commits. It was weekly until
+# 2026-12-22. The toolchain is asked about weekly: S7 gives a patch release a
+# week, and a job that is red every night of it is one nobody reads.
 
 on:
   schedule:
-    # Monday morning, off the hour, when GitHub's scheduler is less busy and
-    # jobs are less likely to queue.
+    # Off the hour, when GitHub's scheduler is less busy and jobs are less
+    # likely to queue. Each job names the schedule it does not run on, so both
+    # run when the workflow is started by hand.
+    - cron: "11 4 * * *"
     - cron: "23 6 * * 1"
   workflow_dispatch:
 
@@ -27,6 +31,7 @@ concurrency:
 jobs:
   vulnerabilities:
     name: Known vulnerabilities
+    if: github.event.schedule != '23 6 * * 1'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -45,7 +50,7 @@ jobs:
         run: |
           # Pinned rather than @latest. The module proxy verifies the download
           # against the checksum database either way, so this is not about
-          # trust; it is about two runs a week apart testing the same thing.
+          # trust; it is about two runs a night apart testing the same thing.
           toolchain="$(go env GOVERSION)"
           GOTOOLCHAIN="${toolchain:?the toolchain go.mod names could not be fetched}" go install golang.org/x/vuln/cmd/govulncheck@v1.8.0
 
@@ -66,7 +71,7 @@ jobs:
           echo "Nothing was checked: the toolchain, the tool or the vulnerability"
           echo "database could not be fetched, or the code could not be loaded."
           echo "The error is in the steps above. Re-run the workflow; a second"
-          echo "failure the same way is not a network blip, and this week's"
+          echo "failure the same way is not a network blip, and tonight's"
           echo "question is still unanswered until it passes."
 
       - name: Explain a failure
@@ -92,6 +97,7 @@ jobs:
   # of the two questions failed.
   toolchain:
     name: The toolchain is current
+    if: github.event.schedule != '11 4 * * *'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
