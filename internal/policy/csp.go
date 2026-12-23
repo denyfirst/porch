@@ -52,18 +52,6 @@ func isASCIIWhitespace(r rune) bool {
 	return r == '\t' || r == '\n' || r == '\f' || r == '\r' || r == ' '
 }
 
-// hasControl reports an ASCII control character that is not whitespace.
-//
-// CSP Level 3 keeps a directive that carries one and Chromium drops it whole,
-// so "script-src 'self' \x01" holds scripts by the text of the specification
-// and an inline script runs under it (measured 2026-12-23). No sentence about
-// such a policy is true in every browser.
-func hasControl(s string) bool {
-	return strings.ContainsFunc(s, func(r rune) bool {
-		return (r < 0x20 || r == 0x7f) && !isASCIIWhitespace(r)
-	})
-}
-
 func isASCII(s string) bool {
 	for i := 0; i < len(s); i++ {
 		if s[i] >= 0x80 {
@@ -270,9 +258,8 @@ func (r scriptReading) open() bool {
 
 // enforcedPolicies gathers every enforced policy the response carries: each
 // header, split into its policies, and each <meta> in the head, read only
-// where the page was. More than the bounds allow, one carrying a control
-// character, or a header known to be present whose text did not arrive, is
-// counted as unread.
+// where the page was. More than the bounds allow, or a header known to be
+// present whose text did not arrive, is counted as unread.
 func enforcedPolicies(f HeaderFacts) (policies []cspPolicy, unread bool) {
 	var texts []string
 	for _, h := range f.CSPPolicies {
@@ -288,7 +275,7 @@ func enforcedPolicies(f HeaderFacts) (policies []cspPolicy, unread bool) {
 		}
 	}
 	for _, t := range texts {
-		if len(policies) >= maxCSPPolicies || len(t) > maxCSPBytes || hasControl(t) {
+		if len(policies) >= maxCSPPolicies || len(t) > maxCSPBytes {
 			unread = true
 			continue
 		}

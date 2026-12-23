@@ -1900,9 +1900,8 @@ RFC 8657 account and method limits
 `TestAnExtendedValidationSubjectReachesTheReport`,
 `TestAValueThatLooksLikeTheGrammarIsEscaped`,
 `TestWhatAServerSentCannotActOnADisplay`, `TestATextRecordCannotActOnADisplay`,
-`FuzzReadPage`, `TestAPolicyInThePageIsNotSerialised`, `FuzzScriptPolicyLine`,
-`FuzzParsePolicy`, `FuzzParseSecurityTxt`, `FuzzSPFWalk`, `FuzzDKIMRecord`,
-`FuzzReportDestinations`
+`FuzzReadPage`, `FuzzParsePolicy`, `FuzzParseSecurityTxt`, `FuzzSPFWalk`,
+`FuzzDKIMRecord`, `FuzzReportDestinations`
 
 ### R20 — A value does not repeat the heading it is printed under
 

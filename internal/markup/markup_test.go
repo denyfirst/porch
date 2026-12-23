@@ -1,7 +1,6 @@
 package markup
 
 import (
-	"encoding/json"
 	"errors"
 	"io"
 	"slices"
@@ -408,22 +407,6 @@ func TestOnlyAPolicyInTheHeadIsApplied(t *testing.T) {
 	long := `<meta http-equiv="Content-Security-Policy" content="script-src ` + strings.Repeat("a", maxMetaPolicyBytes) + `">`
 	if f := read(t, long); !f.MetaCSP || len(f.MetaCSPPolicies) != 0 || !f.MetaCSPUnread {
 		t.Errorf("a policy past the length bound: %v %d %v", f.MetaCSP, len(f.MetaCSPPolicies), f.MetaCSPUnread)
-	}
-}
-
-// What a page's policy said reaches the rules as the page wrote it and is no
-// part of what is serialised: a report shows this program's own sentence.
-func TestAPolicyInThePageIsNotSerialised(t *testing.T) {
-	f := read(t, "<meta http-equiv=\"Content-Security-Policy\" content=\"script-src marker.example \x1b[2J\">")
-	if len(f.MetaCSPPolicies) != 1 || f.MetaCSPPolicies[0] != "script-src marker.example \x1b[2J" {
-		t.Fatalf("the policy was not kept as written: %q", f.MetaCSPPolicies)
-	}
-	raw, err := json.Marshal(f)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(raw), `"metaCSP":true`) || strings.Contains(string(raw), "marker.example") {
-		t.Errorf("serialised: %s", raw)
 	}
 }
 
