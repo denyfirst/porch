@@ -185,11 +185,12 @@ browsers would otherwise ignore), whether a script from any address loads
 set), whether `eval` is allowed, and whether scripts held by nonce have no
 `base-uri` to stop an injected `<base>` moving them. Open is said only where
 every policy that applies was read; where the page was not read, the line says
-it reads the headers alone. Not graded, because a site that sends no policy is
-not graded either, and a grade would mark a site worse for adding one. Whether
-a listed host serves something an attacker can steer is not established, and
-not guessed at; `object-src` is not read, since current browsers run no
-plugins.
+it reads the headers alone. A policy with a control character in it counts as
+not read, because browsers do not agree on what is left of one. Not graded,
+because a site that sends no policy is not graded either, and a grade would
+mark a site worse for adding one. Whether a listed host serves something an
+attacker can steer is not established, and not guessed at; `object-src` is not
+read, since current browsers run no plugins.
 
 ### Limits
 
