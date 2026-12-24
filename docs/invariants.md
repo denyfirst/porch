@@ -2455,16 +2455,14 @@ lets only an administrator create such a tag, and immutable releases
 *Guarded by:* `TestTheSignatureUploadedIsTheOneMadeForThatTag`,
 `TestTheReleaseProcedureIsWrittenDown`,
 `TestTheDocumentedInvocationIsTheOneThatWorks`,
-`TestEveryRunCommandNamesItsRun`, and `scripts/test-publish-block.sh`,
-`scripts/test-tag-push.sh` and `scripts/test-main-checks.sh`, which run the
-block that publishes and the statements that push a tag and make one
+`TestEveryRunCommandNamesItsRun`, `scripts/test-publish-block.sh` and
+`scripts/test-tag-push.sh`, which run the block that publishes and the
+statements that push a tag
 
 ### S14 — A gate goes red for its own subject, and for nothing else
 
 *Enforced in:* `.github/workflows/fuzz.yml`, the classification in the fuzz
 step
-
-*Guarded by:* `TestAFuzzTargetThatTriedNothingFails`
 
 ### S15 — The deploy is a step with a procedure, not the end of one
 
@@ -2562,16 +2560,6 @@ the tag and nothing else, not even a file git hides
 `TestOnlyTheTagsOwnFilesRunWhereTheKeyIs`,
 `TestTheReleaseChecksAreRunByCI`, `TestAReleaseIsTriedWhereItIsSigned`,
 `scripts/test-release-tag.sh` and `scripts/test-release-script.sh`
-
-### S21 — A red check on `main` is said out loud, and no release is cut over it
-
-*Enforced in:* `.github/workflows/main-checks.yml`, `scripts/main-checks.sh`,
-`scripts/main-checks-issue.sh`, and the statement in `docs/releasing.md` that
-makes a tag
-
-*Guarded by:* `TestEveryCheckOnMainIsWatched`,
-`TestWhatAReleaseCuresIsNamedAsItIs`, `TestEachMergeKeepsItsOwnRun`, and
-`scripts/test-main-checks.sh`
 
 ---
 

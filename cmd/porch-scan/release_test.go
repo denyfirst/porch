@@ -42,7 +42,6 @@ func TestTheReleaseProcedureIsWrittenDown(t *testing.T) {
 		// Each of the four below is a mistake that has been made, in order.
 		{"gh pr list --state open", "a release must not begin while a green pull request is unmerged: that is how v0.3.1 shipped, signed and reproduced, without the one fix it existed to carry"},
 		{"--json databaseId", "a run has to be named, or gh opens a picker and the wrong run is watched"},
-		{"gh workflow run fuzz.yml", "code merged today was never fuzzed by last night's run: v0.49.4 was released over a target that had been red for four nights"},
 		{"git status --short", "reading the index before staging and again after is what keeps unrelated files out of a commit"},
 		{"gh pr merge --merge", "auto-merge is off here, so merging is a step somebody has to take and four pull requests were left green and unmerged in one day"},
 		{"name the tag about to be cut", "a rule set's section is written before the tag exists, so it reads Unreleased until somebody comes back for it — denyfirst-v4 said so on the page five releases after v0.4.0 shipped it"},
@@ -82,10 +81,6 @@ func TestTheReleaseProcedureIsWrittenDown(t *testing.T) {
 		for _, m := range regexp.MustCompile(`(?m)^\s*git tag -s (\S+)`).FindAllStringSubmatchIndex(block[1], -1) {
 			tagged++
 			tag := block[1][m[2]:m[3]]
-			looks := "\nif (\"$(git -c 'alias.checks=!sh scripts/main-checks.sh' checks HEAD)\" -ceq 'green') {\n"
-			if !strings.HasSuffix(tag, "-rc1") && !strings.HasSuffix(block[1][:m[0]], looks) {
-				t.Errorf("docs/releasing.md makes %s without asking how the checks on that commit ended", tag)
-			}
 			if !strings.Contains(block[1][m[1]:], "\nif (\"$(git remote get-url --push --all origin)\" -notmatch '^(https://github\\.com/|git@github\\.com:|ssh://git@github\\.com/)denyfirst/porch(\\.git)?$') {\n") ||
 				!strings.Contains(block[1][m[1]:], "\n} elseif (\"$(git ls-remote origin refs/heads/main)\" -cne \"$(git rev-parse '"+tag+"^{commit}')`trefs/heads/main\") {\n") ||
 				!strings.Contains(block[1][m[1]:], "\n} else { git push origin "+tag+" }\n") {

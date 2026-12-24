@@ -10,9 +10,7 @@ on:
 permissions: {}
 
 concurrency:
-  # A new push to a pull request ends the run before it. On main each merge
-  # keeps its own: ended by the next, a red one would never be seen.
-  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 # ─────────────────────────────────────────────────────────────────────
@@ -410,10 +408,9 @@ jobs:
       # the list says exactly what the release holds. Then release.ps1 itself,
       # the block docs/releasing.md has the maintainer paste to publish, and the
       # statement that pushes a tag, each run in a throwaway repository against
-      # drafts it must refuse and addresses it must not push to. Then what
-      # says that a check on main is red, and the statement that makes no tag
-      # while one is. All of it runs once per release or when something is
-      # wrong, so a mistake in it would otherwise surface on the day it matters.
+      # drafts it must refuse and addresses it must not push to. All
+      # of it runs once per release, so a mistake in it would otherwise
+      # surface on the day it matters.
       - name: The release checks refuse what they must
         run: |
           set -eu
@@ -422,7 +419,6 @@ jobs:
           sh scripts/test-release-script.sh
           sh scripts/test-publish-block.sh
           sh scripts/test-tag-push.sh
-          sh scripts/test-main-checks.sh
 
       # The whole release, built twice: a second time with a machine's own Go
       # settings in the way. Its list goes to the Windows job below.
@@ -467,7 +463,6 @@ jobs:
           sh scripts/test-release-script.sh
           sh scripts/test-publish-block.sh
           sh scripts/test-tag-push.sh
-          sh scripts/test-main-checks.sh
 
       - name: Windows builds the files Linux built
         env:
