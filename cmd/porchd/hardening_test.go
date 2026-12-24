@@ -50,6 +50,9 @@ func TestTheHostGuardIsInFrontOfEverything(t *testing.T) {
 	if server < guard {
 		t.Error("the server is handed its handler before the host guard is put in front of it")
 	}
+	if own := strings.Index(source, "api.AnswerTo(own)"); own < 0 || own > guard {
+		t.Error("the guard is not told the installation's own name and proxy, so -name and -proxy do nothing")
+	}
 }
 
 // A register the operator points elsewhere is asked over HTTPS, or not at all.

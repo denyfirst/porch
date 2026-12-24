@@ -557,11 +557,12 @@ func (g *Gate) sweepLocked() {
 // clientKey is the address a request came from, held in memory to count
 // attempts and never written down.
 //
-// The connection's address and never a forwarded header, which is the rule
-// porchd applies to scans too: it trusts no proxy, and has no setting that
-// would make it (see cmd/porchd). Behind a proxy every sign-in then shares
-// one allowance, which is the side to err on — a header any client can write
-// would hand each guess a fresh one.
+// The request's address and never a forwarded header, which is the rule
+// porchd applies to scans too: a header any client can write would hand each
+// guess a fresh allowance. Where the operator named a reverse proxy, the
+// address the proxy saw is in the request already, put there by the one place
+// that knows the request came through it (httpapi.OwnName). Behind a proxy
+// nobody named, every sign-in shares one allowance.
 //
 // An IPv6 address counts by its /64, as a scan's does in internal/httpapi.
 // One subscriber is handed a /64 at the least, and counted address by address
@@ -673,9 +674,9 @@ func refuse(w http.ResponseWriter, status int, code, message string) {
 // because this is not a check against the client: a browser sends the name the
 // person typed, so the person who would send their password in the clear is
 // the one refused. Somebody who forges "localhost" is sending their own guess
-// over their own plaintext connection. No proxy header is read, because this
-// service runs with no proxy in front of it; one that did would terminate TLS
-// before this and need a rule of its own.
+// over their own plaintext connection. No proxy header is read here: a request
+// that reached the operator's own proxy over HTTPS arrives with r.TLS set, by
+// the one place that knows it came through that proxy (httpapi.OwnName).
 func privateTransport(r *http.Request) bool {
 	if r.TLS != nil {
 		return true
