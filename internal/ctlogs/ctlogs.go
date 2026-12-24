@@ -24,7 +24,7 @@
 //     how old the judgement is. A receipt from a log the list does not name is
 //     said to be unverifiable against the list of that date — never that it is
 //     false. And a weekly job compares the carried logs with the published ones
-//     and opens an issue when they differ; see refresh/.
+//     and fails when a verdict could differ; see refresh/.
 //
 // # What is not done
 //
@@ -112,6 +112,10 @@ type Log struct {
 	// Since is when the log entered State, as the list dates it. Zero when
 	// the list gives no date.
 	Since time.Time
+
+	// Until bounds the certificates the log takes: each expires before it.
+	// Zero when the list gives no interval.
+	Until time.Time
 }
 
 // List is a verified log list.
@@ -173,6 +177,27 @@ func Difference(current, next *List) (added, removed []string) {
 		}
 	}
 	return added, removed
+}
+
+// Ended names the logs, as Summary does, that hold no certificate still in date
+// at a moment: every one the log takes expires before its interval ends. A log
+// two lists name has ended only where both say so.
+func Ended(at time.Time, lists ...*List) map[string]bool {
+	ended := map[string]bool{}
+	for _, l := range lists {
+		if l == nil {
+			continue
+		}
+		for id, log := range l.logs {
+			name := hex.EncodeToString(id[:])
+			over := !log.Until.IsZero() && !at.Before(log.Until)
+			if before, named := ended[name]; named {
+				over = over && before
+			}
+			ended[name] = over
+		}
+	}
+	return ended
 }
 
 var (
@@ -268,7 +293,7 @@ func read(list []byte) (*List, error) {
 
 		out.logs[[32]byte(id)] = Log{
 			ID: [32]byte(id), Key: pub, Description: r.Description,
-			Operator: operator, State: r.state(), Tiled: tiled, Since: r.since(),
+			Operator: operator, State: r.state(), Tiled: tiled, Since: r.since(), Until: r.until(),
 		}
 		return nil
 	}
@@ -293,6 +318,18 @@ type rawLog struct {
 	LogID       string                     `json:"log_id"`
 	Key         string                     `json:"key"`
 	State       map[string]json.RawMessage `json:"state"`
+	Interval    struct {
+		End string `json:"end_exclusive"`
+	} `json:"temporal_interval"`
+}
+
+// until is the end of the interval the log's certificates expire in, or zero.
+func (r rawLog) until() time.Time {
+	t, err := time.Parse(time.RFC3339, r.Interval.End)
+	if err != nil {
+		return time.Time{}
+	}
+	return t.UTC()
 }
 
 // state is the one key of the state object, which is how the list writes it.

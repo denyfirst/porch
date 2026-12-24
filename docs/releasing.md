@@ -141,9 +141,9 @@ git worktree remove ..\porch-release
 git checkout main
 git pull
 
-# The scheduled checks, now rather than on their own day. Read what each says
-# before the tag: a known vulnerability is a stop, and a list or a root store
-# that has moved is brought up to date first.
+# The scheduled checks, now rather than on their own day. One that finds
+# something is red, and the tag below is not made: a known vulnerability is
+# fixed first, and a list or a root store that has moved is brought up to date.
 gh workflow run security-watch.yml
 gh workflow run ct-log-list.yml
 gh workflow run root-stores.yml
@@ -191,6 +191,11 @@ and then the statement is pasted again: the newest answer is the one that
 counts. `Known vulnerabilities in the newest release` never stops a tag, because
 the release about to be cut is its cure. Git runs the script with a shell of
 its own, so `bash` need not be on the PATH.
+
+A log list or a root store that has moved is red as well. Until 2026-12-24 it
+was an issue on a green run, which the statement does not read, and v0.50.0 was
+tagged ten minutes after one. No verdict was wrong for it: the log it named had
+taken no certificate still in date.
 
 The push looks at the repository and the commit itself: a line to read is
 easily passed over, and a pushed tag stays for ever. On 2026-12-22 a candidate

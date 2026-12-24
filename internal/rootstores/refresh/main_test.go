@@ -106,8 +106,11 @@ func TestCheckExitsOneWhenAStoreChanged(t *testing.T) {
 	if code != 1 {
 		t.Errorf("a store adding a root exited %d", code)
 	}
-	if text := strings.Join(lines, "\n"); !strings.Contains(text, "+ aa chrome conditional") {
-		t.Errorf("the change is not named:\n%s", text)
+	text := strings.Join(lines, "\n")
+	for _, want := range []string{"+ aa chrome conditional", "go run ./internal/rootstores/refresh"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("the change is reported without %q:\n%s", want, text)
+		}
 	}
 }
 

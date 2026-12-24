@@ -64,6 +64,37 @@ func TestEveryCheckOnMainIsWatched(t *testing.T) {
 	}
 }
 
+// A list or a root store this repository carries that is out of date is red.
+//
+// Until 2026-12-24 the jobs that compare them opened an issue and stayed green.
+// What makes a release's tag reads the checks and no issue, so v0.50.0 was tagged
+// ten minutes after one said the log list had moved. The comparison is the whole
+// step now, so its answer is the job's, and a job that reads what others publish
+// holds no token that writes. One workflow opens issues.
+func TestACarriedListOutOfDateIsRed(t *testing.T) {
+	for path, command := range map[string]string{
+		".github/workflows/ct-log-list.yml": "go run ./internal/ctlogs/refresh -check",
+		".github/workflows/root-stores.yml": "go run ./internal/rootstores/refresh -check",
+	} {
+		if !slices.Contains(releaseFile(t, path), "        run: "+command) {
+			t.Errorf("%s has no step that is %q and nothing else", path, command)
+		}
+		jobs := workflowJobs(t, path)
+		if len(jobs) != 1 {
+			t.Fatalf("%s has %d jobs", path, len(jobs))
+		}
+		if code := jobs[0].code(); strings.Contains(code, "continue-on-error") || strings.Contains(code, " if:") {
+			t.Errorf("%s can be green without its comparison", path)
+		}
+	}
+	for _, path := range everyWorkflow(t) {
+		writes := strings.Contains(strings.Join(releaseFile(t, path), "\n"), "issues: write")
+		if writes != (path == ".github/workflows/main-checks.yml") {
+			t.Errorf("%s: writes issues = %v", path, writes)
+		}
+	}
+}
+
 // What does not hold a release up is named as the workflows name it. Under an
 // old name it would stop the very release that cures it.
 func TestWhatAReleaseCuresIsNamedAsItIs(t *testing.T) {
