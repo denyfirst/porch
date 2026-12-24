@@ -10,6 +10,7 @@ import (
 	"encoding/asn1"
 	"encoding/base64"
 	"encoding/binary"
+	"encoding/hex"
 	"errors"
 	"os"
 	"strings"
@@ -299,6 +300,56 @@ func TestAMalformedReceiptIsUnreadable(t *testing.T) {
 		if got := CheckHandshake(list, [][]byte{bad}, leaf); len(got) != 1 || got[0].Status != Unreadable {
 			t.Errorf("%s: %+v, want unreadable", name, got)
 		}
+	}
+}
+
+// A log has ended once no certificate it took can be in date, and only where
+// every list that names it says so.
+func TestALogHasEndedOnceItsCertificatesHaveAllExpired(t *testing.T) {
+	var a, b, c, d [32]byte
+	a[0], b[0], c[0], d[0] = 1, 2, 3, 4
+	end := time.Date(2026, 12, 16, 0, 0, 0, 0, time.UTC)
+	carried := &List{logs: map[[32]byte]Log{a: {Until: end}, b: {}, c: {Until: end}}}
+	published := &List{logs: map[[32]byte]Log{c: {Until: end.AddDate(0, 6, 0)}, d: {Until: end}}}
+
+	for _, tc := range []struct {
+		name string
+		at   time.Time
+		want map[[32]byte]bool
+	}{
+		{"a second before the interval ends", end.Add(-time.Second), nil},
+		{"as it ends", end, map[[32]byte]bool{a: true, d: true}},
+		{"once both lists say so", end.AddDate(0, 6, 0), map[[32]byte]bool{a: true, c: true, d: true}},
+	} {
+		for _, lists := range [][]*List{{carried, published}, {published, nil, carried}} {
+			got := Ended(tc.at, lists...)
+			for _, id := range [][32]byte{a, b, c, d} {
+				if got[hex.EncodeToString(id[:])] != tc.want[id] {
+					t.Errorf("%s: log %d ended = %v, want %v", tc.name, id[0], !tc.want[id], tc.want[id])
+				}
+			}
+		}
+	}
+}
+
+// The interval is read from the list as Google writes it: Cloudflare's log for
+// the second half of 2027 takes nothing that expires in 2028.
+func TestTheCarriedListGivesEachLogItsInterval(t *testing.T) {
+	none := 0
+	var nimbus time.Time
+	for _, log := range carriedList(t).logs {
+		if log.Until.IsZero() {
+			none++
+		}
+		if log.Operator == "Cloudflare" && strings.Contains(log.Description, "2027") && log.Until.Year() == 2028 {
+			nimbus = log.Until
+		}
+	}
+	if none != 0 {
+		t.Errorf("%d logs have no interval, and each would be asked about for ever", none)
+	}
+	if want := time.Date(2028, 1, 1, 0, 0, 0, 0, time.UTC); !nimbus.Equal(want) {
+		t.Errorf("Cloudflare's log for 2027 ends %v, want %v", nimbus, want)
 	}
 }
 

@@ -14,8 +14,8 @@
 // request has to be signed by a key in .github/commit-signers (S6), and giving a
 // workflow such a key is handing a machine this project does not control the
 // ability to write code that passes as the maintainer's. So the scheduled job
-// runs -check, and opens an issue when the logs have changed; a person runs this
-// without -check, reads the diff, and commits it signed.
+// runs -check, and fails when the logs have changed; a person runs this without
+// -check, reads the diff, and commits it signed.
 //
 // -check compares the logs — identifier and state — and not the file. The
 // published list is regenerated often with a new version and timestamp and no
@@ -28,6 +28,11 @@
 // the same in each, so it is listed and exits 0. Chrome moves a dozen logs that
 // way every few weeks; the refreshes of 2 and 16 December 2026 were nothing
 // else, and each was an issue that changed no report.
+//
+// Nor does it ask for a log whose certificates have all expired. Most logs take
+// the certificates that expire in one half of a year, and leave the list some
+// time after it: on 23 December 2026 Chrome dropped one that had ended on the
+// 16th. An expired certificate is insecure whatever its receipts say.
 package main
 
 import (
@@ -96,7 +101,8 @@ func run() int {
 	added, removed := ctlogs.Difference(carried, published)
 
 	if *check {
-		code, lines := checkOutcome(carried.Version, published.Version, added, removed)
+		ended := ctlogs.Ended(time.Now(), carried, published)
+		code, lines := checkOutcome(carried.Version, published.Version, added, removed, ended)
 		for _, line := range lines {
 			fmt.Println(line)
 		}
@@ -117,20 +123,21 @@ func run() int {
 }
 
 // checkOutcome decides what -check reports and exits with: 0 when no verdict
-// could change, 1 when one could. The workflow opens an issue on 1 and fails on
-// anything else, so this is the number the whole weekly job turns on.
+// could change, 1 when one could. The workflow fails on anything but 0, and no
+// release is tagged while it has, so this is the number the weekly job turns on.
 //
 // A function so a test can hold it to that. Inside run it could not be seen, and
 // a sabotage reporting "no change" for a changed list escaped on 2026-09-14 —
 // which would have meant a list going stale with nobody ever told.
-func checkOutcome(carriedVersion, publishedVersion string, added, removed []string) (int, []string) {
+func checkOutcome(carriedVersion, publishedVersion string, added, removed []string, ended map[string]bool) (int, []string) {
 	if len(added) == 0 && len(removed) == 0 {
 		return 0, []string{fmt.Sprintf("the carried logs match the published list (version %s)", publishedVersion)}
 	}
-	plus, minus, moved := split(added, removed)
+	plus, minus, moved := split(added, removed, ended)
 	if len(plus) == 0 && len(minus) == 0 {
-		lines := []string{fmt.Sprintf("the published list (version %s) moves logs only among qualified, usable and "+
-			"read-only, which count alike; no verdict changes, so the carried list (version %s) stays", publishedVersion, carriedVersion)}
+		lines := []string{fmt.Sprintf("the published list (version %s) only moves logs among qualified, usable and "+
+			"read-only, which count alike, or changes logs whose certificates have all expired; no verdict changes, "+
+			"so the carried list (version %s) stays", publishedVersion, carriedVersion)}
 		for _, line := range moved {
 			lines = append(lines, "  ~ "+line)
 		}
@@ -147,14 +154,14 @@ func checkOutcome(carriedVersion, publishedVersion string, added, removed []stri
 	for _, line := range moved {
 		lines = append(lines, "  ~ "+line)
 	}
-	return 1, lines
+	return 1, append(lines, "refresh it: go run ./internal/ctlogs/refresh, read the diff, and commit it signed")
 }
 
 // split sorts a difference into what could change a verdict and what could
 // not. plus and minus keep Difference's lines for a log added, gone, or moving
 // into or out of the states that count now; moved is "id old -> new" for a log
-// that only moved among them.
-func split(added, removed []string) (plus, minus, moved []string) {
+// that only moved among them, or that ended names.
+func split(added, removed []string, ended map[string]bool) (plus, minus, moved []string) {
 	was := map[string]string{}
 	for _, line := range removed {
 		id, state, _ := strings.Cut(line, " ")
@@ -164,6 +171,14 @@ func split(added, removed []string) (plus, minus, moved []string) {
 	for _, line := range added {
 		id, state, _ := strings.Cut(line, " ")
 		old, ok := was[id]
+		if !ok {
+			old = "not listed"
+		}
+		if ended[id] {
+			quiet[id] = true
+			moved = append(moved, id+" "+old+" -> "+state+expired)
+			continue
+		}
 		if ok && policy.CountsNow(old) && policy.CountsNow(state) {
 			quiet[id] = true
 			moved = append(moved, id+" "+old+" -> "+state)
@@ -172,13 +187,21 @@ func split(added, removed []string) (plus, minus, moved []string) {
 		plus = append(plus, line)
 	}
 	for _, line := range removed {
-		id, _, _ := strings.Cut(line, " ")
-		if !quiet[id] {
-			minus = append(minus, line)
+		id, state, _ := strings.Cut(line, " ")
+		if quiet[id] {
+			continue
 		}
+		if ended[id] {
+			moved = append(moved, id+" "+state+" -> not listed"+expired)
+			continue
+		}
+		minus = append(minus, line)
 	}
 	return plus, minus, moved
 }
+
+// expired says why a log that has ended asks for nothing.
+const expired = " (its certificates have all expired)"
 
 var errTooLarge = errors.New("the response is larger than a log list should be")
 
