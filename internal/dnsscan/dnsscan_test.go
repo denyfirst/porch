@@ -854,33 +854,15 @@ type servers struct {
 	handing      map[string]bool
 	failTransfer map[string]error
 
-	// zones is the copy of the zone each address hands over whole, its keys and
-	// its top with the signatures over them. An address missing from it knows
-	// no keys and answers with a top nobody signed.
-	zones map[string]*zone
-
 	// asked records what was put to whom, so a test can say which servers
 	// were asked the second question and which were not.
 	asked []string
-
-	// askedKeys is who was asked for the zone's keys, in order.
-	askedKeys []string
 }
 
 func (s *servers) AskServer(_ context.Context, address, name string, qtype uint16, recursion bool) (dnsclient.ServerAnswer, error) {
 	s.asked = append(s.asked, address+" "+name)
-	if qtype == dnsclient.TypeDNSKEY {
-		s.askedKeys = append(s.askedKeys, address)
-	}
 	if err := s.fail[address]; err != nil {
 		return dnsclient.ServerAnswer{}, err
-	}
-	if qtype == dnsclient.TypeDNSKEY {
-		out := dnsclient.ServerAnswer{Answered: true, Authoritative: s.authoritative[address], Existed: true}
-		if z := s.zones[address]; z != nil {
-			out.Keys, out.Signatures = z.keys, z.keySignatures
-		}
-		return out, nil
 	}
 	if qtype == dnsclient.TypeNS {
 		if recursion {
@@ -919,12 +901,6 @@ func (s *servers) AskServer(_ context.Context, address, name string, qtype uint1
 	soa := dnsclient.SOA{Primary: "ns1.example.net", Serial: 7}
 	if n, ok := s.serial[address]; ok {
 		soa.Serial = n
-	}
-	if z := s.zones[address]; z != nil {
-		return dnsclient.ServerAnswer{
-			Answered: true, Authoritative: true, Existed: true,
-			SOA: []dnsclient.SOA{*z.soa}, Signatures: z.signatures,
-		}, nil
 	}
 	return dnsclient.ServerAnswer{
 		Answered: true, Authoritative: true, Existed: true,

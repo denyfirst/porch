@@ -2079,11 +2079,7 @@ graded, at that document's number),
 The digest at the parent matching a key is half of the link. The key it names
 has to sign the zone's key set, and a key in that set has to sign the record
 at the top of the zone; both are checked here, by RFC 4034 §3.1.8.1 and RFC
-4035 §5.3, with nothing asked that was not asked already. Where the resolver
-hands either over without a signature, one of the zone's own servers that
-answered for the zone is asked for both, where its servers may be asked at
-all; the digest that decides which key counts is still the parent's, read
-through the resolver, and the report names the server. A signature is found
+4035 §5.3, with nothing asked that was not asked already. A signature is found
 wanting only where its key was read, its algorithm is one this verifies, and
 the arithmetic says no. An algorithm not implemented here, a key that cannot
 be read, an RSA key outside 1024 to 4096 bits, a signer's name compressed
@@ -2099,8 +2095,7 @@ with SERVFAIL and nothing else. What comes back is marked, never believed for
 being there, and graded only by what verifying it finds. The end of the top's
 signature's validity is dns.signature-expired's and is not counted twice.
 
-*Enforced in:* `internal/dnsscan.readSignatures`,
-`internal/dnsscan.checkSignatures`, `internal/dnsscan.checkSet`,
+*Enforced in:* `internal/dnsscan.checkSignatures`, `internal/dnsscan.checkSet`,
 `internal/dnsscan.verifySignature`, `internal/dnsscan.unlessRejected`,
 `internal/dnsclient.parseRRSIG`, `internal/dnsclient.Client.LookupUnchecked`,
 `internal/policy.GradeDNS`
@@ -2109,10 +2104,6 @@ signature's validity is dns.signature-expired's and is not counted twice.
 `TestWhatThisCannotCheckIsNotAFailure`,
 `TestTheSignaturesAreCheckedWithTheZonesOwnKeys`,
 `TestSignaturesNotCheckedAreNotGraded`,
-`TestSignaturesTheResolverDropsAreReadFromTheZone`,
-`TestWhatTheZonesServerSaysIsCheckedToo`,
-`TestTheZonesServersAreAskedForSignaturesOnlyWhereTheyMayBe`,
-`TestAServerAskedForKeysHandsOverTheirSignatures`,
 `TestAZoneTheResolverRejectsIsReadUnchecked`,
 `TestASignatureKeepsWhatCheckingItNeeds`,
 `TestACompressedSignerGivesTheDateAndNoSignature`,

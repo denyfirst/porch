@@ -48,11 +48,7 @@ import (
 // v6, 2026-12-02. RSASHA512 (algorithm 10) is dns.dnssec-weak-algorithm, as
 // RFC 9904 §3 Table 2 lists it NOT RECOMMENDED for signing. A zone signed with
 // it and otherwise sound read strong.
-//
-// v7, 2026-12-24. Where the resolver does not pass a zone's signatures on, they
-// are read from one of the zone's own servers and checked the same way. Such a
-// zone was ungraded, whatever its signatures were worth.
-const DNSVersion = "porch-dns-v7"
+const DNSVersion = "porch-dns-v6"
 
 var (
 	rfc1034 = Reference{
@@ -370,11 +366,6 @@ type DNSFacts struct {
 	SignatureFault       string `json:"signatureFault,omitempty"`
 	SignatureCheckReason string `json:"signatureCheckReason,omitempty"`
 
-	// SignaturesFrom is the zone's own server the two sets and their
-	// signatures were read from, where the resolver passed them on without
-	// any. Empty where the resolver's answers were enough.
-	SignaturesFrom string `json:"signaturesFrom,omitempty"`
-
 	// Policy names the rule set, carried beside the facts for the reason every
 	// other check carries it.
 	Policy string `json:"policy"`
@@ -687,11 +678,6 @@ func GradeDNS(f DNSFacts, now time.Time) DNSFinding {
 				"A signature at the top of this zone does not hold", rationale, rfc4035)
 		case f.SignatureCheckReason != "":
 			unsettled("The signatures were not checked: " + f.SignatureCheckReason + ".")
-		}
-		if f.SignaturesFrom != "" {
-			note("The resolver did not pass this zone's signatures on, so they were read from " +
-				f.SignaturesFrom + ", one of the zone's own servers, and checked against the digest " +
-				"the parent holds.")
 		}
 	}
 	if f.ResolverRejected && f.SignatureFault == "" {
@@ -1022,9 +1008,7 @@ var LimitDNSAsksTheResolver = StandingLimit{
 		"zone's keys and over the record at the top of the zone are verified here with " +
 		"those keys; signatures on other records are the resolver's word. Where the " +
 		"resolver fails those three questions, they are asked once more with checking " +
-		"disabled, so what is wrong can be said. Where it passes the keys and that " +
-		"record on without their signatures, one of the zone's own servers is asked " +
-		"for both.",
+		"disabled, so what is wrong can be said.",
 }
 
 // DNSStandingLimits are true of every DNS check this program runs.

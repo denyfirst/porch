@@ -42,12 +42,6 @@ type ServerAnswer struct {
 	NS  []string
 	SOA []SOA
 
-	// Keys is the zone's key set, where that was asked for, and Signatures the
-	// RRSIG records over whichever was. Nothing here checks one:
-	// internal/dnsscan does, with the zone's own keys.
-	Keys       []DNSKEY
-	Signatures []RRSIG
-
 	// Referral is what the authority section named as serving the question,
 	// which is how a server holding the parent zone answers a question about a
 	// child: it points rather than answers, and Authoritative is clear.
@@ -131,8 +125,6 @@ func (c *Client) AskServer(ctx context.Context, address, name string, qtype uint
 		Existed:          reply.existed,
 		NS:               reply.ns,
 		SOA:              reply.soa,
-		Keys:             reply.keys,
-		Signatures:       reply.signatures,
 		Referral:         reply.referral,
 		Glue:             addressText(reply.glue),
 	}

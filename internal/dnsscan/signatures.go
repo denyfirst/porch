@@ -2,7 +2,6 @@ package dnsscan
 
 import (
 	"bytes"
-	"context"
 	"crypto"
 	"crypto/ecdsa"
 	"crypto/ed25519"
@@ -32,10 +31,8 @@ import (
 // record sets, the keys and the record at the top of the zone, each against
 // the signatures that came with it, by RFC 4034 §3.1.8.1 and RFC 4035 §5.3.
 //
-// Nothing is asked for this where the resolver passes the signatures on. The
-// keys and signatures arrive with answers this check already reads, because
-// every query sets the DNSSEC OK bit. Where it does not, one of the zone's own
-// servers is asked for both sets (readSignatures).
+// Nothing is asked for this. The keys and signatures arrive with answers this
+// check already reads, because every query sets the DNSSEC OK bit.
 //
 // What it will not do is call a zone broken because of a limit of its own.
 // A signature is found wanting only when the key was read, the algorithm is
@@ -67,11 +64,6 @@ const (
 	// many, the set is said to carry more than this check tries, and nothing
 	// is graded.
 	maxAttempts = 8
-
-	// maxSignatureServers bounds how many of the zone's servers are asked for
-	// the signatures a resolver did not pass on. Each has answered for the zone
-	// a moment before; the second is there because it may stop.
-	maxSignatureServers = 2
 )
 
 // setCheck is what checking one record set's signatures found. Exactly one
@@ -99,74 +91,14 @@ type signedSet struct {
 	// names".
 	keysAre string
 
-	// unsigned ends the sentence said where no signature came with the set.
-	unsigned string
-
 	// ownExpiry says the end of a signature's validity period is graded by a
 	// rule of its own (dns.signature-expired), and is not counted again here.
 	ownExpiry bool
 }
 
-// readSignatures checks the signatures a chain that matched exists for, and
-// where the resolver passed the records on without them, reads them from one
-// of the zone's own servers first.
-//
-// A resolver need not pass them on: one that knows nothing of the DNSSEC OK bit
-// drops them, as a router at home may. The one GitHub's runners use began to
-// between 2026-12-17 and 2026-12-21, and denyfirst.dev, strong from anywhere
-// else, was ungraded there. The records are the zone's to hand out, so it is
-// asked.
-//
-// Only where its servers may be asked at all, of a server that has just
-// answered for the zone as its own, and through the same guard. Both sets come
-// from the one server, so that neither is checked against a copy of another
-// day. And nothing it says is believed for being said: the parent's digest
-// still came through the resolver, the key it names has to sign what the
-// server handed over, and a key in that set the record at the top.
-func (s *Scanner) readSignatures(ctx context.Context, domain string, link chainLink, soa dnsclient.ZoneAnswer, facts *policy.DNSFacts) {
-	if !facts.ChainMatched {
-		return
-	}
-	keys := link.keys
-	unsigned := ", so the resolver may not pass them on"
-	if s.AskServers && (len(keys.Signatures) == 0 || len(soa.Signatures) == 0) {
-		asker := s.Servers
-		if asker == nil {
-			asker = &dnsclient.Client{}
-		}
-		asked := 0
-		for _, server := range facts.NameServers {
-			if !server.Authoritative || asked == maxSignatureServers {
-				continue
-			}
-			asked++
-			set, err := asker.AskServer(ctx, server.Addresses[0], domain, dnsclient.TypeDNSKEY, false)
-			if err != nil || !set.Authoritative || len(set.Keys) == 0 {
-				continue
-			}
-			top, err := asker.AskServer(ctx, server.Addresses[0], domain, dnsclient.TypeSOA, false)
-			if err != nil || !top.Authoritative || len(top.SOA) == 0 {
-				continue
-			}
-			if len(set.Signatures) == 0 || len(top.Signatures) == 0 {
-				unsigned = ", and " + server.Name + ", asked directly, gave no complete signed copy either"
-				continue
-			}
-			facts.SignaturesFrom = server.Name
-			keys.Keys, keys.Signatures = set.Keys, set.Signatures
-			soa.SOA, soa.Signatures = top.SOA, top.Signatures
-			if !facts.SignatureRead {
-				readDates(top.Signatures, facts)
-			}
-			break
-		}
-	}
-	s.checkSignatures(link.owner, domain, keys, soa, link.anchored, unsigned, facts)
-}
-
 // checkSignatures checks the key set against the keys the parent anchors, and
 // then the record at the top of the zone against the key set.
-func (s *Scanner) checkSignatures(owner []byte, domain string, keys, soa dnsclient.ZoneAnswer, anchored []dnsclient.DNSKEY, unsigned string, facts *policy.DNSFacts) {
+func (s *Scanner) checkSignatures(owner []byte, domain string, keys, soa dnsclient.ZoneAnswer, anchored []dnsclient.DNSKEY, facts *policy.DNSFacts) {
 	labels := strings.Count(domain, ".") + 1
 	now := s.now()
 
@@ -195,7 +127,6 @@ func (s *Scanner) checkSignatures(owner []byte, domain string, keys, soa dnsclie
 		rrType:     dnsclient.TypeDNSKEY,
 		rdatas:     keySet,
 		signatures: keys.Signatures,
-		unsigned:   unsigned,
 		keys:       anchors,
 		keysAre:    "the key the parent's digest names",
 	}, owner, labels, now)
@@ -221,7 +152,6 @@ func (s *Scanner) checkSignatures(owner []byte, domain string, keys, soa dnsclie
 		rrType:     dnsclient.TypeSOA,
 		rdatas:     records,
 		signatures: soa.Signatures,
-		unsigned:   unsigned,
 		keys:       zoneKeys,
 		keysAre:    "a key the zone publishes",
 		ownExpiry:  true,
@@ -253,7 +183,7 @@ func settle(facts *policy.DNSFacts, c setCheck, resolverValidated bool) {
 // otherwise the most specific thing that went wrong is reported.
 func checkSet(set signedSet, owner []byte, labels int, now time.Time) setCheck {
 	if len(set.signatures) == 0 {
-		return setCheck{reason: "no signature came with " + set.what + set.unsigned}
+		return setCheck{reason: "no signature came with " + set.what + ", so the resolver may not pass them on"}
 	}
 
 	var (

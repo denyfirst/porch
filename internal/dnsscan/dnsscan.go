@@ -24,8 +24,6 @@
 // answers questions about domains it has nothing to do with. Those go over TCP
 // on port 53, through the guard that refuses private, loopback and reserved
 // destinations, because the addresses come out of the zone being measured.
-// One of those servers is asked for the keys and the record at the top as
-// well, where the resolver handed them over without their signatures.
 //
 // The transfer question is asked and the transfer is not taken: the first
 // reply's header says whether the server began one, and the connection is
@@ -212,11 +210,10 @@ func (s *Scanner) Scan(ctx context.Context, domain string) (*Result, error) {
 	s.readAddresses(ctx, resolver, domain, &facts)
 	s.readAlias(ctx, resolver, domain, &facts)
 	s.readNameServers(ctx, resolver, domain, &facts, &ad)
-	link := s.readChain(ctx, resolver, domain, &facts, &ad)
+	s.readChain(ctx, resolver, domain, soa, &facts, &ad)
 	facts.ResolverValidated = ad.every()
 	s.readAbsence(ctx, resolver, domain, &facts)
 	s.askServers(ctx, domain, &facts)
-	s.readSignatures(ctx, domain, link, soa, &facts)
 	s.askParent(ctx, resolver, domain, &facts)
 
 	// The registry and RIPEstat last, at the same time, and inside a share of
@@ -380,7 +377,14 @@ func (s *Scanner) readZone(ctx context.Context, r Resolver, domain string, facts
 	// The earliest, where there is more than one. A zone rolling its keys
 	// publishes signatures from both, and what decides the zone's fate is the
 	// first one to run out.
-	readDates(answer.Signatures, facts)
+	for _, signature := range answer.Signatures {
+		if !facts.SignatureRead || signature.Expiration.Before(facts.SignatureExpires) {
+			facts.SignatureRead = true
+			facts.SignatureExpires = signature.Expiration
+			facts.SignatureInception = signature.Inception
+			facts.SignatureKeyTag = signature.KeyTag
+		}
+	}
 
 	if err != nil {
 		// Unknown, not a name inside a zone: the report says the record was
@@ -416,18 +420,6 @@ func (s *Scanner) readZone(ctx context.Context, r Resolver, domain string, facts
 		facts.TextReason = shape(err)
 	}
 	return answer
-}
-
-// readDates keeps the dates of the signature that runs out first.
-func readDates(signatures []dnsclient.RRSIG, facts *policy.DNSFacts) {
-	for _, signature := range signatures {
-		if !facts.SignatureRead || signature.Expiration.Before(facts.SignatureExpires) {
-			facts.SignatureRead = true
-			facts.SignatureExpires = signature.Expiration
-			facts.SignatureInception = signature.Inception
-			facts.SignatureKeyTag = signature.KeyTag
-		}
-	}
 }
 
 // unlessRejected asks again, with checking disabled, where the resolver failed
@@ -510,33 +502,22 @@ func (s *Scanner) readNameServers(ctx context.Context, r Resolver, domain string
 	facts.Networks = networksOf(servers)
 }
 
-// chainLink is what the signature check needs of a link that holds.
-type chainLink struct {
-	// owner is the zone's name in the form a digest is taken over.
-	owner []byte
-
-	// keys is the key set as the resolver answered it, and anchored the keys in
-	// it a digest at the parent names.
-	keys     dnsclient.ZoneAnswer
-	anchored []dnsclient.DNSKEY
-}
-
 // readChain reads both ends of the DNSSEC link and works out whether they
-// meet. The signatures the link exists for are readSignatures' to check.
-func (s *Scanner) readChain(ctx context.Context, r Resolver, domain string, facts *policy.DNSFacts, ad *vouched) (link chainLink) {
+// meet, and then checks the signatures the link exists for.
+func (s *Scanner) readChain(ctx context.Context, r Resolver, domain string, soa dnsclient.ZoneAnswer, facts *policy.DNSFacts, ad *vouched) {
 	if !facts.Apex {
-		return link
+		return
 	}
 
 	signers, err := r.LookupDS(ctx, domain)
 	signers, err = s.unlessRejected(ctx, r, domain, dnsclient.TypeDS, signers, err, facts)
 	if err != nil {
 		facts.ChainReason = shape(err)
-		return link
+		return
 	}
 	ad.add(signers.Validated)
 	if len(signers.DS) == 0 {
-		return link
+		return
 	}
 	facts.Signed = true
 
@@ -544,7 +525,7 @@ func (s *Scanner) readChain(ctx context.Context, r Resolver, domain string, fact
 	keys, err = s.unlessRejected(ctx, r, domain, dnsclient.TypeDNSKEY, keys, err, facts)
 	if err != nil {
 		facts.ChainReason = shape(err)
-		return link
+		return
 	}
 	ad.add(keys.Validated)
 
@@ -560,10 +541,10 @@ func (s *Scanner) readChain(ctx context.Context, r Resolver, domain string, fact
 	owner, err := wireName(domain)
 	if err != nil {
 		facts.ChainReason = "the name could not be written in the form a digest is taken over"
-		return link
+		return
 	}
-	link.owner, link.keys = owner, keys
 
+	var anchored []dnsclient.DNSKEY
 	for _, ds := range signers.DS {
 		record := policy.DelegationSigner{
 			KeyTag:     ds.KeyTag,
@@ -586,13 +567,16 @@ func (s *Scanner) readChain(ctx context.Context, r Resolver, domain string, fact
 			if equalBytes(digest.Sum(nil), ds.Digest) {
 				record.Matched = true
 				facts.ChainMatched = true
-				link.anchored = append(link.anchored, k)
+				anchored = append(anchored, k)
 				break
 			}
 		}
 		facts.Signers = append(facts.Signers, record)
 	}
-	return link
+
+	if facts.ChainMatched {
+		s.checkSignatures(owner, domain, keys, soa, anchored, facts)
+	}
 }
 
 // carries says whether an answer holds records of the type asked for. An

@@ -156,38 +156,6 @@ func TestAServerAskedDirectlySaysWhatItHoldsAndWhatItIs(t *testing.T) {
 	}
 }
 
-// A server asked for the zone's keys hands over the signatures beside them,
-// and one asked for the top the signature over that: the query sets the DNSSEC
-// OK bit, without which a server sends none.
-func TestAServerAskedForKeysHandsOverTheirSignatures(t *testing.T) {
-	q := name(t, "example.com")
-	from, until := time.Date(2026, 12, 17, 0, 0, 0, 0, time.UTC), time.Date(2027, 1, 7, 0, 0, 0, 0, time.UTC)
-
-	server := &nameServer{flags: 0x8400, records: []record{
-		{q, TypeDNSKEY, append([]byte{1, 1, 3, 15}, make([]byte, 32)...)},
-		{q, TypeRRSIG, rrsigRecord(t, TypeDNSKEY, 7, "example.com", from, until)},
-	}}
-	got, err := (&Client{Dial: server.dial(t)}).AskServer(context.Background(), "192.0.2.53", "example.com", TypeDNSKEY, false)
-	if err != nil || !got.Authoritative || len(got.Keys) != 1 || got.Keys[0].Algorithm != 15 {
-		t.Fatalf("read %+v, %v", got, err)
-	}
-	if len(got.Signatures) != 1 || got.Signatures[0].KeyTag != 7 || !got.Signatures[0].Expiration.Equal(until) {
-		t.Errorf("the signatures read %+v", got.Signatures)
-	}
-	if n := len(server.asked); n < 11 || server.asked[n-4]&0x80 == 0 {
-		t.Errorf("the query does not set the DNSSEC OK bit: %x", server.asked)
-	}
-
-	server.records = []record{
-		{q, TypeSOA, soaRecord(t, "ns1.example.net", "noc.example.com", 7, 7200, 3600, 1209600, 3600)},
-		{q, TypeRRSIG, rrsigRecord(t, TypeSOA, 9, "example.com", from, until)},
-	}
-	got, err = (&Client{Dial: server.dial(t)}).AskServer(context.Background(), "192.0.2.53", "example.com", TypeSOA, false)
-	if err != nil || len(got.SOA) != 1 || len(got.SOA[0].RDATA) == 0 || len(got.Signatures) != 1 || got.Signatures[0].KeyTag != 9 {
-		t.Errorf("the top reads %+v, %v", got, err)
-	}
-}
-
 // A server that refuses said nothing about the zone, and that is not a zone it
 // does not serve (R4).
 func TestAServerThatRefusesIsNotAnAnswerAboutTheZone(t *testing.T) {
