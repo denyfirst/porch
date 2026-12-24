@@ -130,6 +130,8 @@ Served by `internal/httpapi`, `internal/access`, `internal/watch`,
 - `-tls-key` — its key.
 - `-access-file` — the installation's access file: when set, nothing is served
   without signing in, and what is kept is sealed under a key the password opens.
+- `-name` — the name the installation is opened by behind a reverse proxy.
+- `-proxy` — the reverse proxy that name comes through.
 - `-stats-file` — where the published counts are kept.
 - `-resolver` — the DNS resolver the checks use.
 - `-helo` — the name the mail check greets mail servers with.
@@ -177,6 +179,11 @@ Served by `internal/httpapi`, `internal/access`, `internal/watch`,
 
 Each line names a test that holds it.
 
+- An installation behind a reverse proxy, such as Nginx Proxy Manager, Caddy or
+  Traefik, opened by a name of its own over HTTPS, with each visitor's own
+  allowance for signing in.
+  `TestItsOwnNameIsAnsweredThroughItsOwnProxyAlone`
+  `TestBehindAProxyEachVisitorSignsInAsThemselves`
 - The five questions on every report of more than one check, under what to
   fix, answered from the rules.
   `TestThePageAsksTheQuestionsTheRulesAnswer`

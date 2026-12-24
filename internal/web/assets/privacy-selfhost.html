@@ -191,7 +191,8 @@
 
     <ul class="plain">
       <li><strong>The DNS resolver</strong> this machine uses sees every name
-        checked.</li>
+        checked. Where a reverse proxy was named by its container, it sees that
+        name too, unless Docker knows the container and answers itself.</li>
       <li><strong>The certificate authority</strong> of a certificate is
         asked for its revocation list, which covers thousands of certificates.
         Where the certificate names a responder, the authority is also asked

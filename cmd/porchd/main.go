@@ -182,25 +182,28 @@ func run() int {
 		maxTracked = flag.Int("max-tracked-clients", httpapi.DefaultMaxTrackedIPs,
 			"how many clients the rate limiter remembers before refusing new ones")
 
-		// There is no -trusted-proxy-hops flag, and the omission is the point.
+		// The two settings of an installation behind a reverse proxy, which
+		// is how somebody who runs twenty services on one machine opens each
+		// of them. Until 2026-12-24 there was neither, and such an
+		// installation refused its own operator.
 		//
-		// Reading X-Forwarded-For needs two things: how many proxies stand in
-		// front, and which networks they connect from. httpapi.Limits carries
-		// both, and clientKey ignores the header entirely unless the second is
-		// set — otherwise any client could pick its own rate limit key by
-		// inventing a header.
+		// They go together, and one alone is refused at the start. The name
+		// alone would be answered to anybody who sends it, and a proxy alone
+		// has nothing to be believed about. What is read from the proxy's
+		// headers, and from whom, is in httpapi.OwnName. The proxy is the one
+		// directly in front: there is no setting for how many stand behind
+		// each other, because the entry that proxy wrote is always the last.
 		//
-		// A flag for the hop count alone could never take effect. It looked
-		// like a setting and silently did nothing, which is worse than not
-		// offering it: an operator would believe the real client address was
-		// being used when the connection address was.
-		//
-		// This service runs with no proxy in front of it, deliberately, so
-		// that the promise to record nothing lives in code rather than in
-		// somebody else's configuration file. TrustedProxies stays on
-		// httpapi.Limits for a caller embedding the package behind a proxy of
-		// their own. If a proxy is ever put here, both fields come back
-		// together, with a test.
+		// TrustedProxies stays on httpapi.Limits for a caller embedding the
+		// package. Nothing here sets it.
+		ownName = flag.String("name", "",
+			"the `name` this installation is opened by behind a reverse proxy, such as\n"+
+				"\tporch.home.lan; no other name is answered. Needs -proxy")
+		ownProxy = flag.String("proxy", "",
+			"the reverse `proxy` that name comes through: its container's name, its\n"+
+				"\taddress or its Docker network, several with commas between. What it says\n"+
+				"\tabout HTTPS and about the visitor's address is believed, and from nobody\n"+
+				"\telse. Needs -name")
 
 		// The secret comes from a file rather than from a flag value.
 		//
@@ -370,6 +373,23 @@ func run() int {
 
 		fmt.Print(versionLines(reach(scope != nil)))
 		return 0
+	}
+
+	// A name of its own behind a reverse proxy. Read here, so a mistake in it
+	// stops the start before anything is written or a setup code is printed.
+	// Never on the demonstration, which answers its own name over its own
+	// certificate (N6).
+	var own *httpapi.OwnName
+	if *ownName != "" || *ownProxy != "" {
+		if demo.Enabled {
+			fmt.Fprintln(os.Stderr, "-name and -proxy are not available on the demonstration")
+			return 2
+		}
+		var err error
+		if own, err = httpapi.NewOwnName(*ownName, *ownProxy); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 2
+		}
 	}
 
 	// The scope this deployment will scan, read before anything is served.
@@ -760,7 +780,10 @@ func run() int {
 	// HTTP, only an address or localhost is answered. A page on another site
 	// can point its own name at this machine and call the service through its
 	// visitor's browser, and on loopback with no password that visitor is the
-	// operator the service trusts. See httpapi.GuardHost.
+	// operator the service trusts. See httpapi.GuardHost. Here too, and
+	// nowhere else, a request from the operator's own proxy becomes the one
+	// that proxy received (httpapi.OwnName).
+	api.AnswerTo(own)
 	handler = api.GuardHost(handler)
 
 	srv := &http.Server{
@@ -922,10 +945,14 @@ func run() int {
 	if *tlsCert != "" {
 		scheme = "https"
 	}
-	// The only line this process prints in normal operation. It names the
-	// service, not a request.
+	// What this process prints in normal operation: this line, and one more
+	// where it has a name of its own. They name the service and the operator's
+	// proxy, not a request.
 	fmt.Fprintf(os.Stderr, "porchd listening on %s://%s, policy %s\n",
 		scheme, *listen, policy.TLSVersion)
+	if own != nil {
+		fmt.Fprintln(os.Stderr, "porchd: "+own.Standing(ctx))
+	}
 
 	select {
 	case err := <-errc:

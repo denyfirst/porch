@@ -223,6 +223,10 @@ type Server struct {
 	// internal is internal mode, where this installation has one.
 	internal InternalMode
 
+	// own is the name this installation is opened by behind a reverse proxy,
+	// and that proxy, where the operator named both.
+	own *OwnName
+
 	// reads limits the endpoints that do no scanning. Kept apart from rate
 	// so that polling a health check can never consume a scan allowance, or
 	// the reverse.

@@ -916,6 +916,26 @@ name, never derived from anything the site said, and nothing they hold kept.
 *Guarded by:* `TestARebindingPageIsNotAnswered`,
 `TestTheHostGuardIsInFrontOfEverything`, `TestEveryRefusalCodeCanBeProduced`
 
+### N20 — A reverse proxy is believed only where the operator named it, and only about its own request
+
+Behind a proxy the operator named, the installation answers one name, the
+operator's. The request is taken as the proxy received it, from the visitor's
+address and over HTTPS or not, only where the connection comes from that
+proxy's own address. So a password is still taken over HTTPS alone, and an
+allowance for guessing it is still one visitor's (A1). Everybody else's headers
+say nothing. A container's name is looked up again within ten seconds, because
+its address may be another container's next.
+
+*Enforced in:* `internal/httpapi.OwnName`, `internal/httpapi.Server.GuardHost`,
+`cmd/porchd.run`
+
+*Guarded by:* `TestItsOwnNameIsAnsweredThroughItsOwnProxyAlone`,
+`TestTheProxysOldAddressIsNotTheProxy`,
+`TestTheOwnNamesSettingsAreReadAtTheStart`,
+`TestBehindAProxyEachVisitorSignsInAsThemselves`,
+`TestTheHostGuardIsInFrontOfEverything`,
+`TestTheGuidesProxyStepsAreWhatTheServiceReads`
+
 ### N16 — Watch checks only through the API, only while unlocked, and says nothing about what it found
 
 Once a day, at the hour its operator chose, Watch runs the four checks, Transport, Reach, Mail and DNS, on

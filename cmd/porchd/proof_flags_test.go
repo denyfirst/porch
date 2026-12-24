@@ -40,6 +40,8 @@ var everyServiceFlag = map[string]string{
 	"names-walk-proofs":            "follows a proven zone's DNSSEC absence proofs",
 	"names-read-certificates":      "reads the certificate each name presents",
 	"stats-file":                   "where the aggregate counters are kept",
+	"name":                         "the one name answered behind a reverse proxy; what may be checked stays as it is",
+	"proxy":                        "the proxy that name comes through, whose word on HTTPS and on the visitor is taken",
 	"helo":                         "the name the mail check gives with EHLO",
 	"resolver":                     "the resolver for lookups; never the one the proof is read through",
 	"access-file":                  "the password that closes the installation",
