@@ -421,7 +421,7 @@ func checkOutcome(current, published rootstores.File) (int, []string) {
 	for _, line := range removed {
 		lines = append(lines, "  - "+line)
 	}
-	return 1, lines
+	return 1, append(lines, "refresh them: go run ./internal/rootstores/refresh, read the diff, which no publisher signed, and commit it signed")
 }
 
 var errTooLarge = errors.New("the response is larger than a root store report should be")
