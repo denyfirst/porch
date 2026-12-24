@@ -145,7 +145,12 @@ jobs:
         run: |
           git init -q
           git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
-          git fetch -q --depth 1 origin "${GITHUB_SHA}"
+          # A job for each target asks at once, and on 2026-12-22 GitHub refused
+          # one. Asked again when it does not answer, and only then.
+          for pause in 10 30 0; do
+            if git fetch -q --depth 1 origin "${GITHUB_SHA}"; then break; fi
+            sleep "${pause}"
+          done
           git checkout -q FETCH_HEAD
 
       # The matrix values are read through the environment rather than
@@ -247,6 +252,11 @@ jobs:
           fi
 
           if [ "${status}" -eq 0 ]; then
+            # go test passes when no target has that name, having tried nothing.
+            if ! grep -qE '^fuzz: elapsed: .* execs: [1-9]' "${out}"; then
+              echo "::error::${TARGET} tried no input. Is it in ${PKG}?"
+              exit 1
+            fi
             echo "${TARGET}: ${DURATION}s, nothing found."
             exit 0
           fi

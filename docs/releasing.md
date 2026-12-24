@@ -147,7 +147,8 @@ git pull
 gh workflow run security-watch.yml
 gh workflow run ct-log-list.yml
 gh workflow run root-stores.yml
-gh run list --event workflow_dispatch --limit 3
+gh workflow run fuzz.yml
+gh run list --event workflow_dispatch --limit 4
 
 # Nothing may be waiting. Any output here is a stop: a release has three times
 # been cut one merge early. The build workflow refuses such a tag as well, but
@@ -160,7 +161,12 @@ git log --oneline -1              # the commit this will release
 # name the tag about to be cut. Any output here is a stop.
 Select-String -Path docs\policy-changes.md -Pattern 'Unreleased' -CaseSensitive
 
+# No tag while a check on this commit is not green: CI after the merge, and
+# the four started above. It waits for the ones still running, up to forty
+# minutes, and says which is red.
+if ("$(git -c 'alias.checks=!sh scripts/main-checks.sh' checks HEAD)" -ceq 'green') {
 git tag -s v0.2.0 -m "porch v0.2.0"
+} else { Write-Host 'STOP: a check on main is not green, or gave no answer; no tag was made' }
 
 # Pushed only to this repository, and only on the commit GitHub's main is on
 # at that moment.
@@ -175,6 +181,16 @@ Write-Host "STOP: v0.2.0 is not on the commit GitHub's main is on; nothing was p
 do { Start-Sleep 5; $id = gh run list --workflow=build-release.yml --limit 1 --branch v0.2.0 --json databaseId --jq '.[].databaseId' } until ($id)
 gh run watch $id
 ```
+
+The tag looks at the checks itself. A pull request is merged on its own green
+checks, and what runs on `main` afterwards nobody waits for: v0.49.4 was
+released on 2026-12-22 while a fuzz target had been red for four nights. After
+that `STOP`, open what it names. A fault is fixed first. A run that failed for a
+reason that is not this code, such as a download that never came, is run again,
+and then the statement is pasted again: the newest answer is the one that
+counts. `Known vulnerabilities in the newest release` never stops a tag, because
+the release about to be cut is its cure. Git runs the script with a shell of
+its own, so `bash` need not be on the PATH.
 
 The push looks at the repository and the commit itself: a line to read is
 easily passed over, and a pushed tag stays for ever. On 2026-12-22 a candidate
