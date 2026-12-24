@@ -1,7 +1,7 @@
 # Rule set changes
 
 Every verdict names the rule set that graded it. The ones in force are
-`porch-tls-v12`, `porch-web-v6`, `porch-mail-v8`, `porch-dns-v6` and
+`porch-tls-v12`, `porch-web-v6`, `porch-mail-v8`, `porch-dns-v7` and
 `porch-ssh-v2`. Reports
 from two rule sets are not comparable: a server graded `strong` under one and
 `weak` under the next may not have changed at all. This page says what moved,
@@ -16,6 +16,23 @@ Porch. The numbers did not reset, and older sections keep the names they
 shipped under, because those are the names in the reports.
 
 Newest first.
+
+---
+
+## `porch-dns-v6` → `porch-dns-v7`
+
+Released in v0.50.1, 2026-12.
+
+- **A signed zone is graded where the resolver does not pass its signatures
+  on.** Such a resolver answers with the zone's keys and the record at its top
+  and leaves the signatures out: some home routers do, and the one GitHub's
+  runners use began to in December 2026. Every signed zone behind it was
+  ungraded. Both sets are now read from one of the zone's own servers as well,
+  and checked by the same rules against the digest the parent holds, so such a
+  zone comes out strong, or insecure where a signature does not hold
+  (`dns.dnssec-signature-invalid`) or has run out (`dns.signature-expired`).
+  The report names the server. Behind a resolver that passes the signatures on
+  nothing changes, and nothing more is asked.
 
 ---
 
