@@ -89,6 +89,8 @@ var refusalCodes = []string{
 	// A plain-HTTP request naming this machine by a name nobody told it was
 	// its own, which is what a page rebinding its domain to this address sends.
 	"host_not_served",
+	"not_through_proxy",
+	"not_over_https",
 
 	// A proof that could not be looked up because no root name server could
 	// be connected to: the installation's own network, most often a host

@@ -300,6 +300,20 @@ func TestEveryRefusalCodeCanBeProduced(t *testing.T) {
 		w := httptest.NewRecorder()
 		s.GuardHost(s).ServeHTTP(w, r)
 		note(w, "host_not_served")
+
+		// ── its own name, from elsewhere and over plain HTTP ──
+		own, err := NewOwnName("porch.home.lan", "172.18.0.2")
+		if err != nil {
+			t.Fatal(err)
+		}
+		s.AnswerTo(own)
+		for peer, code := range map[string]string{"172.18.0.3:5000": "not_through_proxy", "172.18.0.2:5000": "not_over_https"} {
+			r := httptest.NewRequest(http.MethodGet, "http://porch.home.lan/", nil)
+			r.RemoteAddr = peer
+			w := httptest.NewRecorder()
+			s.GuardHost(s).ServeHTTP(w, r)
+			note(w, code)
+		}
 	}
 
 	// ── from the operator's own network (internal mode) ──

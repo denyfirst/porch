@@ -31,6 +31,10 @@ import (
 // origin is then the address itself; localhost is resolved by the browser
 // without asking anybody. So both are answered and every other name is not.
 //
+// Behind a reverse proxy the operator says which name is theirs and which
+// proxy brings it, and that one name through that one proxy is answered: see
+// OwnName. A page's own name is still another name.
+//
 // Over TLS it is not asked. A browser that rebinds a name to this machine
 // still expects the certificate for that name, and this service cannot present
 // one, so the handshake fails before any request exists. An operator who
@@ -42,6 +46,7 @@ import (
 // the read allowance, because a refusal is cheap and not free (A6).
 func (s *Server) GuardHost(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r, why := s.own.receive(r)
 		if r.TLS != nil || servedHost(r.Host) {
 			next.ServeHTTP(w, r)
 			return
@@ -54,11 +59,25 @@ func (s *Server) GuardHost(next http.Handler) http.Handler {
 			return
 		}
 		// The rule, never the name that was sent (I3).
-		s.refuse(w, http.StatusMisdirectedRequest, "host_not_served",
-			"Over plain HTTP this installation answers only to an address or to localhost. "+
-				"A page on another site can point its own name at this machine and call it "+
-				"through the visitor's browser, so a name is refused. Use the address, or serve "+
-				"the installation over HTTPS under its own name.")
+		switch why {
+		case notThroughProxy:
+			s.refuse(w, http.StatusMisdirectedRequest, "not_through_proxy",
+				"This installation answers to this name only through the reverse proxy it was told "+
+					"about, and this request came from somewhere else. PORCH_PROXY has to name the "+
+					"container, the address or the network that proxy connects from.")
+		case notOverHTTPS:
+			s.refuse(w, http.StatusMisdirectedRequest, "not_over_https",
+				"This installation answers to this name only over HTTPS, and the reverse proxy did "+
+					"not say that this request reached it that way. Open the name with https://, and "+
+					"let the proxy send X-Forwarded-Proto.")
+		default:
+			s.refuse(w, http.StatusMisdirectedRequest, "host_not_served",
+				"Over plain HTTP this installation answers only to an address or to localhost. "+
+					"A page on another site can point its own name at this machine and call it "+
+					"through the visitor's browser, so a name is refused. Use the address, serve "+
+					"the installation over HTTPS under its own name, or, behind a reverse proxy, "+
+					"tell it that name and that proxy: PORCH_NAME and PORCH_PROXY.")
+		}
 	})
 }
 

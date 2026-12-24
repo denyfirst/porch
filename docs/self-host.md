@@ -299,6 +299,155 @@ Then delete the `_porch-challenge` TXT record. It proves nothing once the
 secret is gone, but it stays public and says the domain was checked with
 Porch.
 
+### Behind a reverse proxy
+
+If Nginx Proxy Manager, Caddy or Traefik already opens your other services by
+name, it opens Porch the same way. Porch has to be told two things: the name
+you open it by, and which proxy brings it. Until then it refuses every name.
+
+Do steps 1 to 3 of the install first. `porch.home.lan` and the names of the
+container and the network below are examples; write your own.
+
+1. Find your proxy's container and its network:
+
+   ```sh
+   sudo docker ps --format '{{.Names}}  {{.Networks}}'
+   ```
+
+   The proxy's line reads like `npm-app-1  npm_default`: the container, then
+   the network.
+
+2. Write the name and the container into `.env`, beside the compose file:
+
+   ```sh
+   cd ~/porch
+   printf 'PORCH_NAME=porch.home.lan\nPORCH_PROXY=npm-app-1\n' >> .env
+   ```
+
+   and put Porch on the proxy's network, in `docker-compose.override.yml`:
+
+   ```yaml
+   services:
+     porch:
+       networks:
+         - default
+         - proxy
+   networks:
+     proxy:
+       external: true
+       name: npm_default
+   ```
+
+3. Start it again, and read what it says about the name:
+
+   ```sh
+   sudo docker compose up -d
+   sudo docker compose logs porch 2>&1 | grep https://
+   ```
+
+   `answers to https://porch.home.lan through the proxy at` and an address
+   means that Porch found the proxy. `has no address this installation can
+   see` means that the container's name is wrong, or that Porch is not on its
+   network.
+
+4. Add Porch to the proxy.
+
+   **Nginx Proxy Manager:** *Hosts*, *Proxy Hosts*, *Add Proxy Host*.
+
+   | Field | Value |
+   |---|---|
+   | Domain Names | `porch.home.lan` |
+   | Scheme | `http` |
+   | Forward Hostname / IP | `porch` |
+   | Forward Port | `8080` |
+   | *SSL* tab | a certificate for the name, and *Force SSL* |
+
+   **Caddy:**
+
+   ```
+   porch.home.lan {
+   	tls internal
+   	reverse_proxy porch:8080
+   }
+   ```
+
+   **Traefik:** labels on Porch, in the same override. `websecure` is the name
+   of your HTTPS entry point:
+
+   ```yaml
+   services:
+     porch:
+       labels:
+         - "traefik.enable=true"
+         - "traefik.docker.network=npm_default"
+         - "traefik.http.routers.porch.rule=Host(`porch.home.lan`)"
+         - "traefik.http.routers.porch.entrypoints=websecure"
+         - "traefik.http.routers.porch.tls=true"
+         - "traefik.http.services.porch.loadbalancer.server.port=8080"
+   ```
+
+   **nginx:** in the `server` block that has the certificate:
+
+   ```
+   location / {
+       proxy_pass http://porch:8080;
+       proxy_set_header Host $host;
+       proxy_set_header X-Forwarded-Proto $scheme;
+       proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+   }
+   ```
+
+5. Open `https://porch.home.lan`.
+
+**The name needs HTTPS in the proxy.** Porch takes its password over nothing
+else. A certificate from an authority of your own does, and so does one from
+Let's Encrypt for a name in a domain you own, got with a DNS challenge, which
+opens nothing to the internet.
+
+If the page is a short error instead, its code says which part is missing:
+
+| Code | What to do |
+|---|---|
+| `host_not_served` | `PORCH_NAME` is empty, or is not the name in the address bar |
+| `not_through_proxy` | the request came from another container than `PORCH_PROXY` names |
+| `not_over_https` | the page was opened with `http://`, or the proxy does not send `X-Forwarded-Proto` |
+
+**A proxy on the server itself, outside Docker,** reaches Porch at
+`127.0.0.1:8080`, and Porch sees it at the address of its own network's
+gateway. Fix that address in `docker-compose.override.yml`, in place of the
+one above, and name it:
+
+```yaml
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.30.87.0/28
+          gateway: 172.30.87.1
+```
+
+```sh
+printf 'PORCH_NAME=porch.home.lan\nPORCH_PROXY=172.30.87.1\n' >> .env
+sudo docker compose down
+sudo docker compose up -d
+```
+
+**What Porch believes, and from whom.** Only that proxy is believed about how a
+visitor reached it and from which address. Every visitor then has an allowance
+of their own for guessing the password, and nobody can take another's by
+writing a header. What passes between the proxy and Porch is not encrypted, so
+the two share a machine: an address on the internet is refused. Other
+containers on that network can reach Porch's port, as they reach each other's,
+and meet its password.
+
+An override with a `command` of its own, as below, replaces the compose file's,
+and these two lines have to be in it:
+
+```yaml
+      - "-name=${PORCH_NAME:-}"
+      - "-proxy=${PORCH_PROXY:-}"
+```
+
 ### A public address, with a certificate
 
 `porchd` reads a certificate from disk and reloads it when it is renewed. Put
@@ -787,7 +936,10 @@ place of the `ghcr.io` line, with `pull_policy: never`.
 
 - **Plain HTTP answers only to an address or `localhost`**, so a page on
   another site cannot point its own name at your machine and call the service
-  through your browser. Over HTTPS any name is answered.
+  through your browser. Over HTTPS any name is answered. Behind a reverse proxy
+  one more is, the one you wrote ([Behind a reverse
+  proxy](#behind-a-reverse-proxy)); to know that proxy, Porch asks Docker where
+  its container is.
 - **`-resolver 192.168.1.1:53`** names the resolver for CAA, the mail records
   and the DNSSEC bit `-verification-requires-dnssec` asks for. There is no
   default public resolver: which one learns the names you look at is your

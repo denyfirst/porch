@@ -44,6 +44,17 @@ services:
       - "/data/secret"
       - "-access-file"
       - "/data/access"
+      # Behind a reverse proxy of yours, such as Nginx Proxy Manager, Caddy or
+      # Traefik: the name you open Porch by, and that proxy's container. Write
+      # both in a .env file beside this one, and nothing here:
+      #
+      #   PORCH_NAME=porch.home.lan
+      #   PORCH_PROXY=npm
+      #
+      # docs/self-host.md, Behind a reverse proxy, has the steps. Empty changes
+      # nothing.
+      - "-name=${PORCH_NAME:-}"
+      - "-proxy=${PORCH_PROXY:-}"
 
     # Published on this machine's loopback only. Reach it from your own
     # computer through SSH:
