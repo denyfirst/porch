@@ -1,0 +1,66 @@
+name: Main checks
+
+# Opens an issue while a check on main is red, and closes it when none is.
+#
+# A pull request is merged on its own green checks. Then main runs them again,
+# and the scheduled workflows run by themselves, and nobody waits for any of
+# it. FuzzReadPage was red here for five nights from 2026-12-19, over a
+# release, and Keybash's main was red three times in one day unseen.
+#
+# This looks each time one of them ends. scripts/main-checks.sh reads how all
+# of them stand, so an ending that never arrived here is read with the next.
+# The list of names below is held to the workflows by
+# TestEveryCheckOnMainIsWatched.
+#
+# It holds the one token that can write an issue, so it is a workflow of its
+# own: none of the code that reads hostile input runs beside that token. What
+# runs is main's own two scripts, whatever started the run, and nothing is
+# taken from that run.
+
+on:
+  workflow_run:
+    workflows:
+      - CI
+      - CT log list
+      - Fuzz
+      - Root stores
+      - Security watch
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: main-checks
+  cancel-in-progress: false
+
+jobs:
+  issue:
+    name: A red check on main has an issue
+    # A fork's branch can be called main too.
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.event != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      actions: read
+      contents: read
+      issues: write
+
+    steps:
+      - name: Check out main
+        run: |
+          git init -q
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch -q --depth 1 origin main
+          git checkout -q FETCH_HEAD
+
+      - name: Read how the checks on main stand
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: sh scripts/main-checks.sh > "${RUNNER_TEMP}/report"
+
+      - name: Say it in an issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: sh scripts/main-checks-issue.sh "${RUNNER_TEMP}/report"
