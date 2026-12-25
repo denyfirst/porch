@@ -105,7 +105,8 @@ powershell.exe -ExecutionPolicy Bypass -File .\scripts\release.ps1 -Tag v0.2.0
 
 Once, on a tag you are not releasing, before the first release and after any
 change to `release.ps1`, `build.sh`, the `check-release-*.sh` scripts or the
-two release workflows:
+two release workflows. Another version of `govulncheck` alone is not one: CI runs
+it the same way on every pull request.
 
 ```powershell
 git checkout main
@@ -189,7 +190,8 @@ that `STOP`, open what it names. A fault is fixed first. A run that failed for a
 reason that is not this code, such as a download that never came, is run again,
 and then the statement is pasted again: the newest answer is the one that
 counts. `Known vulnerabilities in the newest release` never stops a tag, because
-the release about to be cut is its cure. Git runs the script with a shell of
+the release about to be cut is its cure, and neither does `Pinned versions`,
+which says that a tool CI runs is behind. Git runs the script with a shell of
 its own, so `bash` need not be on the PATH.
 
 A log list or a root store that has moved is red as well. Until 2026-12-24 it

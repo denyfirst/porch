@@ -1,0 +1,40 @@
+name: Pinned versions
+
+# Says once a week which of the tools these workflows pin have been behind for
+# two weeks (scripts/pins.sh). Red is all it says, as in ct-log-list.yml: Main
+# checks opens the issue and closes it. No release waits for this one
+# (scripts/main-checks.sh): an old linter is no fault of what is released.
+#
+# It moves nothing. A pull request does, and is checked by the new version
+# before main is. The Go toolchain is not here: security-watch.yml looks at it.
+
+on:
+  schedule:
+    # Thursday morning, off the hour, the day after the root stores.
+    - cron: "37 5 * * 4"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: pinned-versions
+  cancel-in-progress: true
+
+jobs:
+  compare:
+    name: The tools these workflows pin are current
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+
+    steps:
+      - name: Check out the default branch
+        run: |
+          git init -q
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch -q --depth 1 origin "${GITHUB_REF_NAME}"
+          git checkout -q FETCH_HEAD
+
+      - name: Compare each with the versions its author offers
+        run: sh scripts/pins.sh

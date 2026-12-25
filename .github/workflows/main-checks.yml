@@ -23,6 +23,7 @@ on:
       - CI
       - CT log list
       - Fuzz
+      - Pinned versions
       - Root stores
       - Security watch
     types: [completed]
