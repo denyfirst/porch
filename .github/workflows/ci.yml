@@ -169,8 +169,12 @@ jobs:
           # the read stops the step on its own error, and `:?` stops a shell
           # that does not stop on errors.
           toolchain="$(go env GOVERSION)"
-          GOTOOLCHAIN="${toolchain:?the toolchain go.mod names could not be fetched}" go install golang.org/x/vuln/cmd/govulncheck@v1.8.0
-          "$(go env GOPATH)/bin/govulncheck" ./...
+          GOTOOLCHAIN="${toolchain:?the toolchain go.mod names could not be fetched}" go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+          # With the go of go.mod's toolchain first on the PATH. From v1.10.0
+          # govulncheck asks the go it finds there, outside any module, which Go
+          # the standard library is written for. The runner's own answered, an
+          # older one, and the library "requires go1.27 or later".
+          PATH="$(go env GOROOT)/bin:${PATH}" "$(go env GOPATH)/bin/govulncheck" ./...
 
   # A fuzz target that exists and is not in the matrix is a target nobody
   # fuzzes.
@@ -412,8 +416,9 @@ jobs:
       # statement that pushes a tag, each run in a throwaway repository against
       # drafts it must refuse and addresses it must not push to. Then what
       # says that a check on main is red, and the statement that makes no tag
-      # while one is. All of it runs once per release or when something is
-      # wrong, so a mistake in it would otherwise surface on the day it matters.
+      # while one is, and what says that a tool these workflows pin is behind.
+      # All of it runs once per release or when something is wrong, so a mistake
+      # in it would otherwise surface on the day it matters.
       - name: The release checks refuse what they must
         run: |
           set -eu
@@ -423,6 +428,7 @@ jobs:
           sh scripts/test-publish-block.sh
           sh scripts/test-tag-push.sh
           sh scripts/test-main-checks.sh
+          sh scripts/test-pins.sh
 
       # The whole release, built twice: a second time with a machine's own Go
       # settings in the way. Its list goes to the Windows job below.
@@ -592,27 +598,11 @@ jobs:
           git fetch -q --depth 1 origin "${GITHUB_SHA}"
           git checkout -q FETCH_HEAD
 
-      # Built against golang.org/x/tools v0.51.0 rather than the x/tools
-      # staticcheck v0.8.1 names. Go 1.27.2 writes version 5 of the compiler's
-      # export data, and that x/tools reads up to version 4, so every standard
-      # library package failed to import ("export data version 5 is greater
-      # than maximum supported version 4") on the move to 1.27.2 (2026-10-09).
-      # No staticcheck release names a newer x/tools yet. go get checks both
-      # modules against the checksum database, as go install does. Return to
-      # `go install ...@version` once a staticcheck release reads 1.27.2.
       - name: Run staticcheck
         run: |
           toolchain="$(go env GOVERSION)"
-          export GOTOOLCHAIN="${toolchain:?the toolchain go.mod names could not be fetched}"
-          bin="$(go env GOPATH)/bin"
-          tools="$(mktemp -d)"
-          (
-            cd "${tools}"
-            go mod init staticcheck-build >/dev/null 2>&1
-            go get honnef.co/go/tools/cmd/staticcheck@v0.8.1 golang.org/x/tools@v0.51.0
-            go build -o "${bin}/staticcheck" honnef.co/go/tools/cmd/staticcheck
-          )
-          "${bin}/staticcheck" ./...
+          GOTOOLCHAIN="${toolchain:?the toolchain go.mod names could not be fetched}" go install honnef.co/go/tools/cmd/staticcheck@v0.8.2
+          "$(go env GOPATH)/bin/staticcheck" ./...
 
   gosec:
     name: Security linter
@@ -642,23 +632,11 @@ jobs:
       # had checked, and the gate that exists to check was structurally unable
       # to. A required check with a platform-shaped hole in it is worse than no
       # check, because it is believed.
-      #
-      # Built against golang.org/x/tools v0.51.0, for the reason the
-      # staticcheck job gives: the x/tools gosec v2.28.0 names cannot read the
-      # export data Go 1.27.2 writes, and gosec then failed to type-check every
-      # file. Return to `go install ...@version` once a gosec release reads it.
       - name: Run gosec on every released platform
         run: |
           toolchain="$(go env GOVERSION)"
-          export GOTOOLCHAIN="${toolchain:?the toolchain go.mod names could not be fetched}"
+          GOTOOLCHAIN="${toolchain:?the toolchain go.mod names could not be fetched}" go install github.com/securego/gosec/v2/cmd/gosec@v2.30.0
           bin="$(go env GOPATH)/bin"
-          tools="$(mktemp -d)"
-          (
-            cd "${tools}"
-            go mod init gosec-build >/dev/null 2>&1
-            go get github.com/securego/gosec/v2/cmd/gosec@v2.28.0 golang.org/x/tools@v0.51.0
-            go build -o "${bin}/gosec" github.com/securego/gosec/v2/cmd/gosec
-          )
           for os in linux darwin windows; do
             echo "gosec GOOS=$os"
             GOOS="$os" "${bin}/gosec" -severity medium -confidence medium ./... || exit 1

@@ -75,6 +75,9 @@ func TestACarriedListOutOfDateIsRed(t *testing.T) {
 	for path, command := range map[string]string{
 		".github/workflows/ct-log-list.yml": "go run ./internal/ctlogs/refresh -check",
 		".github/workflows/root-stores.yml": "go run ./internal/rootstores/refresh -check",
+
+		// And so is a tool that is behind, which stops no release.
+		".github/workflows/pinned-versions.yml": "sh scripts/pins.sh",
 	} {
 		if !slices.Contains(releaseFile(t, path), "        run: "+command) {
 			t.Errorf("%s has no step that is %q and nothing else", path, command)

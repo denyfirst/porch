@@ -336,7 +336,7 @@ makes yes 'a fault in the release before this one does not hold it up'
 for file in ${outside}; do
 	run "${file}" schedule completed failure
 	job 'The work' failure
-	makes yes "nor does ${file}, which looks at what is released"
+	makes yes "nor does ${file}, which the release is not to blame for"
 done
 run security-watch.yml workflow_dispatch completed failure
 job 'Known vulnerabilities' failure

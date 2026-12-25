@@ -52,14 +52,14 @@ jobs:
           # against the checksum database either way, so this is not about
           # trust; it is about two runs a night apart testing the same thing.
           toolchain="$(go env GOVERSION)"
-          GOTOOLCHAIN="${toolchain:?the toolchain go.mod names could not be fetched}" go install golang.org/x/vuln/cmd/govulncheck@v1.8.0
+          GOTOOLCHAIN="${toolchain:?the toolchain go.mod names could not be fetched}" go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
 
           # govulncheck exits 3 when it finds a reachable vulnerability, and
           # otherwise non-zero when it could not look. The two need different
           # explanations, and a timeout told "a vulnerability is reachable" is
           # a false alarm that teaches its reader to ignore this job.
           status=0
-          "$(go env GOPATH)/bin/govulncheck" ./... || status=$?
+          PATH="$(go env GOROOT)/bin:${PATH}" "$(go env GOPATH)/bin/govulncheck" ./... || status=$?
           if [ "${status}" -eq 3 ]; then
             echo "found=true" >> "${GITHUB_OUTPUT}"
           fi
@@ -127,10 +127,10 @@ jobs:
         id: govulncheck
         run: |
           toolchain="$(go env GOVERSION)"
-          GOTOOLCHAIN="${toolchain:?the toolchain go.mod names could not be fetched}" go install golang.org/x/vuln/cmd/govulncheck@v1.8.0
+          GOTOOLCHAIN="${toolchain:?the toolchain go.mod names could not be fetched}" go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
 
           status=0
-          "$(go env GOPATH)/bin/govulncheck" ./... || status=$?
+          PATH="$(go env GOROOT)/bin:${PATH}" "$(go env GOPATH)/bin/govulncheck" ./... || status=$?
           if [ "${status}" -eq 3 ]; then
             echo "found=true" >> "${GITHUB_OUTPUT}"
           fi
