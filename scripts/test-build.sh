@@ -10,7 +10,7 @@
 # reproducing one would read their own settings as tampering.
 #
 # Some settings change no file: they let in a toolchain that nobody checked. A
-# stand-in for go, in front of the real one, writes down what it is given.
+# stand-in for go writes down what it is given of those, and builds nothing.
 #
 # The list of what was built goes to OUTPUT_FILE. CI runs this on Linux and on
 # Windows and compares the two: a release is built on the one and rebuilt
@@ -67,17 +67,18 @@ tried 'the shell' GOAMD64=v3 GOARM64=v9.0 GOFLAGS=-tags=demo GOFIPS140=latest CG
 mkdir "${tmp}/bin"
 cat >"${tmp}/bin/go" <<'STAND'
 #!/bin/sh
-{ env | grep -E '^GO(SUMDB|NOSUMDB|PRIVATE|NOPROXY|INSECURE)=' | LC_ALL=C sort | tr '\n' ' '; echo; } >>"${GO_ASKED}"
-exec "${GO_REAL}" "$@"
+env | grep -E '^GO(SUMDB|NOSUMDB|PRIVATE|NOPROXY|INSECURE)=' | LC_ALL=C sort | tr '\n' ' ' >"${GO_ASKED}"
+exit 1
 STAND
 chmod +x "${tmp}/bin/go"
 : >"${tmp}/asked"
-tried 'the checksum database' GO_REAL="$(command -v go)" GO_ASKED="${tmp}/asked" PATH="${tmp}/bin:${PATH}" \
-	GOSUMDB=off GONOSUMDB='*' GOPRIVATE='*' GONOPROXY='*' GOINSECURE='*'
-if [ "$(sort -u "${tmp}/asked")" = 'GOINSECURE= GONOPROXY= GONOSUMDB= GOPRIVATE= GOSUMDB=sum.golang.org ' ]; then
+env GO_ASKED="${tmp}/asked" PATH="${tmp}/bin:${PATH}" GOSUMDB=off GONOSUMDB='*' GOPRIVATE='*' GONOPROXY='*' GOINSECURE='*' \
+	bash scripts/build.sh "${tag}" "${tmp}/none" >"${tmp}/log" 2>&1 || true
+if [ "$(cat "${tmp}/asked")" = 'GOINSECURE= GONOPROXY= GONOSUMDB= GOPRIVATE= GOSUMDB=sum.golang.org ' ]; then
 	echo 'ok    whatever go fetches is checked against its public checksum database'
 else
-	sort -u "${tmp}/asked" | sed 's/^/      /'
+	sed 's/^/      /' "${tmp}/asked"
+	echo
 	echo 'WRONG: a setting of the machine switches off the check of what go fetches'
 	failed=1
 fi
