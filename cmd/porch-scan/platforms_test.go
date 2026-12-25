@@ -142,6 +142,11 @@ func TestEveryGovulncheckIsTheSameOne(t *testing.T) {
 		for _, m := range found {
 			seen[string(m[1])] = path
 		}
+		// And runs it one way, with go.mod's own go first on the PATH: what
+		// builds a release is not the first to try a new version of it.
+		if n := strings.Count(string(body), "\n          PATH=\"$(go env GOROOT)/bin:${PATH}\" \"$(go env GOPATH)/bin/govulncheck\" ./..."); n != len(found) {
+			t.Errorf("%s installs govulncheck %d times and runs it as the others do %d times", path, len(found), n)
+		}
 	}
 	if len(seen) > 1 {
 		t.Errorf("the workflows pin different govulncheck versions: %v", seen)

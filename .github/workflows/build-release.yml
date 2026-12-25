@@ -336,7 +336,7 @@ jobs:
           # release gate and a merge gate that disagree about what is known.
           toolchain="$(go env GOVERSION)"
           GOTOOLCHAIN="${toolchain:?the toolchain go.mod names could not be fetched}" go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
-          "$(go env GOPATH)/bin/govulncheck" ./...
+          PATH="$(go env GOROOT)/bin:${PATH}" "$(go env GOPATH)/bin/govulncheck" ./...
 
       - name: Publish the image by digest, and read it back as a stranger would
         env:
