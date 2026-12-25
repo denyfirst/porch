@@ -9,6 +9,9 @@
 # once stored. release.ps1 would then refuse an honest release, and somebody
 # reproducing one would read their own settings as tampering.
 #
+# Some settings change no file: they let in a toolchain that nobody checked. A
+# stand-in for go, in front of the real one, writes down what it is given.
+#
 # The list of what was built goes to OUTPUT_FILE. CI runs this on Linux and on
 # Windows and compares the two: a release is built on the one and rebuilt
 # before it is signed on the other.
@@ -60,6 +63,24 @@ tried 'the shell' GOAMD64=v3 GOARM64=v9.0 GOFLAGS=-tags=demo GOFIPS140=latest CG
 	GOOS=plan9 GOARCH=s390x GOTOOLCHAIN=go1.21.0 GOROOT="$(native "${tmp}/none")" \
 	GOWORK="$(native "${tmp}/go.work")" GO111MODULE=off GOEXPERIMENT=nosuch \
 	GO_EXTLINK_ENABLED=1 GODEBUG=http2client=0,tls10server=1
+
+mkdir "${tmp}/bin"
+cat >"${tmp}/bin/go" <<'STAND'
+#!/bin/sh
+{ env | grep -E '^GO(SUMDB|NOSUMDB|PRIVATE|NOPROXY|INSECURE)=' | LC_ALL=C sort | tr '\n' ' '; echo; } >>"${GO_ASKED}"
+exec "${GO_REAL}" "$@"
+STAND
+chmod +x "${tmp}/bin/go"
+: >"${tmp}/asked"
+tried 'the checksum database' GO_REAL="$(command -v go)" GO_ASKED="${tmp}/asked" PATH="${tmp}/bin:${PATH}" \
+	GOSUMDB=off GONOSUMDB='*' GOPRIVATE='*' GONOPROXY='*' GOINSECURE='*'
+if [ "$(sort -u "${tmp}/asked")" = 'GOINSECURE= GONOPROXY= GONOSUMDB= GOPRIVATE= GOSUMDB=sum.golang.org ' ]; then
+	echo 'ok    whatever go fetches is checked against its public checksum database'
+else
+	sort -u "${tmp}/asked" | sed 's/^/      /'
+	echo 'WRONG: a setting of the machine switches off the check of what go fetches'
+	failed=1
+fi
 
 [ "${failed}" -eq 0 ] || {
 	echo "the machine's own settings reach the release" >&2

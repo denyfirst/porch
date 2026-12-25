@@ -34,6 +34,10 @@ unset GOROOT GOFLAGS GOEXPERIMENT GOAMD64 GOARM64 GOFIPS140 GODEBUG GO111MODULE 
     GO_EXTLINK_ENABLED GOOS GOARCH
 GOTOOLCHAIN="go$(sed -n 's/^go //p' go.mod)"
 export GOTOOLCHAIN GOENV=off GOWORK=off CGO_ENABLED=0
+# What is fetched is checked. go.mod requires no module, so that is the
+# toolchain, whose hash only Go's public checksum database holds. The last four
+# switch it off for some of what is fetched, and GOSUMDB=off for all of it.
+export GOSUMDB=sum.golang.org GONOSUMDB='' GOPRIVATE='' GONOPROXY='' GOINSECURE=''
 
 mkdir -p "$out"
 

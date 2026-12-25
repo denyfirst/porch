@@ -161,9 +161,27 @@ try {
     # write, and two editors' folders, which no build reads.
     # Asked again just before the rebuild, after every check has run from
     # this checkout.
+    #
+    # Asked with an index made for the question, out of the commit. The
+    # checkout's own index can say that a file is not to be looked at
+    # (git update-index --assume-unchanged, --skip-worktree): git status then
+    # said nothing of a changed check-release-tag.sh, and this script ran it
+    # (found by Keybash and Rootwell, tried here on 25 December 2026). A new
+    # index holds no such mark, and git has read no file for it yet, so it
+    # reads every one.
     function Assert-TagCheckout([string]$when) {
-        $changes = @(git status --porcelain --untracked-files=all --ignored=matching)
-        if ($LASTEXITCODE -ne 0) { throw "git status could not read the checkout $($when). Nothing was signed." }
+        $index = Join-Path ([System.IO.Path]::GetTempPath()) "denyfirst-index-$([System.IO.Path]::GetRandomFileName())"
+        $env:GIT_INDEX_FILE = $index
+        try {
+            git read-tree HEAD
+            if ($LASTEXITCODE -ne 0) { throw "git could not list the files of $Tag $($when). Nothing was signed." }
+            $changes = @(git -c core.fsmonitor=false status --porcelain --untracked-files=all --ignored=matching)
+            if ($LASTEXITCODE -ne 0) { throw "git status could not read the checkout $($when). Nothing was signed." }
+        }
+        finally {
+            Remove-Item Env:GIT_INDEX_FILE
+            Remove-Item -Force $index -ErrorAction SilentlyContinue
+        }
         $changes = @($changes | Where-Object { $_ -cnotmatch '^!! (dist/|dist-local/|NOTES\.md|\.vscode/|\.idea/)$' })
         if ($changes.Count -gt 0) {
             throw "The checkout of $Tag has changes $($when):`n  $($changes -join "`n  ")`nThe checks and the build this script runs are read from it, so it has to hold the tag and nothing else. Move these aside; !! marks one that .gitignore hides. Nothing was signed."

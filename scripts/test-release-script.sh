@@ -7,7 +7,8 @@
 #   - it checks the tag with the tag's own check, and runs nothing the
 #     default branch holds, not even a copy of the check that would pass;
 #   - a file changed or added in the checkout stops it before anything runs,
-#     one that .gitignore hides as well, and one added while it runs stops it
+#     one that .gitignore hides or git was told not to look at as well, and one
+#     added while it runs stops it
 #     before the rebuild; what the release itself leaves there does not;
 #   - a draft whose list leaves a file out, or that the tag does not build,
 #     is not signed, with or without -Compare;
@@ -228,6 +229,24 @@ else
 	echo 'ok    a changed file stops it before anything runs'
 fi
 git checkout -q -- .gitignore
+
+# The tag's own check, changed so that it leaves a mark, and git told not to
+# look at it.
+for unseen in assume-unchanged skip-worktree; do
+	git update-index "--${unseen}" scripts/check-release-tag.sh
+	printf ': >"%s"\n' "${tmp}/changed-ran" >>scripts/check-release-tag.sh
+	[ -z "$(git status --porcelain)" ] || wrong "git status sees the change despite --${unseen}, so this shows nothing"
+	run none
+	if [ "${status}" = 0 ] || ! has 'has changes before anything runs' || ! has 'M scripts/check-release-tag.sh' ||
+		has 'Checking the tag' || [ -e "${tmp}/changed-ran" ]; then
+		wrong "a changed file under git update-index --${unseen} did not stop it before anything ran"
+	else
+		echo "ok    a changed file under git update-index --${unseen} stops it before anything runs"
+	fi
+	rm -f "${tmp}/changed-ran"
+	git update-index "--no-${unseen}" scripts/check-release-tag.sh
+	git checkout -q -- scripts/check-release-tag.sh
+done
 
 run none
 if [ "${status}" = 0 ] || ! has "release tag ${tag}: annotated, named ${tag}" || ! has "No release found for ${tag}"; then
