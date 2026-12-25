@@ -105,8 +105,8 @@ powershell.exe -ExecutionPolicy Bypass -File .\scripts\release.ps1 -Tag v0.2.0
 
 Once, on a tag you are not releasing, before the first release and after any
 change to `release.ps1`, `build.sh`, the `check-release-*.sh` scripts or the
-two release workflows. Another version of `govulncheck` alone is not one: CI runs
-it the same way on every pull request.
+two release workflows. The step that runs `govulncheck` is not one: CI runs the
+same line on every pull request, and a test holds the two equal.
 
 ```powershell
 git checkout main

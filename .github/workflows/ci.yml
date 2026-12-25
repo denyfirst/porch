@@ -170,7 +170,11 @@ jobs:
           # that does not stop on errors.
           toolchain="$(go env GOVERSION)"
           GOTOOLCHAIN="${toolchain:?the toolchain go.mod names could not be fetched}" go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
-          "$(go env GOPATH)/bin/govulncheck" ./...
+          # With the go of go.mod's toolchain first on the PATH. From v1.10.0
+          # govulncheck asks the go it finds there, outside any module, which Go
+          # the standard library is written for. The runner's own answered, an
+          # older one, and the library "requires go1.27 or later".
+          PATH="$(go env GOROOT)/bin:${PATH}" "$(go env GOPATH)/bin/govulncheck" ./...
 
   # A fuzz target that exists and is not in the matrix is a target nobody
   # fuzzes.
