@@ -203,13 +203,12 @@ func TestTheToolchainIsWatchedWeekly(t *testing.T) {
 // blamed every package rather than the timeout. Alone, the read stops a
 // workflow step on its own error, and `:?` stops a shell that would go on.
 //
-// staticcheck is built with go get and go build in a module of its own since
-// the move to 1.27.2, so that it can be built against a newer x/tools than the
-// one it names (see ci.yml). There the toolchain is exported rather than put in
-// front of the command, and the rule is the same: the version is read on a line
-// of its own, and the export between that read and the build says `:?`.
+// By go install and nothing else, so that the script that says which are behind
+// reads the one version there is. From 2026-10-09 to 2026-12-25 two of them were
+// built by go get beside an x/tools of ours, because no release of either read
+// what Go 1.27.2 writes; both have for months, and nothing said so.
 func TestEveryAnalysisToolIsBuiltByTheModulesToolchain(t *testing.T) {
-	install := regexp.MustCompile(`(?m)^(.*)go (install|get) ((?:golang\.org/x/vuln/cmd/govulncheck|honnef\.co/go/tools/cmd/staticcheck|github\.com/securego/gosec/v2/cmd/gosec)@\S+)`)
+	install := regexp.MustCompile(`(?m)^(.*)go (install|get|run) ((?:golang\.org/x/vuln/cmd/govulncheck|honnef\.co/go/tools/cmd/staticcheck|github\.com/securego/gosec/v2/cmd/gosec)@\S+)`)
 	const read = `toolchain="$(go env GOVERSION)"`
 	tools := map[string]bool{}
 	for _, path := range []string{
@@ -225,12 +224,8 @@ func TestEveryAnalysisToolIsBuiltByTheModulesToolchain(t *testing.T) {
 		for _, m := range install.FindAllStringSubmatchIndex(string(body), -1) {
 			prefix, verb, tool := string(body[m[2]:m[3]]), string(body[m[4]:m[5]]), string(body[m[6]:m[7]])
 			tools[strings.SplitN(tool, "@", 2)[0]] = true
-			if verb == "get" {
-				before := string(body[:m[0]])
-				at := strings.LastIndex(before, read)
-				if at < 0 || !strings.Contains(before[at:], `export GOTOOLCHAIN="${toolchain:?`) {
-					t.Errorf("%s builds %s without exporting the toolchain go.mod names, read on its own line, first", path, tool)
-				}
+			if verb != "install" {
+				t.Errorf("%s gets %s by go %s", path, tool, verb)
 				continue
 			}
 			if !strings.HasPrefix(strings.TrimSpace(prefix), `GOTOOLCHAIN="${toolchain:?`) {

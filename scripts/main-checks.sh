@@ -26,9 +26,10 @@ pause=${MAIN_CHECKS_PAUSE:-30} tries=${MAIN_CHECKS_TRIES:-80}
 
 # What a new release answers, so it does not hold one up: a job, by its
 # workflow's name and its own, and workflows, by their files. When the newest
-# release has a known vulnerability, the next one is the cure.
+# release has a known vulnerability, the next one is the cure. A tool that is
+# behind is no fault of the release either.
 cured='Security watch: Known vulnerabilities in the newest release'
-outside=''
+outside='pinned-versions.yml'
 
 commit=
 if [ $# -gt 0 ]; then commit=$(git rev-parse --verify --quiet "$1^{commit}"); fi

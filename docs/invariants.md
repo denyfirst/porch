@@ -2426,7 +2426,8 @@ two answers it compares
 `TestEveryGovulncheckIsTheSameOne`,
 `TestTheWatchSaysAVulnerabilityOnlyWhenOneWasFound`,
 `TestTheWatchLooksEveryNight`, `TestTheWatchReadsTheNewestReleaseToo`,
-`TestTheToolchainIsWatchedWeekly`
+`TestTheToolchainIsWatchedWeekly`, and `scripts/test-pins.sh` for the tools
+those gates run, which `scripts/pins.sh` compares every week
 
 ### S6 — What reaches `main` is what was signed
 
