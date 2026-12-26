@@ -238,6 +238,11 @@ Each line names a test that holds it.
   `TestAHostKeyNoReportHasShownIsSomethingToLookAt`
 - Two SSH reports compared say that the host key is another one, with both.
   `TestAnotherHostKeyIsSaidWhereTwoReportsAreCompared`
+- Mail offers a domain that sends none the three records that say so, only where
+  nothing published says it uses mail, and marks which are there.
+  `TestTheLockIsOfferedOnlyWhereNothingSaysTheDomainUsesMail`
+  `TestTheLockSaysWhichRecordsAreThere` `TestTheLockIsReadFromTheZone`
+  `TestTheLocksRecordsAreTheDocumentsOwn` `TestTheMailLockIsDrawnInBothFaces`
 - Reach lists who else is on the page: each other host, whose it is where that
   is known, what the page gets from it and what that lets it do.
   `TestWhoElseSaysWhatEachHostCanDo` `TestAServiceAPagesScriptNamesIsRead`

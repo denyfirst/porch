@@ -2731,6 +2731,16 @@ td.dns-record { font-family: var(--mono); font-size: 0.84rem; overflow-wrap: any
   .grid th, .grid td:not(:last-child) { padding-right: 0.8rem; }
 }
 
+/* The three records of a domain that sends no mail: what each says, whether it
+   is there, and the record itself where it is not. */
+.mail-lock { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--rule); }
+.mail-lock-record { padding: 0.75rem 0; border-bottom: 1px solid var(--rule); }
+.mail-lock-head { display: flex; justify-content: space-between; gap: 1rem; margin: 0; }
+.mail-lock-kind { font-weight: 650; }
+.mail-lock-state { font-size: 0.875rem; color: var(--ink-soft); }
+.mail-lock-says { margin: 0.125rem 0 0; font-size: 0.92rem; color: var(--ink-soft); }
+.mail-lock .report-fix-example { margin-top: 0.5rem; }
+
 /* Who else is on the page: a host and whose it is, beside what the page gets
    from it and what that lets it do. Half the width each at most, and one
    above the other on a phone, since both halves are sentences or names that

@@ -149,6 +149,10 @@ type MailFacts struct {
 	// above are lower bounds.
 	SPFUnreadIncludes int `json:"spfUnreadIncludes,omitempty"`
 
+	// SPFNobody is a record that lets no server send: "v=spf1 -all" and
+	// nothing else but what does not match a server.
+	SPFNobody bool `json:"spfNobody,omitempty"`
+
 	// SPFUsesPTR is true when any record in the chain uses ptr.
 	SPFUsesPTR bool `json:"spfUsesPTR"`
 
