@@ -94,7 +94,8 @@ them checked names nobody had proven, so on 2026-10-01 their binaries were
 withdrawn and each was titled as withdrawn (N9). Each keeps its tag,
 `SHA256SUMS`, the signature and `BUILD`, so a copy somebody already has is
 checked exactly as above, and rebuilt from its tag as below. None is offered
-for download.
+for download. v0.1.0 alone has no signature there, so nothing says whose list it
+is: rebuilding is the one check of it, below.
 
 ### About the key
 
@@ -239,8 +240,8 @@ then:
 ```sh
 git checkout v0.1.0
 
-# The Go version and the flags. BUILD is not on v0.1.0's signed list, so it
-# proves nothing itself: what counts is the hash at the end.
+# The Go version and the flags. BUILD proves nothing itself, and is not on
+# v0.1.0's list either: what counts is the hash at the end.
 cat /path/to/downloaded/BUILD
 
 export CGO_ENABLED=0 GOWORK=off GOOS=linux GOARCH=amd64 GOTOOLCHAIN=go1.25.13
@@ -248,7 +249,7 @@ go build FLAGS -o denyfirst-scan ./cmd/denyfirst-scan   # FLAGS: BUILD's line, a
 sha256sum denyfirst-scan
 ```
 
-The hash is the one v0.1.0's signed `SHA256SUMS` has. Checked on 2026-12-22
+The hash is the one v0.1.0's `SHA256SUMS` has. Checked on 2026-12-22
 for `denyfirst-scan` on linux/amd64 and `denyfirstd` on linux/arm64. Until
 then this page said no such check was possible, and gave commands that did not
 run on that tag.
