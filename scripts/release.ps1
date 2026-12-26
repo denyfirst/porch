@@ -140,11 +140,13 @@ try {
         throw "No signing key at $SigningKey."
     }
 
-    $tagged = (git rev-list -n 1 $Tag 2>$null)
-    if (-not $tagged) {
-        throw "Tag $Tag does not exist locally. Create and push it first:`n  git tag -s $Tag -m 'notes'`n  git push origin $Tag"
+    # for-each-ref says nothing where there is none. rev-list writes an error,
+    # and in Windows PowerShell 'Stop' ends the script on that, with git's words
+    # and not these (found by Borte, 26 December 2026).
+    if (-not (git for-each-ref "refs/tags/$Tag")) {
+        throw "There is no tag $Tag here. docs/releasing.md says how one is made and pushed. Nothing was signed."
     }
-    $tagged = "$tagged".Trim()
+    $tagged = "$(git rev-list -n 1 "refs/tags/$Tag")".Trim()
 
     # ── The checkout, bash and the tag, before anything is downloaded ──────
     #

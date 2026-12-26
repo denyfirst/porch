@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -223,6 +224,15 @@ func TestOnlyTheTagsOwnFilesRunWhereTheKeyIs(t *testing.T) {
 	}
 	if !strings.Contains(script, `-cnotmatch '^!! (dist/|dist-local/|NOTES\.md|\.vscode/|\.idea/)$'`) {
 		t.Error("release.ps1 passes over other files than the five it may")
+	}
+
+	// Each stop was taken out once to see that a case in the test fails. A new
+	// one is tried the same way, and the number in the test's header with it: on
+	// 26 December 2026, 23 of the 26 could go and nothing noticed.
+	stops := regexp.MustCompile(`\bthrow `).FindAllString(withoutComments(releaseFile(t, "scripts/release.ps1")), -1)
+	tried := strings.Join(releaseFile(t, "scripts/test-release-script.sh"), "\n")
+	if want := fmt.Sprintf("# Each of the %d stops of release.ps1 was taken out once", len(stops)); !strings.Contains(tried, want) {
+		t.Errorf("release.ps1 has %d stops, and scripts/test-release-script.sh does not say that it tried so many", len(stops))
 	}
 
 	// The comparison is not an option. The word is accepted because notes
