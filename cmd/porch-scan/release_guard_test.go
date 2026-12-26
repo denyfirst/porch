@@ -210,8 +210,16 @@ func TestOnlyTheTagsOwnFilesRunWhereTheKeyIs(t *testing.T) {
 	// Files git does not track are built as readily as those it does, and
 	// `git diff` does not see them. Nor does `git status` say anything of one
 	// .gitignore hides, unless it is asked to.
-	if !strings.Contains(script, "git status --porcelain --untracked-files=all --ignored=matching)") {
+	if !strings.Contains(script, "git -c core.fsmonitor=false status --porcelain --untracked-files=all --ignored=matching)") {
 		t.Error("release.ps1 does not see every file added to the checkout")
+	}
+	// Nor of a changed file the checkout's index says not to look at. So the
+	// question is asked with an index of its own, out of the commit, and the
+	// checkout's is back before anything else runs.
+	own, read, asked, back := strings.Index(script, "$env:GIT_INDEX_FILE = $index"), strings.Index(script, "git read-tree HEAD"),
+		strings.Index(script, "status --porcelain"), strings.Index(script, "Remove-Item Env:GIT_INDEX_FILE")
+	if own < 0 || read < own || asked < read || back < asked {
+		t.Error("release.ps1 asks git for changes with the checkout's own index, which can hide one")
 	}
 	if !strings.Contains(script, `-cnotmatch '^!! (dist/|dist-local/|NOTES\.md|\.vscode/|\.idea/)$'`) {
 		t.Error("release.ps1 passes over other files than the five it may")
@@ -238,6 +246,11 @@ func TestABuildUsesOnlyWhatGoModNames(t *testing.T) {
 	set, exported, first := strings.Index(script, toolchain), strings.Index(script, export), strings.Index(script, "go build")
 	if set < 0 || exported < set || first < exported {
 		t.Error("build.sh builds before it settles which Go and which modules it builds with")
+	}
+	// And that what go fetches is checked, whatever the machine is set to.
+	const checked = "export GOSUMDB=sum.golang.org GONOSUMDB='' GOPRIVATE='' GONOPROXY='' GOINSECURE=''"
+	if at := strings.Index(script, checked); at < 0 || first < at {
+		t.Error("build.sh leaves it to the machine whether Go's checksum database is asked")
 	}
 	for _, path := range releaseWorkflows {
 		if !strings.Contains(strings.Join(releaseFile(t, path), "\n"),

@@ -6,6 +6,7 @@
 #
 #   - green is said only when the newest answer of every check is: not when one
 #     failed, was cut off, never ran, is still running, or GitHub is silent;
+#   - CodeQL, which has no file here, is one of them, and has to be switched on;
 #   - a red one is forgotten once the same job passes, and not because another
 #     job of its workflow did, or because it was skipped;
 #   - one issue opens, is not repeated, says what changed, and closes; it says
@@ -73,6 +74,7 @@ fi
 path=${url%%\?*} query="&${url#*\?}&"
 of() { case "${query}" in *"&$1="*) v=${query#*"&$1="} && printf '%s' "${v%%&*}" ;; esac; }
 case "${method} ${path#"repos/${REPOSITORY}/"}" in
+'GET actions/workflows') jq -s '{workflows: .}' "${HUB}/workflows" | jq -r "${filter}" ;;
 'GET actions/workflows/'*/runs)
 	file=${path%/runs} file=${file##*/}
 	if [ "${file}" = ci.yml ] && [ -e "${HUB}/later" ]; then
@@ -153,6 +155,14 @@ run() { # $1 file, $2 event, $3 status, $4 conclusion or null, [$5 commit, $6 br
 	} >"${tmp}/runs.next"
 	mv "${tmp}/runs.next" "${into}/runs-$1"
 }
+codeql() { # $1 on or off: how GitHub lists it, beside another it runs by itself
+	state=active
+	if [ "$1" = off ]; then state=disabled_manually; fi
+	{
+		jq -cn '{id: 700, name: "Dependency Graph", path: "dynamic/dependabot/update-graph", state: "active"}'
+		jq -cn --arg s "${state}" '{id: 701, name: "CodeQL", path: "dynamic/github-code-scanning/codeql", state: $s}'
+	} >"${HUB}/workflows"
+}
 job() { # $1 name, $2 conclusion, of the run last said
 	jq -cn --arg n "$1" --arg c "$2" --arg u "https://job/${id}" '{name: $n, conclusion: $c, html_url: $u}' >>"${HUB}/jobs-${id}"
 }
@@ -160,6 +170,9 @@ passed() { # every check, on the commit $1
 	run ci.yml push completed success "$1"
 	job 'Build and test' success
 	job 'Every commit in this pull request is signed by a known key' skipped
+	run 701 dynamic completed success "$1"
+	job 'Analyze (actions)' success
+	job 'Analyze (javascript-typescript)' success
 	for file in ${scheduled}; do
 		run "${file}" workflow_dispatch completed success "$1"
 		case "${file}" in
@@ -177,6 +190,7 @@ fresh() {
 	mkdir "${HUB}"
 	: >"${HUB}/issues"
 	: >"${HUB}/did"
+	codeql on
 	id=0
 }
 
@@ -215,6 +229,18 @@ if [ "${shell}" != powershell.exe ]; then
 	run ci.yml pull_request completed failure
 	job 'Build and test' failure
 	says "the next merge's green one ends it, and a pull request's red one is not main's" green
+
+	run 701 dynamic completed failure
+	job 'Analyze (actions)' success
+	job 'Analyze (python)' failure
+	says "CodeQL's own run is red" 'CodeQL: Analyze (python)|failure'
+	run 701 dynamic completed success
+	job 'Analyze (actions)' success
+	job 'Analyze (javascript-typescript)' success
+	says 'and its next one is green, the language no longer read forgotten' green
+	codeql off
+	says 'CodeQL is switched off' 'CodeQL|is switched off'
+	codeql on
 
 	first=$(printf '%s\n' "${scheduled}" | sed -n 1p)
 	name=$(sed -n 's/^name: //p' ".github/workflows/${first}")
@@ -346,6 +372,13 @@ job 'Known vulnerabilities' success
 run ci.yml push completed failure
 job 'Build and test' failure
 makes no "no tag where the merge's own run is red"
+fresh
+passed "${new}"
+run 701 dynamic completed failure
+job 'Analyze (actions)' failure
+makes no 'no tag where CodeQL is red'
+rm "${HUB}/runs-701"
+makes no 'nor where it has not run on this commit'
 fresh
 passed "${new}"
 printf '1\n2\n3\n' >"${HUB}/silent"

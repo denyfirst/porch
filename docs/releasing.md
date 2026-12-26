@@ -162,9 +162,9 @@ git log --oneline -1              # the commit this will release
 # name the tag about to be cut. Any output here is a stop.
 Select-String -Path docs\policy-changes.md -Pattern 'Unreleased' -CaseSensitive
 
-# No tag while a check on this commit is not green: CI after the merge, and
-# the four started above. It waits for the ones still running, up to forty
-# minutes, and says which is red.
+# No tag while a check on this commit is not green: CI and CodeQL after the
+# merge, and the four started above. It waits for the ones still running, up to
+# forty minutes, and says which is red.
 if ("$(git -c 'alias.checks=!sh scripts/main-checks.sh' checks HEAD)" -ceq 'green') {
 git tag -s v0.2.0 -m "porch v0.2.0"
 } else { Write-Host 'STOP: a check on main is not green, or gave no answer; no tag was made' }

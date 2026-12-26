@@ -2585,7 +2585,8 @@ install), `internal/web/assets/app.js` (`updateCommands`)
 of `.github/workflows/build-release.yml` and `.github/workflows/reproduce.yml`,
 which holds no token and is the only one that runs `main`'s code;
 `scripts/release.ps1`, which runs the tag's own copy from a checkout holding
-the tag and nothing else, not even a file git hides
+the tag and nothing else, not even a file git hides or a change git was told
+not to look at
 
 *Guarded by:* `TestTheTagIsCheckedInAJobWithNothingToTake`,
 `TestATagsCharactersAreCheckedBeforeItsPattern`,
