@@ -8,14 +8,27 @@
 #     default branch holds, not even a copy of the check that would pass;
 #   - a file changed or added in the checkout stops it before anything runs,
 #     one that .gitignore hides or git was told not to look at as well, and one
-#     added while it runs stops it
-#     before the rebuild; what the release itself leaves there does not;
+#     added while it runs stops it before the rebuild; what the release itself
+#     leaves there does not;
 #   - a draft whose list leaves a file out, or that the tag does not build,
 #     is not signed, with or without -Compare;
+#   - neither is one whose record or list is missing or not the tag's, or one of
+#     a tag that does not build here or names no release key;
+#   - without a key, the tag, the tag's commit checked out, an answer from git
+#     or GitHub, or a signer the default branch still trusts, it stops before it
+#     goes any further, and says which;
+#   - a signature by another key is removed;
 #   - a draft that matches is rebuilt, compared and signed for Porch's
 #     releases, and the signature verifies there and nowhere else.
 #
 #   sh scripts/test-release-script.sh
+#
+# Each of the 26 stops of release.ps1 was taken out once, on 27 December 2026,
+# to see that a case here fails without it. Five have none. Four are for what
+# cannot be brought about from outside: a machine without bash, a tag whose build
+# script git gives once and not again, and a build script or a list that changes
+# while release.ps1 works with it. The fifth is a git that cannot list the tag's
+# files, where the question after it stops as well.
 #
 # A release is signed on Windows, where release.ps1 reads git's bytes and
 # checks its signature through cmd. Elsewhere a stand-in for cmd does the same
@@ -122,15 +135,15 @@ printf 'and something else\n' >>"${draft}/different/porchd_${tag}_linux_arm64"
 drafted "${draft}/different"
 
 # Stands in for gh. A release download gives the draft GH_STUB names, or
-# nothing for none; with dirty it gives the good one and also adds a file to
+# nothing for none, and for dropped, where there is one all the same; with dirty it gives the good one and also adds a file to
 # the checkout, as anything running beside the script could.
 cat >"${tmp}/gh-stub.sh" <<'EOF'
 case "$1 $2" in
 'release download') ;;
-'release view') exit 1 ;;
+'release view') [ "${GH_STUB}" = dropped ] || exit 1; exit 0 ;;
 *) exit 2 ;;
 esac
-[ "${GH_STUB}" != none ] || exit 1
+case "${GH_STUB}" in none | dropped) exit 1 ;; esac
 dir=
 while [ "$#" -gt 0 ]; do
 	[ "$1" = --dir ] && dir=$2
@@ -160,16 +173,17 @@ EOF
 	stubs="${tmp}/bin"
 fi
 
+key="${tmp}/release"
 run() { # $1 the draft gh gives, [$2 -Compare]; the output goes to ${tmp}/out
 	rm -f "${tmp}/main-ran"
 	status=0
 	if [ "${windows}" = yes ]; then
 		PATH="${stubs}:${PATH}" GH_STUB="$1" GH_DRAFT="${draft}" GH_DIRTY="${repo}/stray.go" \
 			powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w scripts/release.ps1)" \
-			-Tag "${tag}" -SigningKey "$(cygpath -w "${tmp}/release")" ${2+"$2"} >"${tmp}/out" 2>&1 || status=$?
+			-Tag "${tag}" -SigningKey "$(cygpath -w "${key}")" ${2+"$2"} >"${tmp}/out" 2>&1 || status=$?
 	else
 		PATH="${stubs}:${PATH}" GH_STUB="$1" GH_DRAFT="${draft}" GH_DIRTY="${repo}/stray.go" \
-			"${PWSH:-pwsh}" -NoProfile -File scripts/release.ps1 -Tag "${tag}" -SigningKey "${tmp}/release" ${2+"$2"} \
+			"${PWSH:-pwsh}" -NoProfile -File scripts/release.ps1 -Tag "${tag}" -SigningKey "${key}" ${2+"$2"} \
 			>"${tmp}/out" 2>&1 || status=$?
 	fi
 }
@@ -193,6 +207,48 @@ signature="${repo}/dist/${tag}/SHA256SUMS.sig"
 sh "${tmp}/check" "${tag}" refs/remotes/origin/main >"${tmp}/out" 2>&1 || wrong "the default branch's copy did not pass the tag"
 ran_main || wrong "the default branch's copy left no mark"
 git fetch -q origin main
+
+# Each stop below prints its words, so a run that went on past it would have
+# them too. What it must not have said yet is what comes next.
+stops() { # $1 what, $2 the draft, $3 what it has to say, $4 what it must not have said yet
+	run "$2"
+	if [ "${status}" = 0 ] || ! has "$3" || has "$4" || [ -e "${signature}" ]; then
+		wrong "$1 did not stop it where it should"
+	else
+		echo "ok    it stops: $1"
+	fi
+}
+
+key="${tmp}/nowhere"
+stops 'no key to sign with' none 'No signing key at' 'Checking the tag'
+key="${tmp}/release"
+tag=v9.9.8
+stops 'no such tag here' none 'There is no tag v9.9.8 here' 'points at'
+tag=v9.9.9
+git checkout -q --detach main
+stops 'another commit checked out' none "HEAD is $(git rev-parse HEAD) but ${tag} points at" 'Checking the tag'
+git checkout -q --detach "${tag}"
+# A setting git reads for status alone, so that git cannot answer.
+git config status.branch neither
+stops 'git cannot say what changed' none 'git status could not read the checkout before anything runs' 'Checking the tag'
+git config --unset status.branch
+
+# The signers are the ones the default branch has now, not the ones it had when
+# this folder last asked.
+trusting=$(git rev-parse refs/remotes/origin/main)
+git checkout -q --detach "${trusting}"
+printf 'other@example.invalid namespaces="git" %s\n' "$(cut -d' ' -f1,2 "${tmp}/release.pub")" >.github/commit-signers
+git commit -q -m 'the signer goes' .github/commit-signers
+git push -q origin HEAD:refs/heads/main
+git update-ref refs/remotes/origin/main "${trusting}"
+git checkout -q --detach "${tag}"
+stops 'a tag by a signer the default branch trusts no more' none "${tag} is not a tag this script signs for" 'Downloading the draft release'
+git push -q --force origin "${trusting}:refs/heads/main"
+git remote set-url origin "${tmp}/gone.git"
+stops 'the default branch cannot be asked' none 'Could not fetch the default branch' "release tag ${tag}: annotated"
+git remote set-url origin "${origin}"
+stops 'no release on GitHub' none "No release found for ${tag}" 'The artifact has no'
+stops 'a release that did not come down' dropped "The release for ${tag} is there, but downloading it failed" 'No release found'
 
 : >stray.go
 run none
@@ -284,6 +340,63 @@ for compare in without with; do
 		echo "ok    a draft the tag does not build is refused, ${compare} -Compare, and nothing is signed"
 	fi
 done
+
+# Drafts whose record or list is not the tag's. Each list agrees with its
+# draft, unless the list is what is wrong.
+other="${draft}/other"
+listed() { # writes the list of the draft in ${other}
+	rm -f "${other}/SHA256SUMS"
+	(cd "${other}" && sha256sum --text -- * | LC_ALL=C sort -k2) >"${tmp}/SHA256SUMS"
+	mv "${tmp}/SHA256SUMS" "${other}/SHA256SUMS"
+}
+fresh() {
+	rm -rf "${other}"
+	cp -R "${draft}/good" "${other}"
+}
+fresh && rm "${other}/SHA256SUMS"
+stops 'a draft without a list' other 'The artifact has no SHA256SUMS' 'Build record'
+fresh && rm "${other}/BUILD"
+stops 'a draft without a record' other 'The artifact has no BUILD record' 'Build record'
+fresh && sed '/^commit /d' "${draft}/good/BUILD" >"${other}/BUILD" && listed
+stops 'a record that names no commit' other "The build record has no 'commit' field" 'cannot be found on this object'
+fresh && sed 's/^commit ......../commit 00000000/' "${draft}/good/BUILD" >"${other}/BUILD" && listed
+stops 'a draft of another commit' other 'The build records commit 00000000' 'Checking the list'
+fresh && sed 's/^tag .*/tag v9.9.8/' "${draft}/good/BUILD" >"${other}/BUILD" && listed
+stops 'a draft of another tag' other "The build records tag v9.9.8 rather than ${tag}" 'Checking the list'
+fresh && sed 's/^buildscript ......../buildscript 00000000/' "${draft}/good/BUILD" >"${other}/BUILD" && listed
+stops 'a draft another script built' other "was not built by ${tag}'s own scripts/build.sh" "build script matches the tag's"
+
+# Tags that are wrong themselves, each with the draft a good one would have.
+release=${tag}
+cp scripts/build.sh "${tmp}/build.sh"
+candidate() { # $1 its number; what is wrong with it is changed in the checkout
+	tag="${release}-rc$1" signature="${repo}/dist/${release}-rc$1/SHA256SUMS.sig"
+	git commit -q -a -m "${tag}"
+	git push -q --force origin HEAD:refs/heads/main
+	git -c user.signingkey="${tmp}/maintainer" tag -s -m "${tag}" "${tag}"
+	rm -rf "${other}"
+	bash "${tmp}/build.sh" "${tag}" "${other}"
+	drafted "${other}"
+}
+git checkout -q --detach "${trusting}"
+echo 'exit 1' >>scripts/build.sh
+candidate 1
+stops 'a tag that does not build here' other 'The local rebuild failed' '0 different'
+git checkout -q --detach "${trusting}"
+git rm -q .allowed_signers
+candidate 2
+stops 'a tag that names no release key' other '.allowed_signers is missing from the tag' 'Signed.'
+git push -q --force origin "${trusting}:refs/heads/main"
+tag=${release} signature="${repo}/dist/${release}/SHA256SUMS.sig"
+git checkout -q --detach "${tag}"
+rm -rf "${other}"
+
+# What somebody's own check would refuse is not left there to upload.
+key="${tmp}/maintainer"
+stops 'a signature by another key' good 'did not verify against .allowed_signers. It was removed' 'Signed.'
+key="${tmp}/gitconfig"
+stops 'a key that is none' good 'Signing failed.' 'Verifying the signature'
+key="${tmp}/release"
 
 verifies() { # $1 the namespace
 	ssh-keygen -Y verify -f "${tmp}/any" -I releases@denyfirst.dev -n "$1" \
