@@ -138,6 +138,11 @@ over it. Exposed services like these are how small organisations are most
 often broken into, and whoever looks finds them; this is the owner looking
 first. The list is in `internal/exposure`, and no flag widens it.
 
+The mail check asks the domain's own mail servers on the six ports people's mail
+programs use, one connection each: what the port offers, and goodbye. It is not a
+login either: no user name and no password is sent. A provider's servers are not
+asked (`internal/mailports`).
+
 The SSH check is one more connection, to port 22, and it is not a login. It
 sends what every SSH client sends first — an identification line, a list of
 methods, and its half of one key exchange — and leaves once the server has

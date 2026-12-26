@@ -11,7 +11,7 @@ it guards.
 
 A scanner that measures how a host is reached and grades what it finds, with
 five checks: TLS and certificates (`porch-tls-v12`), how a website is reached
-(`porch-web-v7`), what a domain's DNS says about its mail (`porch-mail-v8`),
+(`porch-web-v7`), what a domain's DNS says about its mail (`porch-mail-v9`),
 how the domain itself is served (`porch-dns-v7`), and how an SSH server is
 reached (`porch-ssh-v2`). Each rule set has its own version, and a report names the one that graded it.
 
@@ -177,6 +177,7 @@ comm -23 /tmp/cited /tmp/defined     # must be empty
 | `internal/dkim` | reads signing keys under selectors somebody named |
 | `internal/mtasts` | fetches the MTA-STS policy a zone announces, behind proof (N13) |
 | `internal/sshscan` | reads an SSH server's identification, its method lists and its host key over one connection to port 22, closed before any login; nothing encrypted is sent (N3) |
+| `internal/mailports` | asks a domain's own mail server on the six ports mail programs use whether they are encrypted; no sign-in is ever sent |
 | `internal/smtptls` | asks each MX for STARTTLS on port 25, and a domain's own MX whether it relays; no message is ever composed (N3, N13) |
 | `internal/dane` | checks an exchanger's DANE records against the certificate it presented, as RFC 7672 has a sender do (N13) |
 | `internal/dmarcreports` | where a DMARC record asks for its reports, and whether the places outside the domain agreed to receive them, as RFC 7489 §7.1 has a receiver check (N13) |

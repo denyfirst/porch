@@ -238,6 +238,16 @@ Each line names a test that holds it.
   `TestAHostKeyNoReportHasShownIsSomethingToLookAt`
 - Two SSH reports compared say that the host key is another one, with both.
   `TestAnotherHostKeyIsSaidWhereTwoReportsAreCompared`
+- Mail asks the domain's own mail servers what the six ports people's mail
+  programs use offer: encryption, its version, the certificate, and whether a
+  password is taken before it. No sign-in is sent.
+  `TestMailProgramsPortsAreAskedOnlyAtTheDomainsOwnServers`
+  `TestAServerSetUpAsTheStandardHasIt` `TestWhatIsOfferedBeforeEncryption`
+  `TestAClosedPortAndABadCertificateAreSaid` `TestNothingFromBeforeEncryptionIsKept`
+  `TestMailProgramsPortsAreGradedByTheStandard` `TestAPortThatDidNotSayIsNotAPass`
+  `TestMailProgramsPortsAreDrawnInBothFaces` `TestWhereAServiceAnswersIsRead`
+- A mail server is not held to what it allows itself, where Porch runs on it.
+  `TestWhatAServerAllowsItselfIsNotReported` `TestAServerIsNotAskedWhatItAllowsItself`
 - Mail offers a domain that sends none the three records that say so, only where
   nothing published says it uses mail, and marks which are there.
   `TestTheLockIsOfferedOnlyWhereNothingSaysTheDomainUsesMail`

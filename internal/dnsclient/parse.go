@@ -126,6 +126,7 @@ func parseReplyWith(raw []byte, id uint16, question []byte, qtype uint16, author
 	out.mx = found.mx
 	out.tlsa = found.tlsa
 	out.sshfp = found.sshfp
+	out.srv = found.srv
 	out.https = found.https
 	out.addresses = found.addresses
 	out.ns = found.ns
@@ -305,6 +306,12 @@ func parseAnswers(raw []byte, offset, count int, qtype uint16, wantName []byte) 
 				return answerSet{}, 0, err
 			}
 			out.tlsa = append(out.tlsa, record)
+		case TypeSRV:
+			record, err := parseSRV(raw, rdata, rdataAt)
+			if err != nil {
+				return answerSet{}, 0, err
+			}
+			out.srv = append(out.srv, record)
 		case TypeSSHFP:
 			record, err := parseSSHFP(rdata)
 			if err != nil {
@@ -400,6 +407,7 @@ type answerSet struct {
 	mx    []MX
 	tlsa  []TLSA
 	sshfp []SSHFP
+	srv   []SRV
 	https []HTTPS
 
 	// What a zone publishes about itself: the addresses a name resolves to,
@@ -627,6 +635,25 @@ func parseMX(raw, rdata []byte, rdataAt int) (MX, error) {
 	return MX{
 		Preference: binary.BigEndian.Uint16(rdata[0:2]),
 		Host:       nameText(host),
+	}, nil
+}
+
+// parseSRV reads one service record: three numbers and a name. RFC 2782 says
+// the name is not compressed, and it is read as one that may be, since a
+// server that compressed it all the same has still said where the service is.
+func parseSRV(raw, rdata []byte, rdataAt int) (SRV, error) {
+	if len(rdata) < 7 {
+		return SRV{}, errors.New("dnsclient: an SRV record is shorter than its own header")
+	}
+	host, _, err := readName(raw, rdataAt+6)
+	if err != nil {
+		return SRV{}, err
+	}
+	return SRV{
+		Priority: binary.BigEndian.Uint16(rdata[0:2]),
+		Weight:   binary.BigEndian.Uint16(rdata[2:4]),
+		Port:     binary.BigEndian.Uint16(rdata[4:6]),
+		Host:     nameText(host),
 	}, nil
 }
 

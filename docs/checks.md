@@ -239,6 +239,22 @@ whether the server takes one. Reported, not graded
 before encryption, which sign-in mechanisms the server offers at that point:
 nothing more is asked for it, and no sign-in is ever attempted.
 
+**Also connects to** the six ports people's mail programs use, at the domain's
+own mail servers: 465 and 587 to send, 993 and 143 for IMAP, 995 and 110 for
+POP3. One connection each. On 465, 993 and 995 a TLS handshake, the greeting and
+a goodbye. On 587, 143 and 110 the greeting, the question what the server offers
+(EHLO, CAPABILITY, CAPA), encryption where it is offered, and a goodbye. No user
+name, no password and no sign-in is sent. Its own servers are the exchangers and
+the hosts its service records name (RFC 6186; six more lookups), and of those
+only up to four that are inside the domain and not behind an alias: the rest are
+a provider's, are not asked, and are named as not asked. No name is guessed, and
+no other port is tried.
+
+Dovecot logs each as `Aborted login by logging out (no auth attempts)`, and
+Postfix as a connect and a disconnect. fail2ban's `dovecot` filter does not count
+them in its default mode; its `aggressive` mode counts connections with no
+sign-in.
+
 **Grades** what a standard calls an error or a published guide says to do:
 two SPF records, more than ten SPF lookups, `+all`, two DMARC records, no DMARC
 record covering the domain, `p=none` (weak: it asks receivers for nothing; a
@@ -251,7 +267,10 @@ text; insecure where it speaks nothing newer), and a mail server that offers a
 password sign-in before encryption (weak: PLAIN or LOGIN, or XOAUTH2 or
 OAUTHBEARER, which carry a token, offered with AUTH before STARTTLS; RFC 4954
 says a server should not permit a plaintext password mechanism on a connection
-not protected from snooping). A name with no DMARC record of
+not protected from snooping). On the ports mail programs use, by RFC 8314: no
+encryption, or nothing newer than TLS 1.1 (insecure); a certificate that does not
+verify or does not name the server, or a password taken before encryption (weak).
+Which of those ports are open is not graded. A name with no DMARC record of
 its own is read under the nearest one above it, up to the top-level domain, as
 receivers read it; so is a name with more than one, whose records receivers
 discard (RFC 9989), and the duplicates are still graded. A domain
@@ -269,6 +288,11 @@ published says it uses any: no mail server, no server SPF lets send, no signing
 key at the selectors asked, and an answer to each of those questions. Whether the
 domain sends mail is not something DNS says, and the report says so. Not graded:
 what is missing is graded by the rules above.
+
+A mail server allows itself what it allows nobody else: Postfix forwards what
+comes from its own address, and Dovecot takes a password there in the clear. So
+where Porch runs on the mail server itself, whether it relays and whether it
+takes a password before encryption are not established, and the report says so.
 
 Many mail servers refuse an address with no reverse DNS name. Give yours one
 and pass it with `-helo`. A blocked outbound port 25 is reported as such.

@@ -1934,8 +1934,43 @@ function buildMail(data) {
 
   const frag = document.createDocumentFragment();
   frag.appendChild(zone(data.observed));
+  frag.appendChild(clientPorts(data.observed));
   frag.appendChild(mailLock(data.lock, data.domain));
   frag.appendChild(notes(data.notes, verdict, CHECKS.mail.methodPage));
+  return frag;
+}
+
+// clientPorts draws what the domain's own mail servers offer the people who
+// read and send mail through them: a table for each server, a row for each
+// port that answered and one for those that did not. The words are the
+// server's (internal/policy.ClientPortLine), so the terminal says the same
+// (R16). A report from before they were asked draws nothing.
+function clientPorts(facts) {
+  const frag = document.createDocumentFragment();
+  if (!facts || !facts.clientPortsLine) return frag;
+  frag.appendChild(sectionTitle("What mail programs connect to"));
+  frag.appendChild(el("p", "section-note", facts.clientPortsLine));
+  const ports = Array.isArray(facts.clientPorts) ? facts.clientPorts : [];
+  for (const host of facts.clientHosts || []) {
+    frag.appendChild(el("p", "client-ports-host", host));
+    const table = el("table", "grid");
+    table.setAttribute("aria-label", host);
+    const body = el("tbody");
+    const line = (name, says) => {
+      const tr = el("tr");
+      const th = el("th", null, name);
+      th.scope = "row";
+      tr.appendChild(th);
+      tr.appendChild(el("td", null, says));
+      body.appendChild(tr);
+    };
+    const own = ports.filter((p) => p.host === host);
+    for (const p of own.filter((p) => p.open === true)) line(p.port + " " + p.for, p.line);
+    const silent = own.filter((p) => p.open !== true).map((p) => p.port);
+    if (silent.length) line("No answer", "from here on " + silent.join(", "));
+    table.appendChild(body);
+    frag.appendChild(table);
+  }
   return frag;
 }
 

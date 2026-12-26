@@ -195,7 +195,7 @@ func TestAMailCheckSaysWhichQuestionsItCouldNotAnswer(t *testing.T) {
 
 	// The rule lists name rules that exist, or a question would fall out of
 	// the answer without a word: concernsOf drops a name nothing speaks for.
-	for _, list := range [][]string{spfRules, dmarcRules, mtaSTSRules, exchangerRules} {
+	for _, list := range [][]string{spfRules, dmarcRules, mtaSTSRules, exchangerRules, clientRules} {
 		for _, id := range list {
 			if _, ok := advised[id]; !ok {
 				t.Errorf("%s is listed as a mail rule and nothing speaks for it", id)

@@ -1,7 +1,7 @@
 # Rule set changes
 
 Every verdict names the rule set that graded it. The ones in force are
-`porch-tls-v12`, `porch-web-v7`, `porch-mail-v8`, `porch-dns-v7` and
+`porch-tls-v12`, `porch-web-v7`, `porch-mail-v9`, `porch-dns-v7` and
 `porch-ssh-v2`. Reports
 from two rule sets are not comparable: a server graded `strong` under one and
 `weak` under the next may not have changed at all. This page says what moved,
@@ -16,6 +16,32 @@ Porch. The numbers did not reset, and older sections keep the names they
 shipped under, because those are the names in the reports.
 
 Newest first.
+
+---
+
+## `porch-mail-v8` → `porch-mail-v9`
+
+Unreleased.
+
+The six ports people's mail programs connect to are asked at the domain's own
+mail servers, and graded by RFC 8314. A domain whose mail is with a provider is
+graded as before: a provider's servers are not asked.
+
+- **Added `mail.client-port-no-encryption`, insecure.** A port that offers no
+  encryption, so every sign-in there is in the clear.
+- **Added `mail.client-port-only-legacy-tls`, insecure.** A port that offers
+  nothing newer than TLS 1.1 to a client offering TLS 1.3 (RFC 8996).
+- **Added `mail.client-port-certificate`, weak.** A certificate that does not
+  verify or does not name the server, which a mail program has to refuse.
+- **Added `mail.client-port-password-in-clear`, weak.** A password taken before
+  encryption, on 143, 110 or 587 (RFC 9051 says the same of IMAP).
+- **A domain one of whose ports answered and did not settle what it offers is
+  not strong,** as with an exchanger. A port that does not answer changes
+  nothing.
+- **A server is no longer asked whether it relays by a scan that runs on it.** A
+  mail server forwards what it is handed from its own address, so on such an
+  installation `mail.open-relay` could be raised about a server that relays for
+  nobody else.
 
 ---
 

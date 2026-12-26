@@ -724,3 +724,46 @@ func TestTheMailLockIsDrawnInBothFaces(t *testing.T) {
 		}
 	}
 }
+
+// What mail programs connect to is drawn in both faces from the same words: a
+// line for each port that answered under its server, and the ones that did not
+// in one. A report from before they were asked draws none.
+func TestMailProgramsPortsAreDrawnInBothFaces(t *testing.T) {
+	r := mailSample()
+	r.Observed.ClientHosts = []string{"mail.example.test"}
+	r.Observed.ClientPortsLine = policy.ClientPortsLine(*r.Observed)
+	r.Observed.ClientPorts = []policy.ClientPort{
+		{Host: "mail.example.test", Port: "993", For: "IMAP", Open: true, Line: "TLS 1.3 from the first byte"},
+		{Host: "mail.example.test", Port: "995", For: "POP3"},
+		{Host: "mail.example.test", Port: "110", For: "POP3"},
+		{Host: "elsewhere.example.test", Port: "143", For: "IMAP", Open: true, Line: "another server's"},
+	}
+	text := strings.Join(strings.Fields(mailReport(t, r)), " ")
+	want := policy.ClientPortsLabel + " Asked at mail.example.test, without signing in. mail.example.test 993 IMAP TLS 1.3 from the first byte no answer from here on 995, 110"
+	if !strings.Contains(text, want) {
+		t.Errorf("the terminal does not say %q:\n%s", want, text)
+	}
+	if strings.Contains(text, "another server's") {
+		t.Error("a port is drawn under a server it is not on")
+	}
+	if strings.Contains(mailReport(t, mailSample()), policy.ClientPortsLabel) {
+		t.Error("a report from before the ports were asked is drawn as though they were")
+	}
+	page, err := os.ReadFile("../../internal/web/assets/app.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`frag.appendChild(clientPorts(data.observed));`,
+		`if (!facts || !facts.clientPortsLine) return frag;`,
+		`sectionTitle("` + policy.ClientPortsLabel + `")`,
+		`el("p", "section-note", facts.clientPortsLine)`,
+		`const own = ports.filter((p) => p.host === host);`,
+		`line(p.port + " " + p.for, p.line);`,
+		`line("No answer", "from here on " + silent.join(", "));`,
+	} {
+		if !strings.Contains(string(page), want) {
+			t.Errorf("the page does not carry %s, so the two faces disagree", want)
+		}
+	}
+}
