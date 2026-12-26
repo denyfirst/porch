@@ -1,8 +1,8 @@
 #!/bin/sh
-# Says how the checks that run on main by themselves stand: CI after the last
-# merge, and every workflow with a schedule. Nobody waits for any of them. A
-# fuzz target was red here every night from 2026-12-19 to 2026-12-23, and a
-# release was cut in between.
+# Says how the checks that run on main by themselves stand: CI and CodeQL after
+# the last merge, and every workflow with a schedule. Nobody waits for any of
+# them. A fuzz target was red here every night from 2026-12-19 to 2026-12-23,
+# and a release was cut in between.
 #
 #   sh scripts/main-checks.sh            how main stands now
 #   sh scripts/main-checks.sh <commit>   on that commit alone, before a release
@@ -19,6 +19,10 @@
 #
 # Runs still going are waited for, up to forty minutes. For a release, so is a
 # workflow that has not run on that commit at all: it has to be started.
+#
+# CodeQL is switched on in the repository's settings and has no file here, so
+# it is asked for by name. Until 2026-12-25 it was not asked about: a red one
+# left main green. Switched off, it is not green either.
 set -eu
 cd "$(dirname "$0")/.."
 repo=${GITHUB_REPOSITORY:-denyfirst/porch}
@@ -52,33 +56,48 @@ ask() {
 	cat "${tmp}/answer"
 }
 
+codeql=dynamic/github-code-scanning/codeql
+codeql_id=$(ask "repos/${repo}/actions/workflows?per_page=100" \
+	--jq ".workflows[] | select(.path == \"${codeql}\" and .state == \"active\") | .id")
+
 files=
+if [ -n "${codeql_id}" ]; then files=codeql; fi
 for path in .github/workflows/*.yml; do
 	file=${path##*/}
 	case " ${outside} " in *" ${file} "*) if [ -n "${commit}" ]; then continue; fi ;; esac
 	if [ "${file}" = ci.yml ] || grep -q '^  schedule:' "${path}"; then files="${files} ${file}"; fi
 done
-name_of() { sed -n 's/^name: //p' ".github/workflows/$1" | tr -d '\r'; }
+name_of() { if [ "$1" = codeql ]; then echo CodeQL; else sed -n 's/^name: //p' ".github/workflows/$1" | tr -d '\r'; fi; }
+page_of() {
+	if [ "$1" = codeql ]; then set -- "${codeql#dynamic/}"; fi
+	echo "https://github.com/${repo}/actions/workflows/$1"
+}
 
 # The runs of each workflow, newest first, and what is still to come.
 read_runs() {
 	: >"${tmp}/wait"
 	for file in ${files}; do
-		if [ "${file}" = ci.yml ]; then events='.event == "push"'; else events='(.event == "schedule" or .event == "workflow_dispatch")'; fi
+		asked=${file}
+		case "${file}" in
+		ci.yml) events='.event == "push"' ;;
+		codeql) events='.event == "dynamic"' asked=${codeql_id} ;;
+		*) events='(.event == "schedule" or .event == "workflow_dispatch")' ;;
+		esac
 		query="per_page=100&branch=main"
 		if [ -n "${commit}" ]; then
 			query="${query}&head_sha=${commit}"
 		elif [ "${file}" != ci.yml ]; then
 			query="${query}&created=%3E%3D${since}"
 		fi
-		ask "repos/${repo}/actions/workflows/${file}/runs?${query}" \
+		ask "repos/${repo}/actions/workflows/${asked}/runs?${query}" \
 			--jq ".workflow_runs[] | select(${events}) | [.id, .status, (.conclusion // \"none\"), .html_url] | @tsv" >"${tmp}/runs-${file}"
 		if grep -qv "^[0-9]*	completed	" "${tmp}/runs-${file}"; then
-			printf '%s\tstill running\thttps://github.com/%s/actions/workflows/%s\n' "$(name_of "${file}")" "${repo}" "${file}" >>"${tmp}/wait"
+			printf '%s\tstill running\t%s\n' "$(name_of "${file}")" "$(page_of "${file}")" >>"${tmp}/wait"
 		elif [ -n "${commit}" ] && [ ! -s "${tmp}/runs-${file}" ]; then
-			start=
-			if [ "${file}" != ci.yml ]; then start=", so start it: gh workflow run ${file}"; fi
-			printf '%s\thas not run on this commit%s\thttps://github.com/%s/actions/workflows/%s\n' "$(name_of "${file}")" "${start}" "${repo}" "${file}" >>"${tmp}/wait"
+			start=", so start it: gh workflow run ${file}"
+			# These two start by themselves after a merge.
+			case "${file}" in ci.yml | codeql) start= ;; esac
+			printf '%s\thas not run on this commit%s\t%s\n' "$(name_of "${file}")" "${start}" "$(page_of "${file}")" >>"${tmp}/wait"
 		fi
 	done
 }
@@ -97,12 +116,15 @@ while [ -s "${tmp}/wait" ] && [ "${i}" -lt "${tries}" ]; do
 done
 
 cp "${tmp}/wait" "${tmp}/red"
+if [ -z "${codeql_id}" ]; then
+	printf 'CodeQL\tis switched off\thttps://github.com/%s/settings/security_analysis\n' "${repo}" >>"${tmp}/red"
+fi
 for file in ${files}; do
 	name=$(name_of "${file}")
-	page="https://github.com/${repo}/actions/workflows/${file}"
+	page=$(page_of "${file}")
 	grep '	completed	' "${tmp}/runs-${file}" >"${tmp}/done" || true
-	# CI asks everything every time, so its newest run is its answer.
-	if [ "${file}" = ci.yml ]; then sed -n 1p "${tmp}/done" >"${tmp}/one" && mv "${tmp}/one" "${tmp}/done"; fi
+	# These two ask everything every time, so the newest run is the answer.
+	case "${file}" in ci.yml | codeql) sed -n 1p "${tmp}/done" >"${tmp}/one" && mv "${tmp}/one" "${tmp}/done" ;; esac
 	if [ ! -s "${tmp}/done" ]; then
 		if ! grep -q "^${name}	" "${tmp}/wait"; then printf '%s\thas not run\t%s\n' "${name}" "${page}" >>"${tmp}/red"; fi
 		continue
