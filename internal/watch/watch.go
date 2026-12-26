@@ -15,7 +15,8 @@
 // where that was chosen apart: a check of an SSH server is a line in its log,
 // so it is offered only for a name somebody checked with it, and starts off.
 // A server whose host key is not one any kept report about it has shown is
-// something to look at, whatever its verdict.
+// something to look at, whatever its verdict; so is a host with code in the
+// page that no kept report has listed.
 //
 // # When
 //
@@ -145,11 +146,11 @@ const (
 	catchUp = 5 * time.Minute
 	// maxBody bounds a report read back from the API.
 	maxBody = 8 << 20
-	// maxKeys bounds the kept reports of one SSH server a run reads to say
-	// whether its key was seen before. The newest answers for a server whose
-	// key did not change, so only one that did is asked further back.
-	maxKeys = 100
-	date    = "2006-01-02"
+	// maxAsked bounds the kept reports of one name a run reads to say whether
+	// a host key, or a host with code in the page, was seen before. The newest
+	// answers where nothing changed, so only what did is asked further back.
+	maxAsked = 100
+	date     = "2006-01-02"
 )
 
 // Result is what one run found, as numbers. Hosts are those on the
@@ -527,9 +528,7 @@ func (s *Service) run(ctx context.Context) Result {
 			case status == http.StatusOK:
 				now := read(body)
 				things += newThings(prior, now)
-				if check == SSH && s.keyIsNew(entries, p, now.hostKey) {
-					things++
-				}
+				things += s.newToHistory(entries, p, check, now)
 			case refusedForGood(body):
 				// The name is no longer one this installation may check:
 				// its proof is gone. That is something to look at.
@@ -565,44 +564,59 @@ func (s *Service) run(ctx context.Context) Result {
 	return res
 }
 
-// keyIsNew is whether the host key an SSH server just presented is one no
-// report kept before this run has shown for that name, from the same place,
-// where at least one has shown a key. Every kept report is asked and not the
-// newest alone, for two reasons: a server that did not answer yesterday and
-// answers today with another key is the case that matters most, and a name
-// with several servers behind it presents each one's key in turn, which is
-// new the first time and never again.
-func (s *Service) keyIsNew(entries []vault.Entry, p pass, key string) bool {
-	if key == "" {
-		return false
+// newToHistory counts what a report just made shows that no report kept
+// before this run has shown for that name, by the same check and from the
+// same place: an SSH server's host key, and each host whose code is in the
+// page. Nothing where no kept report was in a position to show it.
+//
+// Every kept report is asked and not the newest alone, for two reasons. A
+// server that did not answer yesterday and answers today with another key is
+// the case that matters most. And a name with several servers behind it, or a
+// page whose advertisements change, shows each thing in turn, which is new
+// the first time and never again.
+func (s *Service) newToHistory(entries []vault.Entry, p pass, check string, now reading) int {
+	seen, looked := now.shown(check)
+	if !looked || len(seen) == 0 {
+		return 0
+	}
+	left := map[string]bool{}
+	for _, x := range seen {
+		left[x] = true
 	}
 	var kept []vault.Entry
 	for _, e := range entries {
-		if e.From == p.from && e.Check == SSH && strings.EqualFold(e.Target, p.target) {
+		if e.From == p.from && e.Check == check && strings.EqualFold(e.Target, p.target) {
 			kept = append(kept, e)
 		}
 	}
 	slices.SortFunc(kept, func(a, b vault.Entry) int {
 		return cmp.Or(cmp.Compare(b.Date, a.Date), cmp.Compare(b.Seq, a.Seq))
 	})
-	if len(kept) > maxKeys {
-		kept = kept[:maxKeys]
+	if len(kept) > maxAsked {
+		kept = kept[:maxAsked]
 	}
-	shown := false
+	compared := false
 	for _, e := range kept {
 		rec, err := s.History.Get(e.ID)
 		if err != nil {
 			continue
 		}
-		switch read(rec.Report).hostKey {
-		case "":
-		case key:
-			return false
-		default:
-			shown = true
+		before, looked := read(rec.Report).shown(check)
+		if !looked {
+			continue
+		}
+		compared = true
+		for _, x := range before {
+			delete(left, x)
+		}
+		if len(left) == 0 {
+			return 0
 		}
 	}
-	return shown
+	if !compared {
+		return 0
+	}
+	return len(left)
 }
 
 // pass is one name a run checks: what it is, where from (empty for the

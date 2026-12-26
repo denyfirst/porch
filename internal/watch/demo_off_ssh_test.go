@@ -236,16 +236,16 @@ func TestAHostKeyNoReportHasShownIsSomethingToLookAt(t *testing.T) {
 // bound is on what one check may open, and a key inside it is still found.
 func TestTheReportsReadForAHostKeyAreBounded(t *testing.T) {
 	h := &history{reports: map[string][]byte{}}
-	for i := 0; i <= maxKeys; i++ {
+	for i := 0; i <= maxAsked; i++ {
 		id := fmt.Sprint(i)
 		h.entries = append(h.entries, vault.Entry{ID: id, Check: "ssh", Target: "example.org", Date: "2026-12-01", Seq: int64(i)})
 		h.reports[id] = []byte(sshReport(t, sshFacts("KEY"+id)))
 	}
 	s := newService(t, nil, nil, h, nil)
-	if s.keyIsNew(h.entries, pass{target: "example.org"}, "ssh-ed25519 SHA256:KEY1") {
+	if s.newToHistory(h.entries, pass{target: "example.org"}, SSH, reading{hostKey: "ssh-ed25519 SHA256:KEY1"}) != 0 {
 		t.Error("a key inside the bound was not found")
 	}
-	if !s.keyIsNew(h.entries, pass{target: "example.org"}, "ssh-ed25519 SHA256:KEY0") {
+	if s.newToHistory(h.entries, pass{target: "example.org"}, SSH, reading{hostKey: "ssh-ed25519 SHA256:KEY0"}) != 1 {
 		t.Error("the oldest report of one more than the bound was read")
 	}
 }

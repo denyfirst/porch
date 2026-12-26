@@ -9,6 +9,10 @@ import (
 type tag struct {
 	name string
 	attr map[string]string
+
+	// text is what a script element holds, a piece of the page still in
+	// memory and not a copy: what is read from it is what Facts keeps.
+	text string
 }
 
 // scanner walks markup looking for start tags.
@@ -87,11 +91,16 @@ func (s *scanner) next() (tag, bool) {
 		// is read as markup. A self-closing spelling — <script/> — has no
 		// content to skip, and treating it as though it did would swallow the
 		// rest of the page.
+		t := tag{name: name, attr: attrs}
 		if rawText[name] && !selfClosing {
+			start := s.i
 			s.skipToEndTag(name)
+			if name == "script" {
+				t.text = s.src[start:s.i]
+			}
 		}
 
-		return tag{name: name, attr: attrs}, true
+		return t, true
 	}
 }
 

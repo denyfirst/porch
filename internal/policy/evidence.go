@@ -109,6 +109,7 @@ var seenIn = map[string][]string{
 
 	"content.mixed-blocked":           {"The page"},
 	"content.form-posts-in-the-clear": {"The page"},
+	"content.script-from-polyfill-io": {ElsewhereLabel},
 
 	// One is the page's own answer, the other what it said when asked as
 	// though from a site it cannot know.

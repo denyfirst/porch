@@ -199,6 +199,7 @@ func printWebReport(w io.Writer, r webResult) {
 	printFindings(w, r.Findings, r.Host)
 
 	printDeclared(w, r)
+	printElsewhere(w, r)
 	printChains(w, r)
 	printNotes(w, r.Notes, webMethodPage)
 
@@ -278,6 +279,23 @@ func printDeclared(w io.Writer, r webResult) {
 	for _, d := range r.Declared {
 		fmt.Fprintf(w, "    %-*s  %s\n", width, d.Label, d.Says)
 		printChecked(w, "      ", d.Checked, false)
+	}
+}
+
+// printElsewhere writes who else is on the page, a host each: whose it is
+// where that is known, what the page gets from it and what that lets it do.
+// The words are internal/policy's, as the page's are (R16).
+func printElsewhere(w io.Writer, r webResult) {
+	if r.Result == nil || r.Elsewhere == nil {
+		return
+	}
+	fmt.Fprintf(w, "\n  %s\n    %s\n", policy.ElsewhereLabel, wrap(r.Elsewhere.Line, 72, "    "))
+	for _, h := range r.Elsewhere.Hosts {
+		name := h.Host
+		if h.Service != "" {
+			name += "  (" + h.Service + ", " + h.Purpose + ")"
+		}
+		fmt.Fprintf(w, "    %s\n      %s\n", name, wrap(h.Gets+". "+h.Means, 70, "      "))
 	}
 }
 

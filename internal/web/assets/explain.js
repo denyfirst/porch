@@ -264,6 +264,12 @@ const EXPLAIN = Object.freeze({
     "good": "Secure; HttpOnly; SameSite=Lax or Strict",
     "src": ["RFC 6265", "https://www.rfc-editor.org/rfc/rfc6265"]
   },
+  "Who else is on the page": {
+    "about": "Whose code and files the page loads",
+    "what": "Every host other than the page's own that its markup loads from, and each known service its own scripts name. Whose a host is comes from a list Porch carries; nobody is asked. Each one learns the address of every visitor, and one whose script runs here can do whatever the page can.",
+    "good": "Only hosts you can name a reason for. Not graded: whether one belongs here is for you to say. What a script loads later is seen only by a browser.",
+    "src": ["W3C Subresource Integrity", "https://www.w3.org/TR/SRI/"]
+  },
   "The page": {
     "about": "Whether what the page loads is protected",
     "what": "Porch reads the page itself: whether anything on it loads or submits over plain HTTP, and whether code it runs from other sites carries an integrity check.",

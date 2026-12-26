@@ -43,6 +43,7 @@ import (
 	"strings"
 
 	"github.com/denyfirst/porch/internal/display"
+	"github.com/denyfirst/porch/internal/services"
 )
 
 const (
@@ -61,7 +62,13 @@ const (
 
 	// maxReferences bounds what one page can put in a report. A page composed
 	// to hold ten thousand distinct hosts is a page composed for this scanner.
-	maxReferences = 32
+	// It was 32 until the report listed who else is on a page: a shop with a
+	// full set of tags passes that, and is who the list is for.
+	maxReferences = 100
+
+	// maxNamed bounds the services named in the page's own scripts. Each is
+	// one of a list this program carries, so the bound is on the report.
+	maxNamed = 32
 
 	// maxHostLength bounds one host before it is kept. Longer than any real
 	// name, short enough that a report stays a report.
@@ -79,6 +86,16 @@ const (
 	KindImage  Kind = "image"
 	KindMedia  Kind = "media"
 	KindForm   Kind = "form"
+
+	// KindFont and KindFile are what a preload fetches that is neither code
+	// nor an image: a font, or whatever else its as attribute names.
+	KindFont Kind = "font"
+	KindFile Kind = "file"
+
+	// KindConnect is a preconnect: a connection opened before anything needs
+	// it. Nothing is fetched, and the host at the other end learns the
+	// visitor's address all the same.
+	KindConnect Kind = "connection"
 )
 
 // Reference is one thing a page pointed at, reduced to what a report may carry.
@@ -180,6 +197,14 @@ type Facts struct {
 	// MoreThanListed is true when distinct references were found past the
 	// bound, so the list is a sample rather than the set.
 	MoreThanListed bool `json:"moreThanListed,omitempty"`
+
+	// Named are the hosts of known services (internal/services) that the
+	// page's own scripts name in an address. Most tags are put on a page this
+	// way: a few lines in the page that load the rest once they run, which
+	// nothing here does. Only a host of a service on that list is kept, so
+	// what else a script says is not in a report: an address in somebody's
+	// program can be anything.
+	Named []string `json:"named,omitempty"`
 }
 
 // Read scans one page served by host.
@@ -243,9 +268,61 @@ func Read(r io.Reader, host string) Facts {
 			break
 		}
 		p.examine(tag, &facts, add)
+		if tag.name == "script" && tag.attr["src"] == "" && browserRuns(tag) {
+			facts.name(tag.text)
+		}
 	}
 
 	return facts
+}
+
+// browserRuns reports whether a browser runs a script element at all. A type
+// that is not a script's holds data, and tools that ask for consent first
+// change it to one that is not, so that nothing loads until a visitor agrees.
+func browserRuns(t tag) bool {
+	kind := strings.ToLower(strings.TrimSpace(t.attr["type"]))
+	kind, _, _ = strings.Cut(kind, ";")
+	return kind == "" || kind == "module" || strings.HasSuffix(kind, "/javascript") ||
+		strings.HasSuffix(kind, "/x-javascript") || strings.HasSuffix(kind, "/ecmascript")
+}
+
+// name adds the services an inline script names in an address: every host
+// that follows "//", or "\/\/" as JSON writes it, and belongs to one.
+func (f *Facts) name(script string) {
+	for {
+		i := strings.Index(script, "/")
+		if i < 0 {
+			return
+		}
+		script = script[i+1:]
+		switch {
+		case strings.HasPrefix(script, "/"):
+			script = script[1:]
+		case strings.HasPrefix(script, `\/`):
+			script = script[2:]
+		default:
+			continue
+		}
+		n := 0
+		for n < len(script) && n <= maxHostLength && isHostByte(script[n]) {
+			n++
+		}
+		host := fold(script[:n])
+		if _, known := services.Of(host); !known || slices.Contains(f.Named, host) {
+			continue
+		}
+		if len(f.Named) >= maxNamed {
+			f.MoreThanListed = true
+			return
+		}
+		f.Named = append(f.Named, host)
+	}
+}
+
+// isHostByte is a byte a host name in an address is written with. Nothing
+// that could act on a display is one.
+func isHostByte(c byte) bool {
+	return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '-' || c == '.'
 }
 
 // origin is where an address leads, reduced to what the rules ask about.
@@ -342,6 +419,9 @@ func (p *page) examine(t tag, facts *Facts, add func(Reference)) {
 		// integrity is carried only where it means something. The two elements
 		// subresource integrity covers are script and link, and recording it
 		// on an image would invite a rule about a guarantee no browser makes.
+		if !browserRuns(t) {
+			return
+		}
 		p.record(t.attr["src"], KindScript, true, hasIntegrity(t), add)
 	case "iframe", "frame":
 		p.record(t.attr["src"], KindFrame, true, false, add)
@@ -359,8 +439,21 @@ func (p *page) examine(t tag, facts *Facts, add func(Reference)) {
 		switch {
 		case slices.Contains(rel, "stylesheet"):
 			p.record(t.attr["href"], KindStyle, true, hasIntegrity(t), add)
-		case slices.Contains(rel, "preload"), slices.Contains(rel, "modulepreload"):
+		case slices.Contains(rel, "modulepreload"):
 			p.record(t.attr["href"], KindScript, true, hasIntegrity(t), add)
+		case slices.Contains(rel, "preload"):
+			// What a preload fetches is what its as attribute says. Until
+			// 2026-12-27 every one was called a script, and a font fetched
+			// ahead of time read as code from elsewhere.
+			p.record(t.attr["href"], preloaded(t), true, hasIntegrity(t), add)
+		case slices.Contains(rel, "preconnect"):
+			// Only over TLS: a hint over plaintext carries nothing, and is
+			// not mixed content.
+			p.record(t.attr["href"], KindConnect, false, false, func(r Reference) {
+				if !r.Plaintext {
+					add(r)
+				}
+			})
 		}
 
 	case "img", "image":
@@ -383,6 +476,24 @@ func (p *page) examine(t tag, facts *Facts, add func(Reference)) {
 		// control makes, so it is a form action in its own right.
 		p.record(t.attr["formaction"], KindForm, false, false, add)
 	}
+}
+
+// preloaded is what a preload fetches, by its as attribute. One that names
+// nothing is fetched and used for nothing, so it is a file.
+func preloaded(t tag) Kind {
+	switch strings.ToLower(strings.TrimSpace(t.attr["as"])) {
+	case "script", "worker":
+		return KindScript
+	case "style":
+		return KindStyle
+	case "image":
+		return KindImage
+	case "font":
+		return KindFont
+	case "audio", "video", "track":
+		return KindMedia
+	}
+	return KindFile
 }
 
 // hasIntegrity reports whether an element carried a non-empty integrity

@@ -74,7 +74,19 @@ type ContentFacts struct {
 	// MoreThanListed is true when the page held more distinct references than
 	// the bound allows, so the lists are a sample rather than the set.
 	MoreThanListed bool
+
+	// Others is every thing the page gets from a host that is not its own,
+	// for the list of who else is on it (WhoElse).
+	Others []OtherHost
 }
+
+// polyfillIO is the domain of a script service that was sold in 2024 and then
+// served malicious code to the sites that loaded it.
+const polyfillIO = "polyfill.io"
+
+// cvePolyfill is where that is recorded: an advisory for one program whose
+// pages loaded from it, which says what the service became.
+var cvePolyfill = Reference{"polyfill.io — CVE-2024-38526", "https://nvd.nist.gov/vuln/detail/CVE-2024-38526"}
 
 // GradeContent applies the rules above.
 func GradeContent(f ContentFacts) WebResult {
@@ -117,6 +129,31 @@ func GradeContent(f ContentFacts) WebResult {
 				"action is a plain HTTP address: " + namedHosts(f.Forms) + ". Whatever a visitor " +
 				"types there travels in the clear, despite the lock in the address bar.",
 			References: []Reference{mixedContent, owaspHeaders},
+		})
+	}
+
+	// Code from a host published as serving malicious code. Every other
+	// script from elsewhere is reported and not graded, because whether to
+	// trust its host is for the site's owner to say. This one is settled: the
+	// advisory says what the service serves, and the browser runs it. One
+	// with an integrity attribute runs only the file the page expects, and is
+	// not graded.
+	var polyfill []string
+	for _, o := range f.Others {
+		if o.Kind == "script" && !o.Integrity && (o.Host == polyfillIO || strings.HasSuffix(o.Host, "."+polyfillIO)) {
+			polyfill = append(polyfill, o.Host)
+		}
+	}
+	if len(polyfill) > 0 {
+		out.add(Finding{
+			RuleID:  "content.script-from-polyfill-io",
+			Verdict: Insecure,
+			Title:   "The page runs code from polyfill.io",
+			Rationale: "The page loads a script from " + namedHosts(polyfill) + ". That service was sold " +
+				"in 2024 and then served malicious code to the sites that loaded it, as the advisory " +
+				"says. Whoever holds the domain decides what the script does here, with the page's " +
+				"own authority.",
+			References: []Reference{cvePolyfill},
 		})
 	}
 
@@ -175,7 +212,7 @@ func GradeContent(f ContentFacts) WebResult {
 	// A sample that does not say it is one is a list a reader treats as the
 	// set, and then fixes four things believing they were four.
 	if f.MoreThanListed {
-		out.observe("More plaintext references were found than are listed above, so what is named " +
+		out.observe("The page points at more hosts than this check lists, so what is named here " +
 			"is a sample rather than the whole set.")
 	}
 

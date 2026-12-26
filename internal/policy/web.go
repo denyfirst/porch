@@ -35,7 +35,10 @@ import (
 // v6, 2026-10-23. hsts.short-max-age: a policy lasting less than six months
 // is weak, after Mozilla's published minimum. A verdict change on an
 // unchanged site, so a version change. docs/policy-changes.md has v3 to v5.
-const WebVersion = "porch-web-v6"
+//
+// v7, 2026-12-27. content.script-from-polyfill-io: a page that runs a script
+// from a service published as serving malicious code is insecure.
+const WebVersion = "porch-web-v7"
 
 // WebReviewBy is when these rules are read against their references again.
 //

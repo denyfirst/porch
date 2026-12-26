@@ -1,7 +1,7 @@
 # Rule set changes
 
 Every verdict names the rule set that graded it. The ones in force are
-`porch-tls-v12`, `porch-web-v6`, `porch-mail-v8`, `porch-dns-v7` and
+`porch-tls-v12`, `porch-web-v7`, `porch-mail-v8`, `porch-dns-v7` and
 `porch-ssh-v2`. Reports
 from two rule sets are not comparable: a server graded `strong` under one and
 `weak` under the next may not have changed at all. This page says what moved,
@@ -16,6 +16,22 @@ Porch. The numbers did not reset, and older sections keep the names they
 shipped under, because those are the names in the reports.
 
 Newest first.
+
+---
+
+## `porch-web-v6` → `porch-web-v7`
+
+Unreleased.
+
+- **Added `content.script-from-polyfill-io`, insecure.** The page runs a script
+  from polyfill.io, a service that was sold in 2024 and then served malicious
+  code to the sites that loaded it (CVE-2024-38526). A script held to its hash
+  by an `integrity` attribute is not graded, and nor is any other script from
+  elsewhere: the report names them, and whether they belong on the page is for
+  its owner to say.
+- **A script no browser runs is no longer read as one.** A `<script>` whose
+  `type` is not a script's, as tools that wait for a visitor's consent write
+  it, is fetched by nobody, so over `http://` it is not mixed content.
 
 ---
 

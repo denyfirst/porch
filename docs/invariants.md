@@ -325,7 +325,9 @@ name, never derived from anything the site said, and nothing they hold kept.
 `TestAThreeHundredWithNowhereToGoIsAPage`, `TestALongPageIsBoundedAndSaysSo`,
 `TestTheDemonstrationShowsItsOwnEstateWhole`,
 `TestTheScannerDecidesWhetherThePageIsRead`, `TestNoMarkupReachesTheResult`,
-`TestNothingButTheHostSurvives`, `TestOnlyAnExplicitPlaintextAddressCounts`,
+`TestNothingButTheHostSurvives`, `TestAServiceAPagesScriptNamesIsRead`,
+`TestWhoElseIsOnThePageReachesTheReport`,
+`TestOnlyAnExplicitPlaintextAddressCounts`,
 `TestACommentedOutReferenceIsNotOne`, `TestWhatIsInsideAScriptIsNotMarkup`,
 `TestAClosingTagInCapitalsStillCloses`, `TestALongPageIsTruncatedAndSaysSo`,
 `TestTheZeroValueIsNotACleanPage`,
@@ -975,7 +977,8 @@ chosen. SSH is chosen on a switch and a path of its own, offered only for a
 name a report of its SSH server is kept about and off until it is turned on,
 since each check of it is lines in that server's log. A host key no kept
 report about the server has shown is counted as one thing to look at, though
-no rule grades it. The page links to the guide, which says each message word for word. A Telegram bot is reached at
+no rule grades it, and so is each host with code in the page that no kept
+report has listed there. The page links to the guide, which says each message word for word. A Telegram bot is reached at
 api.telegram.org on 443, through safedial, with no redirect followed and no
 error passed on, since the bot's token is part of the address. A mail server
 is reached on 465 with TLS, or on 587 with STARTTLS, whose certificate is
@@ -984,7 +987,7 @@ demonstration (N6).
 
 *Enforced in:* `internal/watch` (`Service.Run`, `Service.run`,
 `Service.check`, `Service.watchedHosts`, `Service.WatchHost`,
-`Service.watchedNames`, `Service.WatchSSH`, `Service.keyIsNew`, `newThings`,
+`Service.watchedNames`, `Service.WatchSSH`, `Service.newToHistory`, `newThings`,
 `MessageFound`, `MessageQuiet`,
 `Telegram.Send`, `Mail.Send`, `LoadChannels`, `readChannelFile`,
 `Service.Handler`), `internal/inside` (`Settings.SetWatch`,
@@ -1024,7 +1027,7 @@ demonstration (N6).
 `TestAHostKeyNoReportHasShownIsSomethingToLookAt`,
 `TestTheReportsReadForAHostKeyAreBounded`,
 `TestASilentResolverIsNotAnSSHServerThatStopped`,
-`TestSSHIsChosenOnAPathOfItsOwn`,
+`TestSSHIsChosenOnAPathOfItsOwn`, `TestNewCodeInThePageIsSomethingToLookAt`,
 `TestTheNamesWhoseSSHIsWatchedAreKeptApart`,
 `TestSSHHasASwitchOfItsOwnOnThePage`
 
