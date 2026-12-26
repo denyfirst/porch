@@ -5060,7 +5060,14 @@ function reportChanges(now, before) {
     pqNow: null,
     pqBefore: null,
     pqMoved: false,
+    keyNow: hostKeyOf(now),
+    keyBefore: hostKeyOf(before),
+    keyMoved: false,
   };
+  // An SSH server's host key, compared wherever both reports read one: it is
+  // the server's identity, and no rule grades it changing. A key not read is
+  // no key, and not another one (R4).
+  changes.keyMoved = changes.keyNow !== "" && changes.keyBefore !== "" && changes.keyNow !== changes.keyBefore;
   if (!changes.measured) return changes;
   const a = reportFindings(now);
   const b = reportFindings(before);
@@ -5077,6 +5084,14 @@ function reportChanges(now, before) {
     changes.pqMoved = pqNow.tone !== pqBefore.tone;
   }
   return changes;
+}
+
+// hostKeyOf is the key an SSH report read, its type and its fingerprint as
+// ssh prints it, and empty where it read none or is of another check.
+function hostKeyOf(report) {
+  if (!report || !String(report.policy || "").startsWith("porch-ssh-")) return "";
+  const key = report.observed && report.observed.hostKey;
+  return key && key.type && key.fingerprint ? key.type + " " + key.fingerprint : "";
 }
 
 // pqOfReport is a kept report's post-quantum answer, from whichever of the
@@ -5109,6 +5124,13 @@ function changesBlock(changes, now, before, beforeDate) {
     box.appendChild(el("p", null, "Graded under " + (before.policy || "no rule set") + " then and " +
       (now.policy || "no rule set") + " now. A verdict from one rule set means nothing under " +
       "another, so the two verdicts are not compared."));
+  }
+
+  // Above the findings, and said whether or not either was graded.
+  if (changes.keyMoved) {
+    box.appendChild(el("p", null, "The host key is another one: " + changes.keyBefore + " then, " +
+      changes.keyNow + " now. A reinstalled server and a renewed key do this, and so does a server " +
+      "that only claims to be yours. If nobody changed it, find out why before anybody signs in over SSH."));
   }
 
   if (!changes.measured) {
@@ -5628,7 +5650,7 @@ async function overviewLoad() {
   try {
     const watch = await historyRequest("GET", "/api/v1/watch");
     if (watch && watch.on === true) {
-      for (const n of readWatchNames(watch.names)) if (n.on) watched.add(n.name);
+      for (const n of readWatchNames(watch.names)) if (n.on || n.sshOn) watched.add(n.name);
     }
   } catch {
     // Said by its absence: no row is marked.
@@ -5804,12 +5826,12 @@ function overviewChanges(groups, records) {
         if (!now || !before) continue;
         pairs++;
         const changes = reportChanges(now.report, before.report);
-        if (!changes.measured) {
+        if (!changes.measured && !changes.keyMoved) {
           unmeasured++;
           continue;
         }
         const verdictMoved = changes.samePolicy && changes.verdictNow !== changes.verdictBefore;
-        if (!changes.appeared.length && !changes.gone.length && !verdictMoved && !changes.pqMoved) continue;
+        if (!changes.appeared.length && !changes.gone.length && !verdictMoved && !changes.pqMoved && !changes.keyMoved) continue;
         changed.push({ name, e: run[0], now: now.report, before: before.report, previous: run[1] });
       }
     }
@@ -6990,6 +7012,8 @@ function readWatchNames(list) {
       name: n.name,
       on: n.on === true,
       under: typeof n.under === "string" && WATCH_NAME.test(n.under) ? n.under : "",
+      ssh: n.ssh === true,
+      sshOn: n.sshOn === true,
     }));
 }
 
@@ -7143,12 +7167,16 @@ function watchLastSays(state) {
 let watchPoll = null;
 
 // showWatchNames draws what Watch checks: each proven domain with a switch,
-// and under it, hanging from it, each name a report is kept about. A switch
-// that had the keyboard keeps it when the list is drawn again.
+// and under it, hanging from it, each name a report is kept about. A name
+// whose SSH server was checked has a second switch for that alone, and says
+// what the first one runs, so the two cannot be taken for each other. A
+// switch that had the keyboard keeps it when the list is drawn again.
 function showWatchNames(names) {
   const list = document.getElementById("watch-names");
   const empty = document.getElementById("watch-names-empty");
-  const had = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.name : "";
+  const active = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset : {};
+  const had = active.name || "";
+  const hadSSH = active.ssh || "";
   clear(list);
   names.forEach((n, i) => {
     const next = names[i + 1];
@@ -7165,16 +7193,42 @@ function showWatchNames(names) {
     const knob = el("span", "update-switch");
     knob.setAttribute("aria-hidden", "true");
     label.appendChild(knob);
-    label.appendChild(el("span", "watch-name-text", n.name));
+    const text = el("span", "watch-name-text", n.name);
+    if (n.ssh) text.appendChild(el("span", "watch-host-checks", "Transport, Reach, Mail, DNS"));
+    label.appendChild(text);
     label.appendChild(el("span", "watch-name-state", n.on ? "Every day" : "Off"));
     item.appendChild(label);
+    const ssh = n.ssh ? watchSSHSwitch(n) : null;
+    if (ssh) item.appendChild(ssh.label);
     list.appendChild(item);
-    box.addEventListener("change", () => watchChooseName(box, n.name));
+    box.addEventListener("change", () => watchChooseName(box, "names", n.name));
     if (had && had === n.name) box.focus();
+    if (ssh && hadSSH && hadSSH === n.name) ssh.box.focus();
   });
   list.hidden = names.length === 0;
   empty.hidden = names.length !== 0;
   empty.textContent = names.length ? "" : "No domain is proven yet. Domains has the record each needs.";
+}
+
+// watchSSHSwitch is the switch for one name's SSH server, under the name's
+// own. It says the name to a screen reader, which hears it apart from the row.
+function watchSSHSwitch(n) {
+  const label = el("label", "update-toggle watch-name-toggle watch-name-ssh");
+  const box = el("input");
+  box.type = "checkbox";
+  box.setAttribute("role", "switch");
+  box.checked = n.sshOn;
+  box.dataset.ssh = n.name;
+  label.appendChild(box);
+  const knob = el("span", "update-switch");
+  knob.setAttribute("aria-hidden", "true");
+  label.appendChild(knob);
+  const text = el("span", "watch-name-text", "SSH");
+  text.appendChild(el("span", "visually-hidden", " on " + n.name));
+  label.appendChild(text);
+  label.appendChild(el("span", "watch-name-state", n.sshOn ? "Every day" : "Off"));
+  box.addEventListener("change", () => watchChooseName(box, "ssh", n.name));
+  return { label, box };
 }
 
 // showWatchHosts draws what Watch checks on your network, apart from the
@@ -7250,16 +7304,17 @@ function watchRefocus(list, key, value, had) {
   }
 }
 
-// watchChooseName turns one name on or off. Not kept is shown as not kept.
-async function watchChooseName(box, name) {
+// watchChooseName turns one name on or off: its checks where what is "names",
+// and its SSH server where it is "ssh". Not kept is shown as not kept.
+async function watchChooseName(box, what, name) {
   const status = document.getElementById("watch-status");
   const want = box.checked;
   const had = document.activeElement === box;
   box.disabled = true;
   try {
-    showWatch(readWatch(await watchRequest("POST", "/api/v1/watch/names", { name: name, on: want })));
+    showWatch(readWatch(await watchRequest("POST", "/api/v1/watch/" + (what === "ssh" ? "ssh" : "names"), { name: name, on: want })));
     status.textContent = "";
-    watchRefocus("watch-names", "name", name, had);
+    watchRefocus("watch-names", what === "ssh" ? "ssh" : "name", name, had);
   } catch (err) {
     box.checked = !want;
     box.disabled = false;

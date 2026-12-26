@@ -101,6 +101,7 @@ Served by `internal/httpapi`, `internal/access`, `internal/watch`,
 - `/api/v1/watch/` — the prefix of Watch's paths.
 - `/api/v1/watch/settings` — what Watch checks, and where it says so.
 - `/api/v1/watch/names` — which domains Watch checks.
+- `/api/v1/watch/ssh` — whose SSH server Watch checks.
 - `/api/v1/watch/hosts` — which hosts on your network Watch checks.
 - `/api/v1/watch/run` — a run now.
 - `/api/v1/watch/test` — a test message to every channel.
@@ -231,6 +232,12 @@ Each line names a test that holds it.
   `TestTheDomainListAddsListsAndRemoves` `TestDomainsOffersAProof`
 - Watch: only what was chosen, on its schedule.
   `TestWatchChecksOnlyWhatWasChosen` `TestWhenTheScheduleLooks`
+- Watch checks the SSH server of a name where that was chosen apart, off until
+  it is, and counts a host key no kept report has shown.
+  `TestSSHIsWatchedOnlyWhereItWasChosenApart` `TestSSHHasASwitchOfItsOwnOnThePage`
+  `TestAHostKeyNoReportHasShownIsSomethingToLookAt`
+- Two SSH reports compared say that the host key is another one, with both.
+  `TestAnotherHostKeyIsSaidWhereTwoReportsAreCompared`
 - Watch on your network: each host chosen apart, off until chosen, checked
   from your network with what was checked there before, and never named in
   a message.

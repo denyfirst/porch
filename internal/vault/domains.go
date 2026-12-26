@@ -60,13 +60,19 @@ type Domain struct {
 	// WatchNames are the names under this domain Watch checks as well, each
 	// chosen on the Watch page. None until one is.
 	WatchNames []string `json:"watchNames,omitempty"`
+
+	// WatchSSH are the names whose SSH server Watch checks: the domain
+	// itself, or a name under it, each chosen on the Watch page apart from
+	// the other checks, since a server's log shows it. None until one is.
+	WatchSSH []string `json:"watchSSH,omitempty"`
 }
 
 // Watched reports whether Watch checks the domain itself.
 func (d Domain) Watched() bool { return d.Watch == nil || *d.Watch }
 
 // MaxWatchNames bounds the names under one domain that Watch checks: each is
-// four checks a day against somebody's server.
+// four checks a day against somebody's server. The names whose SSH server is
+// checked are bounded by the same number, apart.
 const MaxWatchNames = 20
 
 // ErrTooManyNames is a domain with MaxWatchNames names watched already.
@@ -153,37 +159,85 @@ func (d *Domains) SetWatch(name string, on bool) error {
 	if err != nil {
 		return err
 	}
+	owner := ownerOf(list, name)
+	if owner < 0 {
+		return ErrNotFound
+	}
+	if list[owner].Name == name {
+		list[owner].Watch = &on
+		return d.write(gcm, list)
+	}
+	names, err := chosen(list[owner].WatchNames, name, on)
+	if err != nil {
+		return err
+	}
+	list[owner].WatchNames = names
+	return d.write(gcm, list)
+}
+
+// SetWatchSSH turns Watch's daily check of a name's SSH server on or off,
+// apart from the other checks SetWatch chooses. The name is a domain on the
+// list or a name under one, and is kept with it as SetWatch keeps one.
+func (d *Domains) SetWatchSSH(name string, on bool) error {
+	name, ok := Normalise(name)
+	if !ok {
+		return ErrNotFound
+	}
+	gcm, err := sealer(d.Key)
+	if err != nil {
+		return err
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	list, err := d.read(gcm)
+	if err != nil {
+		return err
+	}
+	owner := ownerOf(list, name)
+	if owner < 0 {
+		return ErrNotFound
+	}
+	names, err := chosen(list[owner].WatchSSH, name, on)
+	if err != nil {
+		return err
+	}
+	list[owner].WatchSSH = names
+	return d.write(gcm, list)
+}
+
+// ownerOf is the place on the list of the domain a name is kept with: the
+// domain itself, or the longest the name ends with, as a report on it is
+// kept. -1 where there is none.
+func ownerOf(list []Domain, name string) int {
 	owner := -1
 	for i, x := range list {
 		if x.Name == name {
-			list[i].Watch = &on
-			return d.write(gcm, list)
+			return i
 		}
 		if strings.HasSuffix(name, "."+x.Name) && (owner < 0 || len(x.Name) > len(list[owner].Name)) {
 			owner = i
 		}
 	}
-	if owner < 0 {
-		return ErrNotFound
-	}
-	names := list[owner].WatchNames[:0:0]
-	for _, n := range list[owner].WatchNames {
+	return owner
+}
+
+// chosen is names with name in it or out of it, in order, and at most
+// MaxWatchNames of them.
+func chosen(names []string, name string, on bool) ([]string, error) {
+	var out []string
+	for _, n := range names {
 		if n != name {
-			names = append(names, n)
+			out = append(out, n)
 		}
 	}
 	if on {
-		if len(names) >= MaxWatchNames {
-			return ErrTooManyNames
+		if len(out) >= MaxWatchNames {
+			return nil, ErrTooManyNames
 		}
-		names = append(names, name)
-		sort.Strings(names)
+		out = append(out, name)
+		sort.Strings(out)
 	}
-	if len(names) == 0 {
-		names = nil
-	}
-	list[owner].WatchNames = names
-	return d.write(gcm, list)
+	return out, nil
 }
 
 // Mark records what a proof check just said about a name on the list. A name

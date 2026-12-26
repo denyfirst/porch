@@ -6821,7 +6821,9 @@ button.overview-name:focus-visible { outline: 2px solid var(--tool); outline-off
 .watch-name-list { --tree: color-mix(in srgb, var(--ink-faint) 70%, transparent); margin: 0; padding: 0; list-style: none; }
 .watch-name { position: relative; padding: 0.625rem 0; }
 .watch-name + .watch-name:not(.watch-name-sub) { border-top: 1px solid var(--rule); }
-.watch-name-toggle { align-items: center; min-height: 1.75rem; }
+/* The switch and the state stand on the name's first line, where the line
+   that hangs it from its domain meets it, whether the name wraps or not. */
+.watch-name-toggle { align-items: flex-start; min-height: 1.75rem; padding-top: 0.125rem; line-height: 1.5rem; }
 .watch-name-text { flex: 1 1 auto; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
 .watch-name-sub .watch-name-text { font-weight: 500; }
 /* Its state keeps its width; a long name wraps beside it instead. */
@@ -6851,10 +6853,14 @@ button.overview-name:focus-visible { outline: 2px solid var(--tool); outline-off
 .watch-name-parent::after { height: 0.625rem; }
 .watch-name-parent .update-switch { position: relative; z-index: 1; }
 
+/* The switch for a name's SSH server, under the name's own. */
+.watch-name-ssh { margin-top: 0.375rem; }
+.watch-name-ssh .watch-name-text { font-weight: 500; }
+
 /* On your network: the hosts apart from the domains, each with the checks
    Watch would repeat on it under its name. */
 .watch-network[hidden] { display: none; }
-.watch-host-checks { display: block; margin-top: 0.125rem; font-size: 0.8125rem; font-weight: 400; color: var(--ink-soft); }
+.watch-host-checks { display: block; font-size: 0.8125rem; line-height: 1.25rem; font-weight: 400; color: var(--ink-soft); }
 
 /* A channel: its name in the label column, whether it is set up, and its
    steps folded beneath, opened and shut by the row itself. */

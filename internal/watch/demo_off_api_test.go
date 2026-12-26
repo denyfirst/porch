@@ -22,7 +22,7 @@ import (
 func TestTheServiceAdmitsWhatWatchAsksAsThePagesOwn(t *testing.T) {
 	api := httpapi.New(&scan.Scanner{}, httpapi.Limits{}, nil)
 	s := &Service{API: api}
-	for _, check := range Checks {
+	for _, check := range append(slices.Clone(Checks), SSH) {
 		status, body := s.check(context.Background(), check, "nsa.gov", "")
 		var r struct {
 			Error struct {

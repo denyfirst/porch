@@ -3,6 +3,7 @@ package watch
 import (
 	"encoding/json"
 	"strconv"
+	"strings"
 
 	"github.com/denyfirst/porch/internal/ctsearch"
 	"github.com/denyfirst/porch/internal/policy"
@@ -32,6 +33,10 @@ type reading struct {
 	logsRead bool
 	logged   map[string]bool
 	unseen   []string
+
+	// hostKey is the key an SSH server presented, its type and fingerprint;
+	// empty where none was read, which is no key and not another one (R4).
+	hostKey string
 }
 
 // How far a report's key exchange is post-quantum, in order. Unmeasured is
@@ -59,17 +64,63 @@ func read(report []byte) reading {
 		r.policy, _ = top["policy"].(string)
 		r.graded = severity[r.verdict] > 0
 		r.pq = postQuantum(top)
+		if ssh := sshObserved(top); ssh != nil {
+			r.hostKey = hostKey(ssh)
+			r.graded = r.graded || serverRead(ssh)
+		}
 		r.logsRead, r.logged, r.unseen = logs(top)
 	}
 	walk(doc, 0, r.keys)
 	return r
 }
 
-// postQuantum reads what a Transport or Mail report measured of the key
-// exchange: the one extra handshake at the website, or how many exchangers
-// chose a post-quantum group of how many measured. Anything else, and a
-// report kept before either was recorded, is unmeasured.
+// sshObserved is what an SSH report read, and nil for any other report.
+func sshObserved(top map[string]any) map[string]any {
+	if set, _ := top["policy"].(string); !strings.HasPrefix(set, "porch-ssh-") {
+		return nil
+	}
+	observed, _ := top["observed"].(map[string]any)
+	return observed
+}
+
+// hostKey is the key an SSH report read, as "type fingerprint".
+func hostKey(ssh map[string]any) string {
+	key, _ := ssh["hostKey"].(map[string]any)
+	kind, _ := key["type"].(string)
+	fingerprint, _ := key["fingerprint"].(string)
+	if kind == "" || fingerprint == "" {
+		return ""
+	}
+	return kind + " " + fingerprint
+}
+
+// serverRead is an SSH report with everything the server itself was asked:
+// what it offers, and its key with a signature that holds. Such a report can
+// still carry no verdict, where the resolver did not answer for the
+// fingerprint in DNS. That is a question DNS left open and not a server that
+// stopped answering, which is what Watch would otherwise say.
+func serverRead(ssh map[string]any) bool {
+	lists, _ := ssh["algorithmsRead"].(bool)
+	key, _ := ssh["hostKey"].(map[string]any)
+	verified, _ := key["verified"].(bool)
+	return lists && verified
+}
+
+// postQuantum reads what a Transport, Mail or SSH report measured of the key
+// exchange: the one extra handshake at the website, how many exchangers
+// chose a post-quantum group of how many measured, or whether the SSH server
+// lists one. Anything else, and a report kept before it was recorded, is
+// unmeasured.
 func postQuantum(top map[string]any) int {
+	if ssh := sshObserved(top); ssh != nil {
+		if line, _ := ssh["postQuantumLine"].(string); line == "" {
+			return pqUnmeasured
+		}
+		if offered, _ := ssh["postQuantum"].([]any); len(offered) > 0 {
+			return pqAll
+		}
+		return pqNone
+	}
 	if tls, ok := top["tls"].(map[string]any); ok {
 		pq, _ := tls["postQuantum"].(map[string]any)
 		if measured, _ := pq["measured"].(bool); !measured {
@@ -172,6 +223,9 @@ func walk(node any, depth int, keys map[string]bool) {
 //     that stops offering it says nothing either, and the recordings made
 //     from then on are the ones a quantum computer can open.
 //
+// An SSH server's host key is compared apart, with every report kept about
+// the name and not the last one alone (Service.keyIsNew).
+//
 // A finding that went away is not something to look at, and nor is a key
 // exchange that became post-quantum. Both are in History, and on the Overview.
 func newThings(before *reading, now reading) int {
@@ -190,7 +244,7 @@ func newThings(before *reading, now reading) int {
 			n++
 		}
 	}
-	if n == 0 && before.policy == now.policy && severity[now.verdict] > severity[before.verdict] {
+	if n == 0 && before.policy == now.policy && severity[before.verdict] > 0 && severity[now.verdict] > severity[before.verdict] {
 		n = 1
 	}
 	if before.pq != pqUnmeasured && now.pq != pqUnmeasured && now.pq < before.pq {

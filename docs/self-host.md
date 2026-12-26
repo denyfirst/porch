@@ -788,9 +788,8 @@ program holds it, and no setting reaches it.
 Under **Watch**, turn on **Every day** and choose the hour, in UTC. Once a
 day, a few minutes past it, the installation runs Transport, Reach, Mail and
 DNS on what is turned on under **What it checks**, and sends a message when
-something new needs looking at. SSH is not among them for a domain: it runs
-only when you ask, from its own page. A host turned on under
-**On your network** is checked from your network, as below.
+something new needs looking at. SSH has a switch of its own there. A host
+turned on under **On your network** is checked from your network, as below.
 
 - **What it checks** is chosen name by name: each proven domain, and under
   it each name a check of which is kept in History. A domain proven before
@@ -799,6 +798,11 @@ only when you ask, from its own page. A host turned on under
   somebody chose. The choice is kept in the sealed domain list, never in the
   clear, and at most 20 names under one domain are watched. The Overview
   marks each name Watch checks with **Watched daily**.
+- **SSH** is chosen apart, on the same list: a name's SSH server is offered
+  once you have checked it on the **SSH** page, and starts off, with the name's
+  other checks on or off. It has a switch of its own because a server's log
+  shows it, a few lines a day ([checks.md](checks.md#ssh)). At most 20 under one
+  domain are watched.
 - **On your network**, where internal mode is on, is chosen host by host:
   each host a check of which from your network is kept in History. Watch
   repeats on it, from your network, the checks kept about it from there:
@@ -824,12 +828,19 @@ only when you ask, from its own page. A host turned on under
 - **What counts as new**: a finding no report before it had, a verdict that
   got worse under the same rule set, a domain that stopped answering, a
   domain whose proof has gone, a key exchange that resists a quantum
-  computer less than it did ([post-quantum.md](post-quantum.md)), and a
-  certificate the public logs list for the name that the report before did not:
-  valid, and not the one the server presents. A renewal that was put in place
+  computer less than it did ([post-quantum.md](post-quantum.md)), an SSH host
+  key no earlier report about the server showed, and a certificate the public
+  logs list for the name that the report before did not: valid, and not the one
+  the server presents. A renewal that was put in place
   sends nothing, nor does the certificate it replaced, which the logs listed
   already; a search of the logs that did not answer, either time, compares
   nothing. A finding that went away is in History, and sends nothing.
+- **Another host key** is what a reinstalled server shows, and what a server
+  that only claims to be yours shows. The report in History has both keys, as
+  `ssh` prints them. If nobody changed it, find out why before anybody signs in
+  over SSH. A name with several servers behind it shows each one's key in
+  turn: each is new once. Watch reads the newest 100 reports it kept about the
+  server, and a report deleted from History is one it no longer knows.
 - **Run now** and **Send a test message** are on the page.
 - **What it keeps on disk**, in `porch-data/watch.json`: whether it is on, its
   hour, the days it ran and last sent a message, and how many domains, hosts
