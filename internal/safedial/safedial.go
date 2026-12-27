@@ -160,7 +160,8 @@ const (
 	defaultMaxAddrs     = 8
 )
 
-// Dialer opens TCP connections to public addresses only. The zero value is
+// Dialer opens TCP connections, and with DialUDP a UDP socket, to public
+// addresses only. The zero value is
 // usable and applies the defaults documented on each field.
 type Dialer struct {
 	// Timeout bounds a single connection attempt. Zero means ten seconds.
@@ -278,6 +279,34 @@ func (d *Dialer) DialContext(ctx context.Context, network, address string) (net.
 		return nil, err
 	}
 	return nil, fmt.Errorf("%w: %q has no usable public address%s", ErrBlocked, host, truncNote(truncated, limit))
+}
+
+// DialUDP connects a UDP socket to one public address, which has to be given as
+// an address and not as a name.
+//
+// Apart from DialContext, which refuses everything but TCP: a socket connects
+// to nothing until something is written, so there is no attempt that fails and
+// no next address to try, and a name would be resolved here for a caller that
+// has an address already. The same two refusals, of the port and of the
+// address, come before the socket exists.
+func (d *Dialer) DialUDP(ctx context.Context, address string) (net.Conn, error) {
+	host, port, err := net.SplitHostPort(address)
+	if err != nil {
+		return nil, fmt.Errorf("safedial: bad address %q: %w", address, err)
+	}
+	if err := d.checkPort(port); err != nil {
+		return nil, err
+	}
+	addr, err := netip.ParseAddr(host)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %q is not an address", ErrBlocked, host)
+	}
+	addr = addr.Unmap()
+	if err := checkAddr(addr); err != nil {
+		return nil, err
+	}
+	inner := net.Dialer{Timeout: d.perAttemptTimeout()}
+	return inner.DialContext(ctx, "udp", net.JoinHostPort(addr.String(), port))
 }
 
 // soleFamily names the address family when every attempt used it, and returns

@@ -353,7 +353,7 @@ var checkPages = map[string]string{
 // knows before pressing the button what it will ask of their servers and of
 // anybody else.
 var checkReaches = map[string]string{
-	"tls":  "The server on its TLS port, one handshake per version and cipher suite; twenty-one ports of services that should never face the internet, one connection each with nothing sent; the certificate's authority, for its revocation list and for when it wants the certificate renewed; and Cert Spotter.",
+	"tls":  "The server on its TLS port, one handshake per version and cipher suite, and one over UDP for HTTP/3; twenty-one ports of services that should never face the internet, one connection each with nothing sent; the certificate's authority, for its revocation list and for when it wants the certificate renewed; and Cert Spotter.",
 	"web":  "The site on ports 80 and 443: its front page, security.txt, the other form of the name, and eleven files that should never be served; and hstspreload.org.",
 	"mail": "DNS, through the resolver; the MTA-STS policy file; and each mail server, up to eight, on port 25 to ask for STARTTLS, and your own on the six ports mail programs use. No mail and no password is sent.",
 	"dns":  "The domain's name servers, mostly through the resolver; its registry, over RDAP; and RIPEstat, for whether its routes are signed.",

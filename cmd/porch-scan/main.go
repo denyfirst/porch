@@ -49,6 +49,7 @@ import (
 	"github.com/denyfirst/porch/internal/exposure"
 	"github.com/denyfirst/porch/internal/ocspquery"
 	"github.com/denyfirst/porch/internal/policy"
+	"github.com/denyfirst/porch/internal/quicprobe"
 	"github.com/denyfirst/porch/internal/renewal"
 	"github.com/denyfirst/porch/internal/sarif"
 	"github.com/denyfirst/porch/internal/scan"
@@ -138,6 +139,10 @@ func tlsScanner(timeout time.Duration, allowPrivate bool, resolver string) *scan
 	// sent (internal/exposure). Through safedial even with -allow-private:
 	// the list is about what the internet can reach.
 	scanner.Exposure = &exposure.Prober{}
+
+	// And one QUIC handshake, the way a browser told of HTTP/3 comes in.
+	// Through safedial too, for the same reason.
+	scanner.HTTP3 = &quicprobe.Prober{}
 
 	if allowPrivate {
 		// Deliberate opt-out of the SSRF guard. Reasonable for a local
@@ -723,6 +728,9 @@ func printReport(w io.Writer, r result) {
 	}
 	if r.ECHLine != "" {
 		fmt.Fprintf(w, "  ECH           %s\n", wrap(r.ECHLine, 60, "                "))
+	}
+	if r.HTTP3Line != "" {
+		fmt.Fprintf(w, "  HTTP/3        %s\n", wrap(r.HTTP3Line, 60, "                "))
 	}
 	if r.ExposureLine != "" {
 		fmt.Fprintf(w, "\n  Exposed       %s\n", wrap(r.ExposureLine, 60, "                "))

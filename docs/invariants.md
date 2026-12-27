@@ -53,7 +53,8 @@ the one already asked for its address, reached through `safedial.Inside` on
 port 53 over TCP, and asks nothing for a host given by its address; TLS asks neither the certificate transparency logs,
 the revocation lists and responders, the certificate's authority about
 renewing it, nor public DNS for which authorities
-may issue or for the HTTPS record, nor this machine's resolver, nor does it
+may issue or for the HTTPS record, nor this machine's resolver, nor is HTTP/3
+tried, nor does it
 connect to any other port on the host; Reach follows a redirect only on the
 same name, and asks neither the other form of the name, its IPv6
 addresses, this machine's resolver nor the HSTS preload list, while the
@@ -128,6 +129,9 @@ same place (N16).
 ### N3 — Only implicit-TLS ports are dialled, and a fixed list of services that should not face the internet
 
 *Enforced in:* `internal/scan`, in `Scanner.Scan`, unless `AllowAnyPort`;
+`internal/quicprobe.Prober`, the one thing here that speaks UDP to a scanned
+host: port 443 alone, one handshake, through `internal/safedial.Dialer.DialUDP`,
+which takes an address and never a name;
 `internal/scan.Scanner.prober`, passed to `internal/safedial.Dialer`;
 `internal/exposure.Services` and `internal/exposure.Prober.Probe`, which dial
 only those ports, through safedial, at two addresses at most, and send nothing;
@@ -145,6 +149,7 @@ named by the domain, inside it and not behind an alias
 *Lifted by:* the command line only
 
 *Guarded by:* `TestScannerEnforcesPortsByDefault`, `TestCheckPort`,
+`TestAUDPSocketIsRefusedAsAConnectionIs`, `TestTheHandshakeGoesThroughTheGuard`,
 `TestAllowedPortsAreImplicitTLS`, `TestThePortAllowListReachesTheDialer`,
 `TestTheAllowListReachesTheDialer`,
 `TestTheDefaultDiallerReachesOnlyPort25OnPublicAddresses`,

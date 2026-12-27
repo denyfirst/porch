@@ -58,6 +58,18 @@ handshake a browser makes with that key (RFC 9849). Where the server declines
 it, one more again, naming the key's public name, as a browser's outer hello
 does. No HTTP request.
 
+On port 443, also one QUIC handshake over UDP, at the first address TLS over TCP
+answered at: the way a browser that has been told of HTTP/3 comes in (RFC 9114,
+RFC 9001). Up to three copies of the hello are sent where nothing comes back. The
+handshake is finished and the connection closed, with no request and no stream.
+What the server chose as a key exchange, and whether it presented the certificate
+it presents over TCP, is reported. A certificate met only there is graded by every
+rule that grades the others, since a browser is given it. HTTP/3 itself is not
+graded, and no answer is said as no answer from here: a network that drops UDP and
+a server that does not offer HTTP/3 look the same. A server that chooses ChaCha20
+for the handshake is said to answer and not read: Go's standard library keeps that
+cipher to itself.
+
 **Connects to:** twenty-one ports of services that should never face the
 internet — FTP, Telnet, NetBIOS, SMB, rsync, Microsoft SQL Server, Oracle,
 NFS, the Docker API, etcd, MySQL, Remote Desktop, PostgreSQL, VNC, CouchDB,
@@ -445,7 +457,7 @@ leaves out:
   so the question does not arise and the server is graded on the rest.
 - **TLS** asks port 443 alone: not the twenty-one service ports, the
   certificate transparency logs, the revocation lists and responders, the
-  certificate's authority about renewing it, CAA or the HTTPS record. A certificate the operator's own authority vouches for is
+  certificate's authority about renewing it, CAA, the HTTPS record or HTTP/3. A certificate the operator's own authority vouches for is
   reported as trusted by it, never by a public root, and the rules that bind
   a public authority, random serial numbers, the limit on a certificate's
   lifetime and the browsers' logging policy, are not applied to it; a lifetime

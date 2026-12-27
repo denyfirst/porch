@@ -51,6 +51,7 @@ import (
 	"github.com/denyfirst/porch/internal/ocspquery"
 	"github.com/denyfirst/porch/internal/passivedns"
 	"github.com/denyfirst/porch/internal/policy"
+	"github.com/denyfirst/porch/internal/quicprobe"
 	"github.com/denyfirst/porch/internal/rdap"
 	"github.com/denyfirst/porch/internal/renewal"
 	"github.com/denyfirst/porch/internal/rpki"
@@ -1235,12 +1236,14 @@ func serviceScanner(roots *x509.CertPool, scope *verify.Scope, resolver string, 
 		scanner.Responder = &ocspquery.Fetcher{Timeout: timeout}
 		scanner.Renewal = &renewal.Fetcher{}
 		scanner.Exposure = &exposure.Prober{}
+		scanner.HTTP3 = &quicprobe.Prober{}
 	}
 	if demo.Enabled {
 		scanner.Logs = demoMonitor(timeout)
 		scanner.Responder = &ocspquery.Fetcher{Timeout: timeout}
 		scanner.Renewal = &renewal.Fetcher{}
 		scanner.Exposure = &exposure.Prober{}
+		scanner.HTTP3 = &quicprobe.Prober{}
 	}
 
 	// Always, and never nil. An empty Server already means this machine's own

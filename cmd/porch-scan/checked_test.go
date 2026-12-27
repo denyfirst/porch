@@ -8,8 +8,29 @@ import (
 
 	"github.com/denyfirst/porch/internal/policy"
 	"github.com/denyfirst/porch/internal/scan"
+	"github.com/denyfirst/porch/internal/tlsprobe"
 	"github.com/denyfirst/porch/internal/webscan"
 )
+
+// What answered on UDP 443 is a row of its own in both faces, in the server's
+// words, and none where nothing was asked.
+func TestTheHTTP3RowIsDrawnInBothFaces(t *testing.T) {
+	page, err := os.ReadFile("../../internal/web/assets/app.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(page), `if (report && report.http3Line) {
+    fact("HTTP/3", report.http3Line);`) {
+		t.Error("the page has no row for HTTP/3")
+	}
+	for line, want := range map[string]bool{"answers on UDP 443": true, "": false} {
+		var buf bytes.Buffer
+		printReport(&buf, result{Result: &scan.Result{Target: "example.com:443", TLS: &tlsprobe.Report{}, HTTP3Line: line}})
+		if strings.Contains(buf.String(), "\n  HTTP/3        "+line+"\n") != want {
+			t.Errorf("with %q the terminal says\n%s", line, buf.String())
+		}
+	}
+}
 
 // What a line counted is on both faces: the page folds a list under the line
 // and the terminal prints the same items, grouped by what came back (R16).
