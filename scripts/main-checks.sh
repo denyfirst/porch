@@ -17,6 +17,11 @@
 # nothing. A job that said nothing in nine days, which is a week and a late
 # start, has stopped running, and that is not green either.
 #
+# Neither is a workflow none of whose jobs said anything. Until 2026-12-27 a run
+# cancelled before any job began passed for green where no older run could
+# answer for it: of CI and CodeQL only the newest is read, and a commit to
+# release may have only one.
+#
 # Runs still going are waited for, up to forty minutes. For a release, so is a
 # workflow that has not run on that commit at all: it has to be started.
 #
@@ -140,8 +145,16 @@ for file in ${files}; do
 	done <"${tmp}/done"
 	awk -F '\t' -v name="${name}" -v page="${page}" -v ci="${file}" '
 		$2 == "skipped" { if (!($1 in said)) idle[$1] = 1; next }
-		!($1 in said) { said[$1] = 1; delete idle[$1]; if ($2 != "success") print name ": " $1 "\t" $2 "\t" $3 }
-		END { if (ci != "ci.yml") for (job in idle) if (job != "the run itself") print name ": " job "\thas not run\t" page }
+		!($1 in said) {
+			said[$1] = 1
+			delete idle[$1]
+			if ($1 != "the run itself" || $2 != "success") answered = 1
+			if ($2 != "success") print name ": " $1 "\t" $2 "\t" $3
+		}
+		END {
+			if (ci != "ci.yml") for (job in idle) if (job != "the run itself") { answered = 1; print name ": " job "\thas not run\t" page }
+			if (!answered) print name "\thas not run\t" page
+		}
 	' "${tmp}/jobs" >>"${tmp}/red"
 done
 
