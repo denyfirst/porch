@@ -140,8 +140,13 @@ var seenIn = map[string][]string{
 	"mail.exchanger-legacy-tls":      {"LEGACY"},
 	"mail.exchanger-only-legacy-tls": {"STARTTLS", "LEGACY"},
 	"mail.exchanger-auth-in-clear":   {"AUTH"},
-	"mail.exchanger-is-an-alias":     {"MX alias"},
-	"mail.open-relay":                {"RELAY"},
+
+	"mail.client-port-no-encryption":     {ClientPortsLabel},
+	"mail.client-port-only-legacy-tls":   {ClientPortsLabel},
+	"mail.client-port-certificate":       {ClientPortsLabel},
+	"mail.client-port-password-in-clear": {ClientPortsLabel},
+	"mail.exchanger-is-an-alias":         {"MX alias"},
+	"mail.open-relay":                    {"RELAY"},
 
 	"mail.mta-sts-policy-invalid":         {"MTA-STS"},
 	"mail.mta-sts-uncovered-exchanger":    {"MTA-STS"},

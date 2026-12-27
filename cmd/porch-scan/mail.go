@@ -320,6 +320,33 @@ func printMailPath(w io.Writer, f *policy.MailFacts) {
 	}
 
 	printExchangers(w, f)
+	printClientPorts(w, f)
+}
+
+// printClientPorts writes what the domain's own mail servers offer the people
+// who read and send mail through them, a line for each port that answered and
+// one for those that did not. The words are internal/policy's (R16).
+func printClientPorts(w io.Writer, f *policy.MailFacts) {
+	if f.ClientPortsLine == "" {
+		return
+	}
+	fmt.Fprintf(w, "\n  %s\n    %s\n", policy.ClientPortsLabel, wrap(f.ClientPortsLine, 72, "    "))
+	for _, host := range f.ClientHosts {
+		fmt.Fprintf(w, "    %s\n", host)
+		var silent []string
+		for _, p := range f.ClientPorts {
+			switch {
+			case p.Host != host:
+			case !p.Open:
+				silent = append(silent, p.Port)
+			default:
+				fmt.Fprintf(w, "      %-4s %-8s %s\n", p.Port, p.For, wrap(p.Line, 60, "                    "))
+			}
+		}
+		if len(silent) > 0 {
+			fmt.Fprintf(w, "      no answer from here on %s\n", strings.Join(silent, ", "))
+		}
+	}
 }
 
 // maxAge writes an MTA-STS max_age in the unit it was most likely chosen in,

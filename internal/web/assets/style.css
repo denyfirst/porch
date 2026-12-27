@@ -2731,6 +2731,10 @@ td.dns-record { font-family: var(--mono); font-size: 0.84rem; overflow-wrap: any
   .grid th, .grid td:not(:last-child) { padding-right: 0.8rem; }
 }
 
+/* What a domain's own mail servers offer the people who use them: a table a
+   server, under its name. */
+.client-ports-host { margin: 0.75rem 0 0.375rem; font-weight: 650; overflow-wrap: anywhere; }
+
 /* The three records of a domain that sends no mail: what each says, whether it
    is there, and the record itself where it is not. */
 .mail-lock { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--rule); }
@@ -2742,9 +2746,9 @@ td.dns-record { font-family: var(--mono); font-size: 0.84rem; overflow-wrap: any
 .mail-lock .report-fix-example { margin-top: 0.5rem; }
 
 /* Who else is on the page: a host and whose it is, beside what the page gets
-   from it and what that lets it do. Half the width each at most, and one
-   above the other on a phone, since both halves are sentences or names that
-   nothing here chose the length of. */
+   from it and what that lets it do. A host's half is held to a share of the
+   width, since nothing here chose how long a name is; on a phone the two stack
+   as every labelled row does. */
 .elsewhere { table-layout: fixed; }
 .report-body .elsewhere th { width: 42%; white-space: normal; }
 .elsewhere-host { display: block; overflow-wrap: anywhere; }
@@ -2752,11 +2756,7 @@ td.dns-record { font-family: var(--mono); font-size: 0.84rem; overflow-wrap: any
 .elsewhere-gets { display: block; color: var(--ink); }
 .elsewhere-gets::first-letter { text-transform: uppercase; }
 .elsewhere-means { display: block; font-size: 0.8125rem; }
-@media (max-width: 34rem) {
-  .elsewhere, .elsewhere :is(tbody, tr, th, td) { display: block; }
-  .report-body .elsewhere th { width: auto; padding-block: 0.6rem 0.25rem; border-bottom: 0; background: none; padding-left: 0; }
-  .report-body .elsewhere td { padding: 0 0 0.6rem; }
-}
+@media (max-width: 34rem) { .report-body .elsewhere th { width: auto; } }
 
 .console-state {
   margin-top: 3rem;

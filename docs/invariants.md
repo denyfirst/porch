@@ -132,7 +132,11 @@ same place (N16).
 only those ports, through safedial, at two addresses at most, and send nothing;
 `internal/sshscan.Scanner.dialer`, which dials port 22 alone, through safedial,
 and sends nothing past the first half of one key exchange: no user name, no
-authentication request, nothing encrypted
+authentication request, nothing encrypted;
+`internal/mailports.Prober`, which dials the six ports mail programs use, each
+through a dialler that allows that one alone, and sends no sign-in, and
+`internal/mailscan.Scanner.readClientPorts`, which asks it of at most four hosts,
+named by the domain, inside it and not behind an alias
 
 *Lifted by:* the command line only
 
@@ -163,7 +167,11 @@ authentication request, nothing encrypted
 `TestTheExposureLineNamesWhatAnswered`,
 `TestTheDefaultDiallerReachesOnlyPort22OnPublicAddresses`,
 `TestAServerIsReadWholeAndNothingIsSentPastTheExchange`,
-`TestNoListIsSentThatTheServerCannotMatch`
+`TestNoListIsSentThatTheServerCannotMatch`,
+`TestMailProgramsPortsAreAskedOnlyAtTheDomainsOwnServers`,
+`TestTheDefaultDiallerAllowsTheOnePortAlone`,
+`TestAServerSetUpAsTheStandardHasIt`, `TestWhatIsOfferedBeforeEncryption`,
+`TestWhatAServerSendsIsBounded`
 
 ### N4 — Every network operation is bounded
 

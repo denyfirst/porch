@@ -209,6 +209,13 @@ var (
 			{"Postfix", "smtpd_tls_cert_file = /etc/letsencrypt/live/mail.{domain}/fullchain.pem\nsmtpd_tls_key_file = /etc/letsencrypt/live/mail.{domain}/privkey.pem\nsmtpd_tls_security_level = may\nsmtpd_tls_protocols = >=TLSv1.2\nsmtpd_tls_mandatory_protocols = >=TLSv1.2"},
 		},
 	}
+	fixClientPorts = &Fix{
+		Steps: "Serve mail programs with encryption from the first byte: IMAP on 993, POP3 on 995 and sending on 465, TLS 1.2 or newer, with a certificate for the name people type into their program. Refuse sign-in before encryption, and close 143 and 110 to the internet once nobody uses them.",
+		Examples: []Example{
+			{"Dovecot 2.3", "ssl = required\nssl_min_protocol = TLSv1.2\nssl_cert = </etc/letsencrypt/live/mail.{domain}/fullchain.pem\nssl_key = </etc/letsencrypt/live/mail.{domain}/privkey.pem\ndisable_plaintext_auth = yes"},
+			{"Postfix (main.cf)", "smtpd_tls_auth_only = yes\nsmtpd_tls_mandatory_protocols = >=TLSv1.2"},
+		},
+	}
 	fixMTASTS = &Fix{
 		Steps: "Serve a policy at https://mta-sts.{domain}/.well-known/mta-sts.txt that names every mail exchanger, each with a certificate for its own name, then change the id in the _mta-sts record so senders read the policy again.",
 		Examples: []Example{
@@ -406,6 +413,10 @@ var advised = map[string]advice{
 	// Mail: how it travels, and whether senders can deliver it.
 	"mail.exchanger-no-starttls":          {InTransit, fixMailTLS},
 	"mail.exchanger-legacy-tls":           {InTransit, fixMailTLS},
+	"mail.client-port-no-encryption":      {InTransit, fixClientPorts},
+	"mail.client-port-only-legacy-tls":    {InTransit, fixClientPorts},
+	"mail.client-port-certificate":        {InTransit, fixClientPorts},
+	"mail.client-port-password-in-clear":  {InTransit, fixClientPorts},
 	"mail.exchanger-only-legacy-tls":      {InTransit, fixMailTLS},
 	"mail.mta-sts-policy-invalid":         {Breaks, fixMTASTS},
 	"mail.mta-sts-uncovered-exchanger":    {Breaks, fixMTASTS},

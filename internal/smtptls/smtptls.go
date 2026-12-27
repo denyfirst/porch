@@ -80,8 +80,13 @@ import (
 const (
 	// Port is the one port an exchanger is asked on: where mail is delivered
 	// to it. Submission ports belong to a domain's users rather than to the
-	// senders delivering to it, and are not what MTA-STS or DANE protect.
+	// senders delivering to it, and are not what MTA-STS or DANE protect;
+	// internal/mailports asks those, with this conversation on SubmissionPort.
 	Port = "25"
+
+	// SubmissionPort is where a mail program hands over what somebody wrote
+	// (RFC 6409).
+	SubmissionPort = "587"
 
 	// maxLine is the longest line RFC 5321 §4.5.3.1.5 permits in a reply,
 	// CRLF included.
@@ -102,6 +107,9 @@ const (
 	// seconds and its request past its deadline (audit 2026-10-05, F11).
 	connectTimeout = 8 * time.Second
 )
+
+// NotOpened is the reason given where no connection to SubmissionPort opened.
+const NotOpened = "no connection opened"
 
 // OfferedGroups are the key exchanges Porch's mail probe offers when it is not
 // asking about particular groups: the groups browsers and mail servers offer.
@@ -194,6 +202,10 @@ type Result struct {
 	// text is the server's and a report's sentences are this program's.
 	RelayReason string
 
+	// OnThisMachine is the scan having run on the server it asked: see
+	// SameMachine.
+	OnThisMachine bool
+
 	// Software is which mail server the greeting named, from a fixed list,
 	// and whether a version came with it. Never the version itself.
 	Software []announce.Software
@@ -283,6 +295,10 @@ type Prober struct {
 	// Now supplies the time a certificate is judged at. Nil means time.Now.
 	Now func() time.Time
 
+	// Submission has the conversation on SubmissionPort in place of Port, and
+	// allows that port alone.
+	Submission bool
+
 	// CheckRelay asks the exchanger whether it forwards mail for a domain it
 	// does not serve — the question that finds an open relay.
 	//
@@ -332,9 +348,13 @@ func (p *Prober) Probe(ctx context.Context, host string) Result {
 	ctx, cancel := context.WithTimeout(ctx, p.timeout())
 	defer cancel()
 
-	conn, err := p.dialFunc()(ctx, "tcp", net.JoinHostPort(host, Port))
+	conn, err := p.dialFunc()(ctx, "tcp", net.JoinHostPort(host, p.port()))
 	if err != nil {
 		out.Reason, out.ConnectTimedOut = dialReason(err)
+		if p.Submission {
+			// The phrases are about port 25, which networks block.
+			out.Reason = NotOpened
+		}
 		return out
 	}
 	defer conn.Close()
@@ -382,11 +402,16 @@ func (p *Prober) Probe(ctx context.Context, host string) Result {
 		return out
 	}
 
+	out.OnThisMachine = SameMachine(conn)
+	relay := p.CheckRelay && !out.OnThisMachine
+	if p.CheckRelay && !relay {
+		out.RelayReason = "this scan ran on the mail server itself, which takes mail from itself for any domain"
+	}
 	out.Measured = true
 	out.Offered = offersSTARTTLS(lines)
 	out.ClearAuthOffered, out.ClearAuthMechanisms, out.ClearAuthOthers = authOffer(lines)
 	if !out.Offered {
-		if p.CheckRelay {
+		if relay {
 			askRelay(conn, r, &out)
 		}
 		quit(conn)
@@ -446,7 +471,7 @@ func (p *Prober) Probe(ctx context.Context, host string) Result {
 	// with this client by now. The reader is rebound to it for the same
 	// reason: anything read from the old one would be bytes from before
 	// encryption began.
-	if p.CheckRelay {
+	if relay {
 		askRelay(tlsConn, bufio.NewReaderSize(tlsConn, maxLine), &out)
 	}
 
@@ -489,7 +514,7 @@ func (p *Prober) ProbeLegacy(ctx context.Context, host string) Legacy {
 	ctx, cancel := context.WithTimeout(ctx, p.timeout())
 	defer cancel()
 
-	conn, err := p.dialFunc()(ctx, "tcp", net.JoinHostPort(host, Port))
+	conn, err := p.dialFunc()(ctx, "tcp", net.JoinHostPort(host, p.port()))
 	if err != nil {
 		reason, _ := dialReason(err)
 		return Legacy{Reason: reason}
@@ -567,11 +592,21 @@ func (p *Prober) ProbeLegacy(ctx context.Context, host string) Legacy {
 // certificate to replace, a trusted certificate for another name is an
 // exchanger pointed at the wrong certificate.
 func (p *Prober) judge(chain []*x509.Certificate, host string) (trusted, nameMatches bool, reason string) {
+	trusted, nameMatches, reason = Judge(chain, host, p.Roots, p.now())
+	if trusted && !nameMatches {
+		reason = "it does not name this exchanger"
+	}
+	return trusted, nameMatches, reason
+}
+
+// Judge says whether a chain verifies against roots, whether its leaf names
+// host, and why not where it does not verify. Nil roots are the system store.
+func Judge(chain []*x509.Certificate, host string, store *x509.CertPool, now time.Time) (trusted, nameMatches bool, reason string) {
 	if len(chain) == 0 {
 		return false, false, "the server presented no certificate"
 	}
 
-	roots, err := truststore.Resolve(p.Roots)
+	roots, err := truststore.Resolve(store)
 	if err != nil {
 		return false, false, "no trust store was available to judge it against"
 	}
@@ -584,17 +619,14 @@ func (p *Prober) judge(chain []*x509.Certificate, host string) (trusted, nameMat
 	_, verifyErr := chain[0].Verify(x509.VerifyOptions{
 		Roots:         roots,
 		Intermediates: intermediates,
-		CurrentTime:   p.now(),
+		CurrentTime:   now,
 		KeyUsages:     []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
 	})
 	trusted = verifyErr == nil
 	nameMatches = chain[0].VerifyHostname(host) == nil
 
-	switch {
-	case !trusted:
+	if !trusted {
 		reason = certificateReason(verifyErr)
-	case !nameMatches:
-		reason = "it does not name this exchanger"
 	}
 	return trusted, nameMatches, reason
 }
@@ -816,6 +848,9 @@ func conversationReason(err error, fallback string) string {
 	}
 }
 
+// VersionName is a TLS version as a report writes it.
+func VersionName(v uint16) string { return versionName(v) }
+
 func versionName(v uint16) string {
 	switch v {
 	case tls.VersionTLS10:
@@ -829,6 +864,13 @@ func versionName(v uint16) string {
 	default:
 		return "an unrecognised version"
 	}
+}
+
+func (p *Prober) port() string {
+	if p.Submission {
+		return SubmissionPort
+	}
+	return Port
 }
 
 func (p *Prober) dialFunc() func(context.Context, string, string) (net.Conn, error) {
@@ -845,7 +887,7 @@ func (p *Prober) dialer() *safedial.Dialer {
 	return &safedial.Dialer{
 		Timeout:      min(connectTimeout, p.timeout()),
 		TotalTimeout: p.timeout(),
-		AllowedPorts: []string{Port},
+		AllowedPorts: []string{p.port()},
 	}
 }
 
@@ -861,6 +903,24 @@ func (p *Prober) now() time.Time {
 		return p.Now()
 	}
 	return time.Now()
+}
+
+// SameMachine reports whether a connection runs from a machine to itself, by
+// its two addresses being one. A mail server treats itself as it treats
+// nobody else: Postfix forwards what it is handed from its own address
+// (permit_mynetworks), and Dovecot takes a password there without encryption.
+// What it says to itself is not what it says to the internet, so neither is
+// reported from there (found on 2026-12-27, asking a Dovecot that refuses
+// passwords in the clear from the machine it ran on).
+func SameMachine(conn net.Conn) bool {
+	ip := func(a net.Addr) netip.Addr {
+		if tcp, ok := a.(*net.TCPAddr); ok {
+			return tcp.AddrPort().Addr().Unmap().WithZone("")
+		}
+		return netip.Addr{}
+	}
+	local, remote := ip(conn.LocalAddr()), ip(conn.RemoteAddr())
+	return local.IsValid() && local == remote
 }
 
 // askRelay asks whether the server forwards mail for a domain it does not

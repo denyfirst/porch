@@ -137,7 +137,10 @@
         or older: one hello, no handshake completed. A mail server inside
         the domain is also asked whether it would relay for a domain it does
         not serve, using an address that cannot exist, and reset before any
-        message. No message is ever composed. The mailboxes DMARC reports are
+        message. No message is ever composed. A mail server inside the domain
+        is also asked on the six ports mail programs use (465, 587, 993, 143,
+        995 and 110) whether they are encrypted, with one connection each and
+        no sign-in. The mailboxes DMARC reports are
         sent to are shown to you, and so are the SPF, DMARC and TLS-RPT records
         as the zone publishes them.
         If a mail address is typed, the part before the <code>@</code> is

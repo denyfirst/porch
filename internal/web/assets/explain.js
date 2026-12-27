@@ -264,6 +264,12 @@ const EXPLAIN = Object.freeze({
     "good": "Secure; HttpOnly; SameSite=Lax or Strict",
     "src": ["RFC 6265", "https://www.rfc-editor.org/rfc/rfc6265"]
   },
+  "What mail programs connect to": {
+    "about": "Where people read and send their mail",
+    "what": "The six ports a phone or a mail program connects to, asked at the domain's own mail servers: 465 and 587 to send, 993 and 143 to read with IMAP, 995 and 110 with POP3. Porch asks what each offers and leaves. No user name, no password and no sign-in is sent.",
+    "good": "465, 993 and 995 with TLS 1.2 or newer and a certificate for the server's name, and no password taken before encryption anywhere. A port nobody needs closed.",
+    "src": ["RFC 8314", "https://www.rfc-editor.org/rfc/rfc8314"]
+  },
   "If this domain sends no mail": {
     "about": "Three records that close it to impostors",
     "what": "A name nobody sends mail from can still be put on somebody else's mail. Three records say it takes none (null MX), nobody sends for it (SPF) and the rest is to be refused (DMARC). Shown only where nothing published says the domain uses mail.",
