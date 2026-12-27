@@ -3366,12 +3366,12 @@ function reportNavSays(entry) {
   entry.navState.className = entry.state.className.replace("stamp stamp-small", "report-nav-state");
 }
 
-// reportFacts sets a list of labelled values as cells, each label over its
-// value, so a short value takes a short cell and a long one the whole row.
-// Set as one column of label and value, every row of a certificate came out
-// the same length, and a reader could not tell its validity from its
-// fingerprint without reading both. A row with no label of its own continues
-// the one above it, as the logged certificates continue "Logged".
+// reportFacts sets a list of labelled values one to a row, each name in the
+// band down the left and its value beside it, as the tables of what a site
+// sends and what a zone says are set. They were cells of two widths until
+// v0.50.1, in the transport check alone, so one report was read in two ways.
+// A row with no label of its own continues the one above it, as the logged
+// certificates continue "Logged".
 //
 // Only the arrangement changes: every node the builder made is kept, in the
 // order it made them.
@@ -3391,11 +3391,7 @@ function reportFacts(dl) {
   }
   clear(dl);
   dl.className = "report-facts";
-  for (const c of cells) {
-    const values = c.querySelectorAll("dd");
-    if (values.length > 1 || c.textContent.length > 46) c.classList.add("report-fact-wide");
-    dl.appendChild(c);
-  }
+  for (const c of cells) dl.appendChild(c);
 }
 
 // reportProof says what this deployment required before it measured the name,
