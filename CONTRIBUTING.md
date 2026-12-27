@@ -155,8 +155,10 @@ comm -23 /tmp/cited /tmp/defined     # must be empty
 |---|---|
 | `internal/tlsprobe`, `internal/certinfo` | the TLS measurement |
 | `internal/rawhello` | a ClientHello Go cannot send: SSL 3.0, export and NULL suites, the downgrade probe |
+| `internal/quicprobe` | makes one QUIC handshake, as a browser about to speak HTTP/3 does, with packets of its own, and says what came back (N3) |
 | `internal/webprobe` | the HTTP measurement: one `GET` of `/`, the same page asked from an origin that cannot exist (CORS), the other form of the name, IPv6 (N7) |
 | `internal/markup` | reads a page; keeps hosts and booleans, never markup (N7) |
+| `internal/services` | who is behind a host that other people's pages load from: a list carried in the program, asked of nobody |
 | `internal/announce` | which software a response header or a mail greeting names; keeps the name and whether a version came, never the version (R21) |
 | `internal/securitytxt` | reads what a site publishes about reporting a fault in it, and keeps a count and a date (N7) |
 | `internal/wellknown` | every address under `/.well-known` this project asks for or serves, each beside its document (N7) |
@@ -169,7 +171,9 @@ comm -23 /tmp/cited /tmp/defined     # must be empty
 | `internal/zonenames` | the names a zone hands over when asked for itself; the only complete source, read only for an estate the asker owns (N12) |
 | `internal/nsecnames` | the names a signed zone lists through its own DNSSEC absence proofs; works where a transfer is refused, read only for an estate the asker owns (N12) |
 | `internal/knownnames` | the names the operator already has, taken as given and never invented; the only source that reads nothing (N12) |
+| `internal/lookalike` | the names that pass for a domain, made by fixed rules, and which of them exist and can take mail; asks the resolver, and connects to none of them (N21) |
 | `internal/policy` | every rule, versioned, each citing the document it rests on |
+| `internal/sarif` | writes a report's findings as SARIF 2.1.0, for GitHub's Security tab and tools like it (R4) |
 | `internal/display` | makes a string somebody else chose safe to put in front of a person (R10) |
 | `internal/scan`, `internal/webscan`, `internal/mailscan`, `internal/dnsscan` | a check: measure, then grade |
 | `internal/budget` | ends the questions asked after a measurement short of the request's deadline, so a slow third party cannot cost the report (N4) |
@@ -192,6 +196,7 @@ comm -23 /tmp/cited /tmp/defined     # must be empty
 | `internal/crl` | reads the revocation list a certificate names (N11) |
 | `internal/ocsp` | reads a stapled status response and says whether it means anything |
 | `internal/ocspquery` | asks a certificate's own responder, for a name the scan may reach (R3a) |
+| `internal/renewal` | asks the authority that issued a certificate when it wants the certificate renewed (RFC 9773), of two authorities on a fixed list (R3a) |
 | `internal/ctsearch` | finds certificates a public log holds for a name (N12) |
 | `internal/exposure` | asks a fixed list of ports of services that should not face the internet, sending nothing (N3) |
 | `internal/leaks` | asks a site for a fixed list of files that should never be served, and keeps only which were, never what they held (N7) |
@@ -203,9 +208,10 @@ comm -23 /tmp/cited /tmp/defined     # must be empty
 | `internal/httpapi` | the service; the only package that sees untrusted input |
 | `internal/access` | closes an installation to whoever cannot sign in, with the password and the optional second factor, and holds the key its kept data is encrypted with |
 | `internal/qrcode` | draws the code an authenticator app scans when two-step sign-in is set up; Keybash's encoder, carried unchanged |
-| `internal/vault` | the reports an installation keeps, encrypted under the key that password seals |
+| `internal/vault` | the reports an installation keeps, and the key it signs one with, encrypted under the key that password seals |
+| `internal/audit` | the report an installation signs for an auditor, made from what the vault kept and from nothing a page sends (P8) |
 | `internal/inside` | internal mode's settings: the ranges it may reach, the operator's resolver and certificate authority, sealed under the same key and changed only with the password and a fresh code |
-| `internal/sshsig` | checks an SSH signature as `ssh-keygen -Y verify` does, for one key type, one hash and one key |
+| `internal/sshsig` | checks an SSH signature as `ssh-keygen -Y verify` does and makes one as `ssh-keygen -Y sign` does, for one key type and one hash |
 | `internal/updates` | says whether a newer signed release exists, when the operator asks or daily if they chose it; installs nothing |
 | `internal/watch` | runs the four checks on every proven domain once a day while the installation is unlocked, through the API and its guards, and says through the operator's own Telegram bot or mail server that something needs looking at, never what |
 | `internal/web` | the pages |
