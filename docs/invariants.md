@@ -1135,6 +1135,26 @@ prober the located address as the only one the name has, and
 
 ## Input
 
+### N21 — A name made up to pass for a domain is asked of the resolver alone, and is never taken for the operator's
+
+`internal/lookalike` makes names by fixed rules from a domain this copy was shown
+control of, bounded at 600, and asks the resolver which are delegated and which
+can take mail. Nothing connects to one. None goes into the inventory, which
+invents no name; none is graded, kept, or watched; and a name the resolver did not
+answer for is said to be that and never to be free (R4).
+
+*Enforced in:* `internal/lookalike`, `internal/httpapi.Server.handleLookalikes`,
+`internal/httpapi.Server.proven`, `cmd/porch-scan.runLookalikes`
+
+*Guarded by:* `TestTheNamesAreMadeByTheRules`,
+`TestALabelIsEncodedAsTheStandardEncodesIt`, `TestTheDomainANameIsUnder`,
+`TestWhoHoldsANameAndWhetherItTakesMail`,
+`TestANameTheResolverDidNotAnswerForIsNotFree`,
+`TestNothingButTheResolverIsAsked`,
+`TestLookalikesAreOnlyLookedForForAProvenDomain`,
+`TestTheInstallationsResolverIsTheOneAsked`,
+`TestLookalikesAreDrawnInBothFaces`
+
 ### N14 — The organisation promises once, and a product may only promise more narrowly
 
 The organisation's undertakings are written once, in denyfirst/site since

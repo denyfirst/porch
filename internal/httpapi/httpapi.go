@@ -70,6 +70,7 @@ import (
 	"github.com/denyfirst/porch/internal/inside"
 	"github.com/denyfirst/porch/internal/knownnames"
 	"github.com/denyfirst/porch/internal/liveness"
+	"github.com/denyfirst/porch/internal/lookalike"
 	"github.com/denyfirst/porch/internal/mailscan"
 	"github.com/denyfirst/porch/internal/nsecnames"
 	"github.com/denyfirst/porch/internal/passivedns"
@@ -311,6 +312,9 @@ type Server struct {
 	// answered when they left the monitor unset.
 	records recordReader
 
+	// lookalikes looks for names that pass for a domain. Nil offers none.
+	lookalikes lookalikeReader
+
 	// proofs and proofSem are the allowance and the slots for asking whether
 	// a domain is proven, apart from the scan ones for the same reason.
 	proofs   *limiter
@@ -480,6 +484,9 @@ func New(scanner *scan.Scanner, limits Limits, now func() time.Time) *Server {
 		// so nothing new is disclosed to anybody by reading it.
 		s.records = &dnsnames.Reader{Resolver: scanner.Resolver}
 
+		// Names that pass for the domain, asked of the same resolver.
+		s.lookalikes = &lookalike.Reader{Resolver: scanner.Resolver}
+
 		// Four seconds a name rather than the ten the command line takes.
 		//
 		// A request here has one budget for everything in it, and a name that
@@ -532,6 +539,10 @@ func New(scanner *scan.Scanner, limits Limits, now func() time.Time) *Server {
 		// produces is the shape of an estate rather than the state of a host.
 		// See names.go.
 		{method: http.MethodPost, path: "/api/v1/names/scan", handler: s.handleNames, asksOnly: true},
+
+		// Which names that pass for a domain somebody holds. The demonstration
+		// refuses it. See lookalikes.go.
+		{method: http.MethodPost, path: "/api/v1/lookalikes/scan", handler: s.handleLookalikes, asksOnly: true},
 
 		{http.MethodGet, "/healthz", s.readLimited(s.handleHealth), false},
 		{http.MethodGet, "/api/v1/stats", s.readLimited(s.handleStats), false},

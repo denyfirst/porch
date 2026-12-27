@@ -193,6 +193,10 @@ or not anybody asks.
   operator names and pays for, and names the operator lists. It invents no
   name. It grades nothing, and says every time that it is not a complete
   inventory.
+- **Lookalikes** does invent names, by fixed rules, and is kept apart from the
+  inventory for that: they are other people's names, not yours. It asks the
+  resolver about them and connects to none. The servers of a name that exists see
+  the resolver ask.
 
 ---
 

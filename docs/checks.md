@@ -1,6 +1,7 @@
 # How the checks work
 
-Porch has five graded checks and one inventory. Each reads what a server already
+Porch has five graded checks, an inventory of your names, and a look for names
+that pass for yours. Each reads what a server already
 shows to anyone. Nothing is guessed, no exploit is sent, no password is tried, and
 private, loopback, link-local and reserved addresses are refused, except a host
 on an installation's own network that internal mode admits
@@ -493,3 +494,49 @@ turned off.
 It cannot show hosts with no public certificate, hosts behind a wildcard
 certificate (unless a register was read), or hosts your DNS has no reason to
 name.
+
+## Lookalikes
+
+Looks for names that pass for your domain, and says which of them somebody
+holds and which can take mail. Nothing is graded, and nothing is kept. Not on the
+demonstration, and only for a domain proven to the copy asking.
+
+**Why:** mail from `examp1e.com` is not mail from `example.com`, and your SPF,
+DKIM and DMARC say nothing about it: they protect your name, and that is another
+one, whose holder writes its own. Such a name also takes the mail of whoever
+mistypes yours.
+
+**The names** are made by fixed rules from the registered domain the name you
+give is under, up to 600 of them:
+
+- letters and digits that pass for each other: `1` for `l`, `0` for `o`, `rn` for
+  `m`, `vv` for `w`;
+- a Latin letter with a small mark, and the whole name in Cyrillic letters drawn
+  as Latin ones, where every letter has one. Registries refuse a name that mixes
+  the two;
+- typing mistakes: a letter left out, two that changed places, one typed twice,
+  or the key beside it;
+- a hyphen put in or left out, and the dot after `www` left out;
+- a word put beside it: `login`, `secure`, `support`, `pay` and ten more;
+- 33 other endings, and for a country's, that country's other one.
+
+**Asks** the resolver this copy uses, and nobody else: which servers each name is
+delegated to, and for one that has some, its `MX` record and, where it has none,
+its address. A name with no `MX` takes mail at its address (RFC 5321), and one
+that publishes a null `MX` takes none (RFC 7505). To answer that, the resolver
+asks the name's own servers. Whoever holds the name can see that a resolver asked,
+and not who asked it, unless the resolver runs on this machine. Nothing connects
+to any of the names: no page is opened and no mail server is greeted.
+
+A name delegated to exactly your own name servers is said to be, and is probably
+yours. A name the resolver did not answer for is listed as not answered for, never
+as free.
+
+### Limits
+
+- A name made another way is not found, and one that is registered and given no
+  name servers does not show in DNS.
+- A domain already in another alphabet (`xn--…`) is looked for under other endings
+  alone.
+- Most of what is found is somebody's ordinary name. Nothing in DNS says what a
+  name is for.

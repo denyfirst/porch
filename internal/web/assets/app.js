@@ -86,6 +86,18 @@ const CHECKS = {
     working: "Asking what has been published under this domain, and what each name is doing now.",
     build: (data) => buildNames(data),
   },
+  // An installation's alone, on a page of its own: these names are other
+  // people's, and the inventory above says it invented none.
+  lookalikes: {
+    label: "Lookalikes",
+    says: "names that pass for yours, and who can take mail at them",
+
+    endpoint: "/api/v1/lookalikes/scan",
+    methodPage: CHECKS_DOC + "#lookalikes",
+    working: "Asking the resolver about the names that pass for this one.",
+    build: (data) => buildLookalikes(data),
+    installationOnly: true,
+  },
   mail: {
     label: "Mail",
     says: "SPF, DKIM, DMARC, MTA-STS and the mail servers",
@@ -2414,6 +2426,7 @@ if (form) form.addEventListener("submit", async event => {
   try {
     const data = await check(target, CHECK, asked());
     if (CHECK_NAME === "names") namesFrame(result, domainOnly(target), data);
+    else if (CHECK_NAME === "lookalikes") lookalikesFrame(result, data);
     else {
       show(CHECK.build(data));
       explainReport(result);
@@ -3840,6 +3853,78 @@ function namesFrame(container, target, data, opts) {
   reportLists(body);
   explainReport(body);
   container.appendChild(body);
+}
+
+/*
+  The names that pass for a domain, in the same frame. Nothing is graded, so
+  nothing is coloured as a verdict: a name that can take mail is a fact about
+  somebody else's name, and which of them matters is the reader's to say.
+*/
+function lookalikesFrame(container, data) {
+  clear(container);
+  container.hidden = false;
+  data = data || {};
+  const names = Array.isArray(data.names) ? data.names : [];
+
+  const cover = el("header", "report-cover");
+  const lead = el("div", "report-lead");
+  lead.appendChild(el("p", "report-eyebrow", "Porch lookalikes"));
+  lead.appendChild(el("h2", "report-domain", data.domain || ""));
+  lead.appendChild(el("p", "report-meta", "Looked " + new Date().toISOString().slice(0, 16).replace("T", " ") + " UTC"));
+  cover.appendChild(lead);
+  const tally = el("div", "report-tally");
+  tally.appendChild(el("p", "report-say", names.length === 1 ? "1 registered." : names.length + " registered."));
+  cover.appendChild(tally);
+  container.appendChild(cover);
+
+  const body = el("div", "report-body report-names");
+  body.appendChild(buildLookalikes(data));
+  explainReport(body);
+  container.appendChild(body);
+}
+
+function buildLookalikes(data) {
+  const frag = document.createDocumentFragment();
+  if (!data) return frag;
+  const names = Array.isArray(data.names) ? data.names : [];
+
+  frag.appendChild(sectionTitle("Names that pass for this one"));
+  frag.appendChild(el("p", "section-note", data.line || ""));
+  if (names.length) {
+    const table = el("table", "grid lookalikes");
+    const head = el("thead");
+    const headRow = el("tr");
+    for (const title of ["Name", "What is different", "Mail"]) headRow.appendChild(el("th", null, title));
+    head.appendChild(headRow);
+    table.appendChild(head);
+    const rows = el("tbody");
+    for (const n of names) {
+      const tr = el("tr");
+      const name = el("td");
+      name.appendChild(el("code", null, n.name));
+      // What a reader sees, beside what DNS calls it: the two together are
+      // the point of a name in another alphabet.
+      if (n.shown) name.appendChild(el("span", "lookalike-shown", "reads as " + n.shown));
+      tr.appendChild(name);
+      tr.appendChild(el("td", null, n.how));
+      tr.appendChild(el("td", n.takes && !n.yours ? null : "mark-faint", n.mail + (n.yours ? "; answered by your own name servers" : "")));
+      rows.appendChild(tr);
+    }
+    table.appendChild(rows);
+    frag.appendChild(table);
+  }
+  if (Array.isArray(data.unread) && data.unread.length) {
+    const details = el("details", "checked-list");
+    details.appendChild(el("summary", null, data.unread.length + " not answered for"));
+    details.appendChild(el("p", "section-note", data.unread.join(", ")));
+    frag.appendChild(details);
+  }
+
+  frag.appendChild(sectionTitle("What this does not show"));
+  const list = el("ul", "notes");
+  for (const text of data.limits || []) list.appendChild(el("li", null, text));
+  frag.appendChild(list);
+  return frag;
 }
 
 // ── The console ─────────────────────────────────────────────────────────

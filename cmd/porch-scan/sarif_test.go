@@ -112,7 +112,7 @@ func TestEveryCheckThatGradesWritesItsFindings(t *testing.T) {
 		t.Fatal(err)
 	}
 	src := string(b)
-	refused := strings.Index(src, `if *sarifTo != "" && *check == checkNames {`)
+	refused := strings.Index(src, `if *sarifTo != "" && (*check == checkNames || *check == checkLookalikes) {`)
 	if proof := strings.Index(src, "proveTargets(ctx, s, *check, targets, os.Stderr)"); refused < 0 || proof < refused {
 		t.Error("the names check is not refused -sarif before anything is asked")
 	}
