@@ -659,6 +659,10 @@ func render(p *page) ([]byte, error) {
 	if p.Heading == "" {
 		p.Heading = sectionHeadings[p.Section]
 	}
+	// From none: a page that depends on how the installation was started is
+	// rendered again once that is known, and the names page listed every check
+	// twice from v0.49.0 to v0.50.1.
+	p.RailChecks = nil
 	for _, c := range consoleChecks() {
 		if c.Page == "" {
 			p.RailChecks = append(p.RailChecks, c)

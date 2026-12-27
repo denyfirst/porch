@@ -75,6 +75,15 @@ func TestACheckPageRunsThatCheckAlone(t *testing.T) {
 		if len(fields) != 1 || fields[0][1] != c.ID || fields[0][2] != c.Label {
 			t.Errorf("/check/%s sends %v, want the %s check alone", c.ID, fields, c.ID)
 		}
+		// The parts are numbered where there are two, and one part alone is
+		// not the first of anything.
+		want := 0
+		if c.ID == "mail" || c.ID == "ssh" {
+			want = 2
+		}
+		if n := strings.Count(body, `<span class="composer-num">`); n != want {
+			t.Errorf("/check/%s numbers %d parts, want %d", c.ID, n, want)
+		}
 		if strings.Contains(body, `<span class="composer-num">02</span>Checks</legend>`) {
 			t.Errorf("/check/%s still draws a Checks section", c.ID)
 		}
