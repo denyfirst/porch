@@ -12,6 +12,7 @@ import (
 
 	"github.com/denyfirst/porch/internal/dnsclient"
 	"github.com/denyfirst/porch/internal/policy"
+	"github.com/denyfirst/porch/internal/sarif"
 	"github.com/denyfirst/porch/internal/sshscan"
 	"github.com/denyfirst/porch/internal/verify"
 )
@@ -43,7 +44,7 @@ func sshScanner(scope *verify.Scope, timeout time.Duration, resolver string, all
 }
 
 // runSSH reads each host's SSH server on port 22.
-func runSSH(ctx context.Context, scope *verify.Scope, hosts []string, timeout time.Duration, resolver string, allowPrivate, signIn, asJSON bool) int {
+func runSSH(ctx context.Context, scope *verify.Scope, hosts []string, timeout time.Duration, resolver string, allowPrivate, signIn, asJSON bool, findings findingsFile) int {
 	scanner := sshScanner(scope, timeout, resolver, allowPrivate, signIn)
 
 	reports := make([]sshResult, 0, len(hosts))
@@ -74,14 +75,18 @@ func runSSH(ctx context.Context, scope *verify.Scope, hosts []string, timeout ti
 	}
 
 	out := make([]outcome, 0, len(reports))
+	graded := make([]sarif.Report, 0, len(reports))
 	for _, r := range reports {
 		o := outcome{Failed: r.Error != ""}
+		one := sarif.Report{Check: checkSSH, Target: r.Host}
 		if r.Result != nil {
 			o.Verdict = r.Verdict
+			one.Verdict, one.Body = r.Verdict, r.Result
 		}
 		out = append(out, o)
+		graded = append(graded, one)
 	}
-	return exitCode(out)
+	return findings.write(os.Stderr, graded, exitCode(out))
 }
 
 // printSSH writes one host's report: the verdict, what the server showed,

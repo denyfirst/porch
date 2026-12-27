@@ -50,6 +50,7 @@ import (
 	"github.com/denyfirst/porch/internal/ocspquery"
 	"github.com/denyfirst/porch/internal/policy"
 	"github.com/denyfirst/porch/internal/renewal"
+	"github.com/denyfirst/porch/internal/sarif"
 	"github.com/denyfirst/porch/internal/scan"
 	"github.com/denyfirst/porch/internal/smtptls"
 	"github.com/denyfirst/porch/internal/tlsprobe"
@@ -158,7 +159,11 @@ type result struct {
 
 func run() int {
 	var (
-		asJSON       = flag.Bool("json", false, "emit the report as JSON")
+		asJSON  = flag.Bool("json", false, "emit the report as JSON")
+		sarifTo = flag.String("sarif", "",
+			"also write the findings to this `file` as SARIF 2.1.0, which GitHub's Security\n"+
+				"\ttab and other code scanning tools read. Not written where the check did not\n"+
+				"\tfinish or graded nothing: such a list would read as nothing wrong")
 		timeout      = flag.Duration("timeout", 30*time.Second, "budget for one target")
 		allowPrivate = flag.Bool("allow-private", false,
 			"permit private, loopback and link-local addresses; off by default so a\n"+
@@ -409,6 +414,11 @@ func run() int {
 		flag.Usage()
 		return exitError
 	}
+	if *sarifTo != "" && *check == checkNames {
+		fmt.Fprintln(os.Stderr, "-sarif: the names check grades nothing, so it has no findings to write")
+		return exitError
+	}
+	findings := findingsFile(*sarifTo)
 
 	// A name that would not be sent is refused rather than replaced by this
 	// machine's own, which is what setting it was meant to avoid.
@@ -443,18 +453,18 @@ func run() int {
 
 	switch *check {
 	case checkWeb:
-		return runWeb(ctx, scope, targets, *timeout, *allowPrivate, *asJSON)
+		return runWeb(ctx, scope, targets, *timeout, *allowPrivate, *asJSON, findings)
 	case checkMail:
 		if err := checkSelectors(*dkimSelectors); err != nil {
 			fmt.Fprintln(os.Stderr, "-dkim-selector: "+err.Error())
 			return 2
 		}
 		return runMail(ctx, scope, targets, *timeout, *resolver, *asJSON,
-			selectorsFrom(*dkimSelectors, *dkimCommon), *heloName)
+			selectorsFrom(*dkimSelectors, *dkimCommon), *heloName, findings)
 	case checkDNS:
-		return runDNS(ctx, scope, targets, *timeout, *resolver, *asJSON)
+		return runDNS(ctx, scope, targets, *timeout, *resolver, *asJSON, findings)
 	case checkSSH:
-		return runSSH(ctx, scope, targets, *timeout, *resolver, *allowPrivate, *sshSignIn, *asJSON)
+		return runSSH(ctx, scope, targets, *timeout, *resolver, *allowPrivate, *sshSignIn, *asJSON, findings)
 	case checkNames:
 		// Not stored. The others keep a verdict per target so that a history
 		// can say when a grade moved; this produces no verdict, and filing an
@@ -501,7 +511,7 @@ func run() int {
 	scanner := tlsScanner(*timeout, *allowPrivate, *resolver)
 	scanner.Verify = scope
 
-	return runTLS(ctx, scanner, targets, *timeout, *asJSON)
+	return runTLS(ctx, scanner, targets, *timeout, *asJSON, findings)
 }
 
 // runTLS measures each target's transport and certificates.
@@ -512,7 +522,7 @@ func run() int {
 // did not, and a sabotage that stopped the TLS path filing its results under a
 // name anything could read back escaped every test here on 2026-09-13 because
 // there was no way to call the code that did it.
-func runTLS(ctx context.Context, scanner *scan.Scanner, targets []string, timeout time.Duration, asJSON bool) int {
+func runTLS(ctx context.Context, scanner *scan.Scanner, targets []string, timeout time.Duration, asJSON bool, findings findingsFile) int {
 	reports := make([]result, 0, len(targets))
 
 	for _, target := range targets {
@@ -533,7 +543,16 @@ func runTLS(ctx context.Context, scanner *scan.Scanner, targets []string, timeou
 		}
 	}
 
-	return exitCode(outcomes(reports))
+	graded := make([]sarif.Report, 0, len(reports))
+	for _, r := range reports {
+		// Without the port a report names every time.
+		one := sarif.Report{Check: checkTLS, Target: strings.TrimSuffix(r.Target, ":443")}
+		if r.Error == "" {
+			one.Verdict, one.Body = r.Verdict, r.Result
+		}
+		graded = append(graded, one)
+	}
+	return findings.write(os.Stderr, graded, exitCode(outcomes(reports)))
 }
 
 // outcome is what a status is decided from: a verdict, and whether the scan
