@@ -938,13 +938,14 @@ its address may be another container's next.
 
 ### N16 — Watch checks only through the API, only while unlocked, and says nothing about what it found
 
-Once a day, at the hour its operator chose, Watch runs the four checks, Transport, Reach, Mail and DNS, on
-the names its operator chose through the API the pages use, in the same process, as a
-request from the installation's own page: proof of control, the exclusion
-list, the budgets, the scan slots and the keeper all apply, and its requests
-spend from a budget key of their own. It runs only while somebody has signed
-in since the service started, because the key that seals what is kept is in
-memory only (P6); after a restart it sends one message saying so.
+Once a day, at the hour its operator chose, Watch runs the four checks,
+Transport, Reach, Mail and DNS, on the names its operator chose, and SSH on
+those where that was chosen apart, through the API the pages use, in the same
+process, as a request from the installation's own page: proof of control, the
+exclusion list, the budgets, the scan slots and the keeper all apply, and its
+requests spend from a budget key of their own. It runs only while somebody has
+signed in since the service started, because the key that seals what is kept is
+in memory only (P6); after a restart it sends one message saying so.
 
 Where internal mode is on it also checks each host on the operator's network
 that the operator chose, host by host and off until chosen, from the network,
@@ -970,7 +971,11 @@ What it checks is chosen name by name, from what the page is offered: each
 proven domain, and the names under it that a check is kept about. The choice
 is kept in the sealed domain list, a domain proven from v0.41.0 on and every
 name under one start off, and a name nothing here has checked cannot be
-chosen. The page links to the guide, which says each message word for word. A Telegram bot is reached at
+chosen. SSH is chosen on a switch and a path of its own, offered only for a
+name a report of its SSH server is kept about and off until it is turned on,
+since each check of it is lines in that server's log. A host key no kept
+report about the server has shown is counted as one thing to look at, though
+no rule grades it. The page links to the guide, which says each message word for word. A Telegram bot is reached at
 api.telegram.org on 443, through safedial, with no redirect followed and no
 error passed on, since the bot's token is part of the address. A mail server
 is reached on 465 with TLS, or on 587 with STARTTLS, whose certificate is
@@ -978,7 +983,8 @@ checked against its name; one that offers neither is sent nothing. Not on the
 demonstration (N6).
 
 *Enforced in:* `internal/watch` (`Service.Run`, `Service.run`,
-`Service.check`, `Service.watchedHosts`, `Service.WatchHost`, `newThings`,
+`Service.check`, `Service.watchedHosts`, `Service.WatchHost`,
+`Service.watchedNames`, `Service.WatchSSH`, `Service.keyIsNew`, `newThings`,
 `MessageFound`, `MessageQuiet`,
 `Telegram.Send`, `Mail.Send`, `LoadChannels`, `readChannelFile`,
 `Service.Handler`), `internal/inside` (`Settings.SetWatch`,
@@ -1013,7 +1019,14 @@ demonstration (N6).
 `TestARestartRemembersHowManyHostsWereCheckedAndNotWhich`,
 `TestAHostOnYourNetworkIsChosenOnlyFromThisPage`,
 `TestTheHostsWatchChecksAreKeptSealedAndBounded`,
-`TestWatchOffersHostsOnYourNetworkApart`
+`TestWatchOffersHostsOnYourNetworkApart`,
+`TestSSHIsWatchedOnlyWhereItWasChosenApart`,
+`TestAHostKeyNoReportHasShownIsSomethingToLookAt`,
+`TestTheReportsReadForAHostKeyAreBounded`,
+`TestASilentResolverIsNotAnSSHServerThatStopped`,
+`TestSSHIsChosenOnAPathOfItsOwn`,
+`TestTheNamesWhoseSSHIsWatchedAreKeptApart`,
+`TestSSHHasASwitchOfItsOwnOnThePage`
 
 ### N17 — The never list is fixed in the binary and no setting reaches it
 

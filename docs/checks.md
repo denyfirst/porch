@@ -341,7 +341,9 @@ accepts even for a name it does not know. Run `sudo sshd -t` before reloading,
 and keep your session open until a new one connects.
 
 **Runs** only on an installation. The demonstration does not offer it,
-because its SSH server is the machine it runs on. Watch does not run it.
+because its SSH server is the machine it runs on. Watch runs it where that
+was chosen for the name, apart from the other checks, and says when the server
+shows a host key no earlier report did ([self-host.md](self-host.md#watch)).
 
 ### Limits
 

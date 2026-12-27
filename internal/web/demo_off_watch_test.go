@@ -96,13 +96,58 @@ func TestWhatWatchChecksIsChosenOnThePage(t *testing.T) {
 		`const WATCH_NAME = /^[a-z0-9.-]{1,253}$/;`,
 		`.filter((n) => n && typeof n.name === "string" && WATCH_NAME.test(n.name))`,
 		`names: readWatchNames(d.names),`,
-		`showWatch(readWatch(await watchRequest("POST", "/api/v1/watch/names", { name: name, on: want })));`,
+		`showWatch(readWatch(await watchRequest("POST", "/api/v1/watch/" + (what === "ssh" ? "ssh" : "names"), { name: name, on: want })));`,
+		`box.addEventListener("change", () => watchChooseName(box, "names", n.name));`,
 		// Not kept is shown as not kept.
 		`box.checked = !want;`,
 	} {
 		if !strings.Contains(module, want) {
 			t.Errorf("the Watch script no longer contains %s", want)
 		}
+	}
+}
+
+// A name's SSH server has a switch of its own, drawn only where the
+// installation offers it, which sends the choice of SSH and no other; the
+// name's own switch then says what it runs, so neither is taken for the
+// other. The page says that SSH starts off and that a server's log shows it,
+// before anybody turns it on.
+func TestSSHHasASwitchOfItsOwnOnThePage(t *testing.T) {
+	page := strings.Join(strings.Fields(guardedAs(t, "/watch")), " ")
+	for _, want := range []string{
+		"SSH has a switch of its own there, for each name you checked with it.",
+		"SSH is offered beside a name once its SSH server was checked, and starts off: each check of it is a few lines in that server's log.",
+		"A host key no earlier report showed is something to look at.",
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("the Watch page lacks %s", want)
+		}
+	}
+	module := watchModule(t)
+	for _, want := range []string{
+		`ssh: n.ssh === true,`,
+		`sshOn: n.sshOn === true,`,
+		`const ssh = n.ssh ? watchSSHSwitch(n) : null;`,
+		`box.checked = n.sshOn;`,
+		`box.addEventListener("change", () => watchChooseName(box, "ssh", n.name));`,
+		`text.appendChild(el("span", "visually-hidden", " on " + n.name));`,
+	} {
+		if !strings.Contains(module, want) {
+			t.Errorf("the Watch script no longer contains %s", want)
+		}
+	}
+	// What the name's own switch runs is what Watch runs without SSH.
+	labels := map[string]string{"tls": "Transport", "web": "Reach", "mail": "Mail", "dns": "DNS"}
+	var said []string
+	for _, c := range watch.Checks {
+		said = append(said, labels[c])
+	}
+	if want := `if (n.ssh) text.appendChild(el("span", "watch-host-checks", "` + strings.Join(said, ", ") + `"));`; !strings.Contains(module, want) {
+		t.Errorf("the name's own switch does not say what it runs: no %s", want)
+	}
+	// Either switch marks the name on the Overview.
+	if !strings.Contains(script(t), `if (n.on || n.sshOn) watched.add(n.name);`) {
+		t.Error("the Overview does not mark a name whose SSH server alone is watched")
 	}
 }
 

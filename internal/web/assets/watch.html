@@ -2,7 +2,8 @@
 
   <!--
     Watch: the four checks once a day on the domains and names chosen here,
-    and a message when something new needs looking at.
+    SSH on those where it was chosen apart, and a message when something new
+    needs looking at.
 
     What the schedule is set to, what it checks, and what it last found, as
     numbers, are asked for once the page has loaded, through the gate. The
@@ -30,9 +31,9 @@
             <span><strong id="watch-switch-state">Off.</strong> When on, this installation
             runs Transport, Reach, Mail and DNS once a day on what is turned on under
             What it checks, keeps each report in History, and sends a message when
-            something new needs looking at. SSH is not among them for a domain: it runs
-            only when you ask, from its own page. A host turned on under On your network
-            is checked from your network with what was checked there before.</span>
+            something new needs looking at. SSH has a switch of its own there, for each
+            name you checked with it. A host turned on under On your network is checked
+            from your network with what was checked there before.</span>
           </label>
         </dd>
       </div>
@@ -74,7 +75,8 @@
 
   <!--
     What it checks: each proven domain, and under it each name a report is
-    kept about, with a switch each. The choice is kept inside the sealed
+    kept about, with a switch each, and a second one for the SSH server of a
+    name a report of that is kept about. The choice is kept inside the sealed
     domain list, never in the clear. A domain proven from this version on,
     and every name under one, starts off: a daily check of somebody's server
     is one somebody chose (asked for on 2026-12-02).
@@ -86,7 +88,10 @@
   </div>
   <p class="work-help">
     A name under a domain is offered here once a check of it is kept in History.
-    A domain proven from now on, and every name under one, starts off.
+    A domain proven from now on, and every name under one, starts off. SSH is offered
+    beside a name once its SSH server was checked, and starts off: each check of it is
+    a few lines in that server's log. A host key no earlier report showed is something
+    to look at.
   </p>
 
   <!--
