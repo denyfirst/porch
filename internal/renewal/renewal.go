@@ -220,6 +220,7 @@ func question(directory, renewalInfo, id string) (string, bool) {
 	if err != nil || to.Scheme != "https" || to.Host != from.Host || to.User != nil {
 		return "", false
 	}
+	// #nosec G125 -- two base64url words and a dot, which hold no slash
 	return to.JoinPath(id).String(), true
 }
 

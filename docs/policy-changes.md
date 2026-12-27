@@ -1,7 +1,7 @@
 # Rule set changes
 
 Every verdict names the rule set that graded it. The ones in force are
-`porch-tls-v12`, `porch-web-v7`, `porch-mail-v9`, `porch-dns-v7` and
+`porch-tls-v13`, `porch-web-v7`, `porch-mail-v9`, `porch-dns-v7` and
 `porch-ssh-v3`. Reports
 from two rule sets are not comparable: a server graded `strong` under one and
 `weak` under the next may not have changed at all. This page says what moved,
@@ -16,6 +16,21 @@ Porch. The numbers did not reset, and older sections keep the names they
 shipped under, because those are the names in the reports.
 
 Newest first.
+
+---
+
+## `porch-tls-v12` → `porch-tls-v13`
+
+Unreleased.
+
+- **The certificate served over HTTP/3 is graded where it is another one.** One
+  QUIC handshake is made on UDP port 443, and a certificate that TLS over TCP does
+  not present is read and graded by every rule that grades the others. HTTP/3 is
+  often served by another program, whose certificate is renewed apart: one that
+  had expired there left the host `strong`, while a browser that had been told of
+  HTTP/3 met it first. A host that presents the same certificate, or does not
+  answer, is graded as before. Whether HTTP/3 is offered, and with which key
+  exchange, is reported and not graded.
 
 ---
 

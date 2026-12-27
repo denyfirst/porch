@@ -281,6 +281,14 @@ Each line names a test that holds it.
   `TestWhoElseIsOnThePageReachesTheReport`
 - A page that runs a script from polyfill.io is graded insecure.
   `TestAScriptFromPolyfillIsGraded`
+- Transport makes one QUIC handshake on UDP 443, says whether HTTP/3 answers,
+  with which key exchange and which certificate, and grades a certificate met
+  only there (porch-tls-v13).
+  `TestAHandshakeFinishesHoweverTheServerSpeaks`
+  `TestAServerThatDoesNotSpeakItIsSaidToBeThat` `TestThePacketsAreTheStandardsOwn`
+  `TestWhatAServerCanCostIsBounded` `TestAPacketFromSomebodyElseIsDropped`
+  `TestTheCertificateServedOverHTTP3IsGraded` `TestTheHTTP3RowSaysWhatAnswered`
+  `TestWhatToDoAboutHTTP3IsSaid` `TestTheHTTP3RowIsDrawnInBothFaces`
 - Transport asks the certificate's authority when it wants the certificate
   renewed, at Let's Encrypt and Google Trust Services, and says whether that is
   ahead, now or gone by. Reported, not graded; Watch counts one gone by.

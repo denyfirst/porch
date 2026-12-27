@@ -231,3 +231,33 @@ func TestTruncNote(t *testing.T) {
 		t.Error("truncNote(true, 8) returned nothing; a partial result must be explained")
 	}
 }
+
+// A UDP socket is opened to an address and never to a name, and after the same
+// two refusals as a connection.
+func TestAUDPSocketIsRefusedAsAConnectionIs(t *testing.T) {
+	d := &Dialer{AllowedPorts: []string{"443"}}
+	for _, address := range []string{
+		"127.0.0.1:443", "10.1.2.3:443", "169.254.169.254:443", "[::1]:443", "[::ffff:127.0.0.1]:443", "[fd00::1]:443",
+		"example.com:443", "8.8.8.8:53", "8.8.8.8:80",
+	} {
+		conn, err := d.DialUDP(context.Background(), address)
+		if !errors.Is(err, ErrBlocked) {
+			t.Errorf("%s: %v", address, err)
+		}
+		if conn != nil {
+			_ = conn.Close()
+		}
+	}
+	if _, err := d.DialUDP(context.Background(), "8.8.8.8"); err == nil {
+		t.Error("an address with no port was dialled")
+	}
+	// A socket to a public address is opened without anything being sent.
+	conn, err := d.DialUDP(context.Background(), "8.8.8.8:443")
+	if err != nil {
+		t.Skipf("this machine has no route to try it with: %v", err)
+	}
+	defer func() { _ = conn.Close() }()
+	if conn.RemoteAddr().String() != "8.8.8.8:443" || conn.RemoteAddr().Network() != "udp" {
+		t.Errorf("the socket is to %s over %s", conn.RemoteAddr(), conn.RemoteAddr().Network())
+	}
+}

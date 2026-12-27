@@ -10,7 +10,7 @@ it guards.
 ## What this is
 
 A scanner that measures how a host is reached and grades what it finds, with
-five checks: TLS and certificates (`porch-tls-v12`), how a website is reached
+five checks: TLS and certificates (`porch-tls-v13`), how a website is reached
 (`porch-web-v7`), what a domain's DNS says about its mail (`porch-mail-v9`),
 how the domain itself is served (`porch-dns-v7`), and how an SSH server is
 reached (`porch-ssh-v3`). Each rule set has its own version, and a report names the one that graded it.

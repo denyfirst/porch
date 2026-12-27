@@ -88,6 +88,9 @@ func TestEveryScanAsksTheMonitorAndTheAuthority(t *testing.T) {
 	if s.Responder == nil {
 		t.Error("the scan does not ask the certificate's authority whether it was revoked")
 	}
+	if s.HTTP3 == nil {
+		t.Error("the scan does not try HTTP/3")
+	}
 	if s.Renewal == nil {
 		t.Error("the scan does not ask the certificate's authority when it should be renewed")
 	}

@@ -164,6 +164,12 @@ const EXPLAIN = Object.freeze({
     "good": "Accepted, or not offered. Declined means a second handshake for every browser that uses ECH, and declined behind a certificate that does not name the public name means those browsers cannot connect. Not graded: no document the rules follow requires it.",
     "src": ["RFC 9849", "https://www.rfc-editor.org/rfc/rfc9849"]
   },
+  "HTTP/3": {
+    "about": "What a browser meets on UDP 443",
+    "what": "One QUIC handshake, the way a browser that has been told of HTTP/3 comes in, with no request over it. HTTP/3 is often another program than the one behind TCP, with a certificate of its own to renew and a key exchange of its own.",
+    "good": "The same certificate as over TCP and a post-quantum key exchange, or not offered at all. No answer from here can also mean that UDP does not get through.",
+    "src": ["RFC 9114", "https://www.rfc-editor.org/rfc/rfc9114"]
+  },
   "Key exchange": {
     "about": "Whether the key resists a quantum computer",
     "what": "Whether the server accepts a post-quantum group to agree the key that encrypts the session. Porch offers X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024 and ML-KEM-1024 alone, and nothing else, in one extra handshake; the server takes one or declines.",

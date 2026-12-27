@@ -86,6 +86,7 @@ func (s *Scanner) ScanInside(ctx context.Context, host, port string, in Inside) 
 	inner.Responder = nil
 	inner.Renewal = nil
 	inner.Exposure = nil
+	inner.HTTP3 = nil
 	inner.inside = &insideScan{}
 	if in.CA != nil {
 		// A pool of its own, holding the operator's authority alone: never

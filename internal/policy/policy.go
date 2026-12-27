@@ -94,7 +94,10 @@ import (
 // cert.validity-too-long is not raised for a chain that authority vouches
 // for: the limit is the CA/Browser Forum's, for public authorities. The
 // lifetime is reported instead.
-const TLSVersion = "porch-tls-v12"
+// v13, 2026-12-27. The certificate a host presents over HTTP/3 is read, and
+// where it is another one than TLS over TCP presents it is graded by the same
+// rules. An expired one there left a host strong.
+const TLSVersion = "porch-tls-v13"
 
 // Informational is what the name inventory carries where a check carries a
 // rule-set name, and it is a word rather than a version deliberately.

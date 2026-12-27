@@ -861,6 +861,9 @@ function ciphers(tls, report) {
   if (report && report.echLine) {
     fact("Encrypted hello", report.echLine);
   }
+  if (report && report.http3Line) {
+    fact("HTTP/3", report.http3Line);
+  }
   // Services on the host that should not face the internet. Built by the
   // server, so both faces read the same line (R16).
   if (report && report.exposureLine) {
