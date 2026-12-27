@@ -21,7 +21,7 @@ Newest first.
 
 ## `porch-tls-v12` → `porch-tls-v13`
 
-Unreleased.
+Released in v0.51.0, 2026-12.
 
 - **The certificate served over HTTP/3 is graded where it is another one.** One
   QUIC handshake is made on UDP port 443, and a certificate that TLS over TCP does
@@ -36,7 +36,7 @@ Unreleased.
 
 ## `porch-ssh-v2` → `porch-ssh-v3`
 
-Unreleased.
+Released in v0.51.0, 2026-12.
 
 - **Added `ssh.no-authentication`, insecure.** The server signs in a user it was
   never told of, who gives it no password and no key (RFC 4252 has a server
@@ -49,7 +49,7 @@ Unreleased.
 
 ## `porch-mail-v8` → `porch-mail-v9`
 
-Unreleased.
+Released in v0.51.0, 2026-12.
 
 The six ports people's mail programs connect to are asked at the domain's own
 mail servers, and graded by RFC 8314. A domain whose mail is with a provider is
@@ -75,7 +75,7 @@ graded as before: a provider's servers are not asked.
 
 ## `porch-web-v6` → `porch-web-v7`
 
-Unreleased.
+Released in v0.51.0, 2026-12.
 
 - **Added `content.script-from-polyfill-io`, insecure.** The page runs a script
   from polyfill.io, a service that was sold in 2024 and then served malicious
