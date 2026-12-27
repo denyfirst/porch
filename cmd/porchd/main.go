@@ -37,6 +37,7 @@ import (
 	"time"
 
 	"github.com/denyfirst/porch/internal/access"
+	"github.com/denyfirst/porch/internal/audit"
 	"github.com/denyfirst/porch/internal/certnames"
 	"github.com/denyfirst/porch/internal/challenge"
 	"github.com/denyfirst/porch/internal/ctsearch"
@@ -667,6 +668,19 @@ func run() int {
 		api.RememberProof(domains)
 		root.Handle("/api/v1/domains", domains.Handler())
 		root.Handle("/api/v1/domains/", domains.Handler())
+
+		// A signed report for an auditor, made from what the history keeps and
+		// signed with a key of this installation's own, sealed beside it. Not
+		// on the demonstration, which keeps nothing to make one from (N6).
+		if !demo.Enabled {
+			signed := &audit.Handler{
+				Reports: history,
+				Key:     &vault.Signing{Path: filepath.Join(filepath.Dir(*accessFile), "signing.sealed"), Key: gate.Key},
+				Version: version,
+			}
+			root.Handle(audit.Path, signed)
+			root.Handle(audit.KeyPath, signed)
+		}
 
 		// Watch: the four checks on every proven domain once a day, through
 		// the API above and every guard in it, while somebody has signed in
@@ -1527,9 +1541,10 @@ func writableFolder(dir string) error {
 // sealed names what an installation keeps under its data key, beside the
 // access file. The same names main makes the vault with, the second factor's
 // file, which left in place would ask a new password for a code from a seed
-// the new key cannot open, so nobody could sign in, and internal mode's
-// settings, which a new key could neither read nor change.
-var sealed = []string{"history", "domains.sealed", access.FactorFile, "internal.sealed"}
+// the new key cannot open, so nobody could sign in, internal mode's settings,
+// which a new key could neither read nor change, and the key that signs
+// reports, which would be refused as damaged and never made anew.
+var sealed = []string{"history", "domains.sealed", access.FactorFile, "internal.sealed", "signing.sealed"}
 
 // retireSealed moves whatever an earlier key sealed into a new folder named
 // for the date, and says where; it returns "" when there was nothing.

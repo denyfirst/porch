@@ -1444,6 +1444,58 @@ installation keeps no days and counts no visits.
 `TestThePrivacyPageSaysTheDaysAreNotPublished`,
 `TestThePrivacyPageDescribesEveryPublishedFigure`
 
+### P8 — A signed report is made from what was kept, says what its signature shows, and claims no standard is met
+
+A page asks for one by the names of kept reports and sends nothing else, so
+nothing is signed that did not come out of a check here. One document is about
+one name, checked from one place, with one report of each graded check. The key
+is the installation's own, made with the first signed report, sealed under the
+data key, and handed out in no form but its public half; a file that is there
+and does not open is refused and never replaced, since a new key in its place
+would make every earlier report look like another installation's, with nothing
+said. It signs in a namespace of its own, so no signature on a report can be
+shown as one on a release. A request from another site makes nothing.
+
+The document says what the signature shows, and that it shows neither when the
+report was made nor that the program was not altered. Each finding names the
+requirements it touches, from one table, and the document says that this is
+neither a statement that one is not met nor, where one is not listed, that it
+is. What a kept report holds is written as text, marked as it is anywhere else
+(R10), and the file asks nobody for anything when it is opened.
+
+*Enforced in:* `internal/audit`, `internal/vault.Signing`,
+`internal/sshsig.Sign`, `internal/policy/requirements.go`, `cmd/porchd.run`,
+`cmd/porchd.retireSealed`, `internal/web/assets/app.js` (`reportKept`,
+`signedLink`)
+
+*Guarded by:* `TestEachFileOfASignedReportIsSignedOnItsOwn`,
+`TestTheDataNumbersFindingsAndNamesWhatTheyTouch`,
+`TestThePageSaysWhatWasFoundAndWhatWasNot`,
+`TestASignedReportClaimsNoMoreThanItShows`,
+`TestNothingFromAReportActsOnThePage`, `TestThePageAsksNobodyForAnything`,
+`TestOneDocumentIsAboutOneSubject`,
+`TestAReportFromBeforeNotesHadAKindIsRead`,
+`TestARuleFromAnotherBuildTouchesNothing`,
+`TestAFindingOnAPortIsPutRightByName`,
+`TestADocumentHoldsEveryGradedCheckUnderItsName`,
+`TestASignedReportIsMadeFromWhatWasKept`,
+`TestTheKeyIsShownAndNotMadeByLooking`,
+`TestARequestThatComesToNothingMakesNoKey`,
+`TestWhyNothingWasSignedIsSaidInWordsOfOurOwn`,
+`TestMoreReportsThanChecksOpensNone`,
+`TestTheSigningKeyIsMadeOnceAndKept`, `TestTheSigningKeyIsSealedOnDisk`,
+`TestWithoutTheDataKeyNothingSigns`,
+`TestASigningKeyThatDoesNotOpenIsNeverReplaced`,
+`TestASigningKeyThatCannotBeReadIsNotMissing`,
+`TestAKeyThatCannotBeKeptSignsNothing`,
+`TestASignatureMadeHereVerifiesAndNothingElseDoes`,
+`TestOnlyAWholeKeyAndANamedPurposeSign`, `TestOpenSSHAcceptsWhatIsSignedHere`,
+`TestEveryRuleSaysWhichRequirementsItTouches`,
+`TestRequirementsAreNamedOnceAndInOrder`,
+`TestARequirementIsNumberedAsItsDocumentNumbersIt`,
+`TestASignedReportExistsOnlyBehindThePasswordAndNotOnTheDemonstration`,
+`TestASignedReportIsOfferedForWhatIsKeptAndSendsNothing`
+
 ## Correctness of the report
 
 ### R1 — Verdicts come from the policy package and name their version

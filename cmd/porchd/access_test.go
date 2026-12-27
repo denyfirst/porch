@@ -191,6 +191,38 @@ func TestTheHistoryExistsOnlyBehindThePassword(t *testing.T) {
 	}
 }
 
+// A signed report is made from the history, so it exists where the history
+// does and nowhere else, and never on the demonstration (N6). Its key goes
+// aside with everything else an earlier password sealed: left where it is, a
+// new one could neither open it nor make another in its place.
+func TestASignedReportExistsOnlyBehindThePasswordAndNotOnTheDemonstration(t *testing.T) {
+	src := repoFile(t, "cmd/porchd/main.go")
+	gate := strings.Index(src, "\t\tgate = access.NewGate(*accessFile, web.PublicPaths())\n")
+	const block = "\t\tif !demo.Enabled {\n" +
+		"\t\t\tsigned := &audit.Handler{\n" +
+		"\t\t\t\tReports: history,\n" +
+		"\t\t\t\tKey:     &vault.Signing{Path: filepath.Join(filepath.Dir(*accessFile), \"signing.sealed\"), Key: gate.Key},\n" +
+		"\t\t\t\tVersion: version,\n" +
+		"\t\t\t}\n" +
+		"\t\t\troot.Handle(audit.Path, signed)\n" +
+		"\t\t\troot.Handle(audit.KeyPath, signed)\n" +
+		"\t\t}\n"
+	at := strings.Index(src, block)
+	end := strings.Index(src, "handler = gate.Wrap(handler)")
+	if gate < 0 || at < gate || end < at {
+		t.Fatal("signed reports are no longer made inside the branch that makes the gate, off the demonstration")
+	}
+	rest := strings.Replace(src, block, "", 1)
+	for _, never := range []string{"audit.Handler", "audit.Path", "audit.KeyPath", "vault.Signing"} {
+		if strings.Contains(rest, never) {
+			t.Errorf("%s is named outside the branch that makes the gate", never)
+		}
+	}
+	if !slices.Contains(sealed, "signing.sealed") {
+		t.Error("a reset leaves the signing key where a new password cannot open it")
+	}
+}
+
 // Watch exists only behind a password and never on the demonstration: the
 // service, its channels and its routes are made inside the branch that makes
 // the gate and the history, under a test of the build, and nowhere else. It
