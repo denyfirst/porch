@@ -566,8 +566,12 @@ func (s *Service) run(ctx context.Context) Result {
 
 // newToHistory counts what a report just made shows that no report kept
 // before this run has shown for that name, by the same check and from the
-// same place: an SSH server's host key, and each host whose code is in the
-// page. Nothing where no kept report was in a position to show it.
+// same place: an SSH server's host key, each host whose code is in the page,
+// and a certificate overdue for renewal.
+//
+// The first two are nothing where no kept report was in a position to show
+// them, since what is there is then not known to be new. A certificate
+// overdue is something to look at either way.
 //
 // Every kept report is asked and not the newest alone, for two reasons. A
 // server that did not answer yesterday and answers today with another key is
@@ -613,7 +617,7 @@ func (s *Service) newToHistory(entries []vault.Entry, p pass, check string, now 
 			return 0
 		}
 	}
-	if !compared {
+	if !compared && check != "tls" {
 		return 0
 	}
 	return len(left)

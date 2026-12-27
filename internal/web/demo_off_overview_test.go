@@ -97,7 +97,7 @@ func TestTheOverviewAnswersAsAReportAnswers(t *testing.T) {
 		// What changed, as History says it, and only where both measured.
 		`const changes = reportChanges(now.report, before.report);`,
 		`item.appendChild(changesBlock(reportChanges(now, before), now, before, previous.date));`,
-		`if (!changes.measured && !changes.keyMoved && !codeMoved) {`,
+		`if (!changes.measured && !ungraded) {`,
 		" not compared, because one of its two reports measured nothing.",
 		// A month-old answer is said to be one.
 		`lead += " Some are more than a month old: a check's page brings a name up to date.";`,

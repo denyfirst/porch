@@ -750,7 +750,8 @@ program holds it, and no setting reaches it.
 - **It connects to that host and to nothing else**, on the check's own ports:
   22 for SSH, 443 for Transport, 443 and 80 for Reach. So it asks nobody what
   a public check asks others: no certificate transparency log, no revocation
-  list or responder, no public DNS, no HSTS preload list. Reach follows a
+  list or responder, no certificate authority, no public DNS, no HSTS preload
+  list. Reach follows a
   redirect only on the same name.
 - **A name is asked of your resolver alone**: for its address, and by SSH
   for its SSHFP records, which are compared with the host key. A host given
@@ -830,7 +831,8 @@ turned on under **On your network** is checked from your network, as below.
   domain whose proof has gone, a key exchange that resists a quantum
   computer less than it did ([post-quantum.md](post-quantum.md)), an SSH host
   key no earlier report about the server showed, code in the page from a host
-  no earlier report listed there, and a certificate the public
+  no earlier report listed there, a certificate that is overdue for
+  renewal, and a certificate the public
   logs list for the name that the report before did not: valid, and not the one
   the server presents. A renewal that was put in place
   sends nothing, nor does the certificate it replaced, which the logs listed
@@ -846,7 +848,13 @@ turned on under **On your network** is checked from your network, as below.
   names the host, whose it is where that is known, and what it can do
   ([checks.md](checks.md#web)). If nobody put it there, somebody else can change
   the page. Only a page read whole is compared.
-- For both, Watch reads the newest 100 reports kept about the name. A report
+- **A certificate overdue for renewal** is one whose authority asked for the
+  next one by a day that has gone by, and that is still served. Usually the
+  ACME client has stopped: read what it last logged. If it has not, the
+  authority may want the certificate replaced early, which is what it does
+  before it revokes one: the report says why where the authority does. Renew
+  now either way. Counted once for each certificate.
+- For all three, Watch reads the newest 100 reports kept about the name. A report
   deleted from History is one it no longer knows.
 - **Run now** and **Send a test message** are on the page.
 - **What it keeps on disk**, in `porch-data/watch.json`: whether it is on, its

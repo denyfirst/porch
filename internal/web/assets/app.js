@@ -981,6 +981,9 @@ function certificate(cert, tls, issuance, stapling, report) {
   // has nothing to staple is the whole content of this line.
   pair("Revocation", report && report.revocationLine, "not checked");
 
+  // When the authority that issued it asks for the next one.
+  pair("Renewal", report && report.renewalLine, "not asked");
+
   // Issuance sits above transparency because the two are halves of one
   // question in the order they happen: who may obtain a certificate for this
   // name, and whether obtaining one leaves a record. A restriction is checked
@@ -5185,6 +5188,7 @@ function reportChanges(now, before) {
     keyMoved: false,
     codeAppeared: [],
     codeGone: [],
+    overdue: "",
   };
   // An SSH server's host key, compared wherever both reports read one: it is
   // the server's identity, and no rule grades it changing. A key not read is
@@ -5198,6 +5202,10 @@ function reportChanges(now, before) {
     changes.codeAppeared = codeNow.filter((h) => !codeBefore.includes(h));
     changes.codeGone = codeBefore.filter((h) => !codeNow.includes(h));
   }
+  // A certificate whose authority asked for it to be renewed by a time that
+  // has gone by, where the earlier report did not say so of the same one.
+  const late = overdueOf(now);
+  if (late && late.certificate !== (overdueOf(before) || {}).certificate) changes.overdue = late.by;
   if (!changes.measured) return changes;
   const a = reportFindings(now);
   const b = reportFindings(before);
@@ -5222,6 +5230,15 @@ function codeInPage(report) {
   const e = report && report.elsewhere;
   if (!e || e.read !== true || e.partial === true) return null;
   return (Array.isArray(e.hosts) ? e.hosts : []).filter((h) => h && h.code === true).map((h) => String(h.host));
+}
+
+// overdueOf is the certificate of a Transport report that its authority asked
+// to have renewed by a time that has gone by, and that day; null otherwise.
+function overdueOf(report) {
+  const r = report && report.renewal;
+  if (!r || r.overdue !== true) return null;
+  const leaf = report.certificate && (report.certificate.chain || [])[0];
+  return { certificate: String((leaf && leaf.fingerprintSha256) || ""), by: String(r.end || "").slice(0, 10) };
 }
 
 // hostKeyOf is the key an SSH report read, its type and its fingerprint as
@@ -5276,6 +5293,11 @@ function changesBlock(changes, now, before, beforeDate) {
   }
   if (changes.codeGone.length) {
     box.appendChild(el("p", null, "Code from " + changes.codeGone.join(", ") + " was in the page then, and is not now."));
+  }
+
+  if (changes.overdue) {
+    box.appendChild(el("p", null, "The certificate is overdue for renewal: its authority asked for it by " +
+      changes.overdue + ". Either renewal has stopped working, or the authority wants the certificate replaced early."));
   }
 
   if (!changes.measured) {
@@ -5971,13 +5993,15 @@ function overviewChanges(groups, records) {
         if (!now || !before) continue;
         pairs++;
         const changes = reportChanges(now.report, before.report);
+        // What is said whether or not either report was graded.
         const codeMoved = changes.codeAppeared.length > 0 || changes.codeGone.length > 0;
-        if (!changes.measured && !changes.keyMoved && !codeMoved) {
+        const ungraded = changes.keyMoved || codeMoved || changes.overdue !== "";
+        if (!changes.measured && !ungraded) {
           unmeasured++;
           continue;
         }
         const verdictMoved = changes.samePolicy && changes.verdictNow !== changes.verdictBefore;
-        if (!changes.appeared.length && !changes.gone.length && !verdictMoved && !changes.pqMoved && !changes.keyMoved && !codeMoved) continue;
+        if (!changes.appeared.length && !changes.gone.length && !verdictMoved && !changes.pqMoved && !ungraded) continue;
         changed.push({ name, e: run[0], now: now.report, before: before.report, previous: run[1] });
       }
     }

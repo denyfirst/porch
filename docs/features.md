@@ -275,6 +275,15 @@ Each line names a test that holds it.
   `TestWhoElseIsOnThePageReachesTheReport`
 - A page that runs a script from polyfill.io is graded insecure.
   `TestAScriptFromPolyfillIsGraded`
+- Transport asks the certificate's authority when it wants the certificate
+  renewed, at Let's Encrypt and Google Trust Services, and says whether that is
+  ahead, now or gone by. Reported, not graded; Watch counts one gone by.
+  `TestTheAuthorityIsAskedWhenToRenewWhatItVouchesFor`
+  `TestTheAuthorityIsAskedWhereItSaysItAnswers` `TestAnAnswerThatIsNoWindowIsNotOne`
+  `TestTheCertificateIsNamedAsTheStandardNamesIt`
+  `TestTheRenewalRowSaysWhenAndWhetherItHasGoneBy`
+  `TestACertificateOverdueForRenewalIsSomethingToLookAt`
+  `TestACertificateOverdueForRenewalIsSaid`
 - Watch counts code in the page from a host no kept report has listed there, and
   two Reach reports compared name it.
   `TestNewCodeInThePageIsSomethingToLookAt` `TestCodeThatAppearedInThePageIsSaid`

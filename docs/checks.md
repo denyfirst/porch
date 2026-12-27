@@ -76,6 +76,17 @@ certified to sign lists (RFC 10007); where it is not, the list is not fetched
 and revocation is not established. Set
 `CERTSPOTTER_TOKEN` to an SSLMate API key for more than the anonymous rate.
 
+**And asks the authority when to renew:** a certificate from Let's Encrypt or
+Google Trust Services is asked about at the authority's own ACME service
+(RFC 9773), by its issuer's key and its serial, as an ACME client asks. The
+answer is a few days: ahead, due now, or gone by. An authority that is about to
+revoke certificates moves theirs into the past first, so this is where that
+shows while the certificate still works; it is also where a renewal that has
+stopped working shows weeks before the certificate runs out. Reported and not
+graded, and Watch counts one that has gone by. The certificates of other
+authorities are reported as not asked about, and an expired one is not asked
+about at all.
+
 **Grades:** protocol versions, cipher suites, the certificate and its chain,
 revocation, and certificate transparency. A server that declines TLS 1.3 is
 weak; one whose TLS 1.3 handshake did not finish is not graded strong. Any of
@@ -432,8 +443,8 @@ leaves out:
   host given by its address has no name a record could be published under,
   so the question does not arise and the server is graded on the rest.
 - **TLS** asks port 443 alone: not the twenty-one service ports, the
-  certificate transparency logs, the revocation lists and responders, CAA or
-  the HTTPS record. A certificate the operator's own authority vouches for is
+  certificate transparency logs, the revocation lists and responders, the
+  certificate's authority about renewing it, CAA or the HTTPS record. A certificate the operator's own authority vouches for is
   reported as trusted by it, never by a public root, and the rules that bind
   a public authority, random serial numbers, the limit on a certificate's
   lifetime and the browsers' logging policy, are not applied to it; a lifetime

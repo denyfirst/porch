@@ -181,6 +181,9 @@ or not anybody asks.
 - **The certificate's own responder** is asked whether this certificate was
   revoked, where the certificate names one. The authority that issued it
   learns its owner looked.
+- **The certificate's authority** is asked when it wants the certificate
+  renewed, where it is one of the two Porch knows to answer (RFC 9773). It
+  learns the same, and nobody else is asked.
 - **Cert Spotter** is asked which certificates are logged for a name, and
   which names under a domain they cover. It learns that somebody looked at a
   domain whose certificates are already public. It was crt.sh until

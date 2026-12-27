@@ -32,6 +32,7 @@ import (
 	"github.com/denyfirst/porch/internal/ocsp"
 	"github.com/denyfirst/porch/internal/ocspquery"
 	"github.com/denyfirst/porch/internal/policy"
+	"github.com/denyfirst/porch/internal/renewal"
 	"github.com/denyfirst/porch/internal/tlsprobe"
 	"github.com/denyfirst/porch/internal/verify"
 )
@@ -143,7 +144,14 @@ type Result struct {
 	// They were composed in app.js and nowhere else, which put them out of
 	// reach of the terminal report — it showed neither — and out of reach of
 	// anything that could execute them. R16.
-	RevocationLine   string `json:"revocationLine,omitempty"`
+	RevocationLine string `json:"revocationLine,omitempty"`
+
+	// Renewal is when the certificate's authority asks for it to be renewed,
+	// and RenewalLine the row both faces print of it. Absent where nobody was
+	// asked, as from the operator's own network.
+	Renewal     *policy.RenewalFacts `json:"renewal,omitempty"`
+	RenewalLine string               `json:"renewalLine,omitempty"`
+
 	TransparencyLine string `json:"transparencyLine,omitempty"`
 
 	// transparencyVerified is whether every receipt counted was also checked
@@ -359,6 +367,11 @@ type Scanner struct {
 	// service never asked the responder.
 	Logs      ctsearch.Searcher
 	Responder *ocspquery.Fetcher
+
+	// Renewal asks the authority that issued the certificate when it wants it
+	// renewed (internal/renewal). Nil means not asked; set where Responder is,
+	// and for the same reason.
+	Renewal RenewalAsker
 
 	// Exposure asks whether the host answers on the ports of services that
 	// should never face the internet (internal/exposure). Nil asks nothing.
@@ -604,6 +617,8 @@ func (s *Scanner) scan(ctx context.Context, host, port string) (*Result, error) 
 			facts.QueryReason = answer.Reason
 		}
 
+		s.askRenewal(ctx, out, certReport, tlsReport.Certificates)
+
 		stapling := policy.GradeStapling(facts)
 		out.Stapling = &stapling
 		out.RevocationLine = policy.RevocationLine(facts)
@@ -825,6 +840,42 @@ func coverageFacts(r *Result) policy.CoverageFacts {
 	}
 
 	return f
+}
+
+// RenewalAsker asks a certificate's authority when to renew it.
+type RenewalAsker interface {
+	Check(ctx context.Context, leaf *x509.Certificate, now time.Time) renewal.Answer
+}
+
+// askRenewal asks the authority that issued the certificate served when it
+// wants it renewed, and only where the chain reaches a public root: a
+// certificate somebody signed for themselves can name any issuer, and a
+// stranger's service would be asked about it. Not from the operator's network,
+// where nobody but the host is asked anything.
+func (s *Scanner) askRenewal(ctx context.Context, out *Result, cert *certinfo.Report, served []*x509.Certificate) {
+	if s.inside != nil {
+		out.RenewalLine = notAskedInside
+		return
+	}
+	if s.Renewal == nil || len(served) == 0 {
+		return
+	}
+	facts := policy.RenewalFacts{Reason: "the chain is not one a public root vouches for"}
+	now := s.now()
+	if cert.Trusted {
+		answer := s.Renewal.Check(ctx, served[0], now)
+		facts = policy.RenewalFacts{
+			Authority:   answer.Authority,
+			Start:       answer.Start,
+			End:         answer.End,
+			Overdue:     answer.Reason == "" && now.After(answer.End),
+			Explanation: answer.Explanation,
+			Reason:      answer.Reason,
+		}
+	}
+	out.Renewal = &facts
+	out.RenewalLine = policy.RenewalLine(facts, now)
+	cert.Notes = append(cert.Notes, policy.DescribeRenewal(facts)...)
 }
 
 // issuerOf finds the certificate in the chain that signed the leaf.
