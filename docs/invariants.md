@@ -1938,6 +1938,8 @@ here", never closed.
 Each check is a card whose head, held in view while the card is read, has
 the check's verdict stamped beside its name, above the evidence; a check with
 no verdict is marked in a dashed stamp that no verdict is drawn in.
+Every labelled value on a card is drawn one way, its name in a band down the
+left and the value beside it, and the band is one width in every card.
 A finding says where it was seen in the same words on both faces: the rows
 its rule names in `internal/policy`, which the page links to and the terminal
 prints.
@@ -1972,7 +1974,8 @@ prints.
 `TestThePostQuantumBandSaysTheServersSentences`,
 `TestThePageReadsThePostQuantumFieldsTheAPISends`,
 `TestTheTerminalSaysWhereAFindingWasSeen`,
-`TestEveryRowAFindingNamesIsOneItsCheckDraws`
+`TestEveryRowAFindingNamesIsOneItsCheckDraws`,
+`TestEveryLabelledValueIsDrawnInOneBand`
 
 ### R17 — A finding claims what was measured, not what it implies
 

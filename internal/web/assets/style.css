@@ -2153,39 +2153,47 @@ td.dns-record { font-family: var(--mono); font-size: 0.84rem; overflow-wrap: any
 .report-body .suites .col-kex    { width: 10.6rem; }
 .report-body .suites .col-cipher { width: 10.4rem; }
 
-/* Labelled values as cells, the label over its value: a short value takes a
-   short cell and a long one the whole row (reportFacts). */
+/* Labelled values, one to a row: the names down a tinted band on the left and
+   each value beside its own, as the tables below draw them. Until v0.50.1 the
+   transport check drew its own as cells of two widths, so a certificate read
+   as a wall with holes in it and one report was read in two ways. Every band
+   is one width, so the eye keeps to one line from the first card to the
+   last. */
+.report-body, .report-names { --fact-label: min(18rem, 42%); }
 .report-facts {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(13.5rem, 1fr));
-  gap: 0.55rem;
   margin: 0;
   font-family: var(--sans);
+  font-size: 0.92rem;
 }
 :is(table, .table-scroll) + .report-facts { margin-top: 1.1rem; }
 .report-fact {
+  display: grid;
+  grid-template-columns: var(--fact-label) minmax(0, 1fr);
+  border-bottom: 1px solid var(--rule);
+}
+.report-fact:last-child { border-bottom: 0; }
+.report-fact dt {
+  grid-row: 1 / span 20;
   min-width: 0;
-  padding: 0.7rem 0.9rem 0.75rem;
-  border-radius: 10px;
+  padding: 0.6rem 1rem 0.6rem 0.75rem;
+  font-size: 0.9rem;
+  font-weight: 650;
+  color: var(--ink);
   background: color-mix(in srgb, var(--ink) 4%, var(--card));
 }
-.report-fact-wide { grid-column: 1 / -1; }
-.report-fact dt {
-  margin: 0 0 0.2rem;
-  font-size: 0.72rem;
-  font-weight: 650;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--ink-faint);
-}
+/* A row the builder left without a name goes on with the one above it. */
 .report-fact dt:empty { display: none; }
+.report-fact:first-child dt { border-top-left-radius: 8px; }
+.report-fact:last-child dt { border-bottom-left-radius: 8px; }
 .report-fact dd {
+  grid-column: 2;
+  min-width: 0;
   margin: 0;
-  font-size: 0.94rem;
-  color: var(--ink);
+  padding: 0.6rem 0 0.6rem 1rem;
+  color: var(--ink-soft);
   overflow-wrap: anywhere;
 }
-.report-fact dd + dd { margin-top: 0.35rem; color: var(--ink-soft); font-size: 0.88rem; }
+.report-fact dd + dd { padding-top: 0; font-size: 0.88rem; }
 
 /* A table of names and what each says, such as the headers a site sends:
    the names in a tinted band down the left, so the eye can run down them and
@@ -2238,6 +2246,7 @@ td.dns-record { font-family: var(--mono); font-size: 0.84rem; overflow-wrap: any
   color: var(--ink-faint);
 }
 :is(.report-body, .result) .grid-labelled th { min-width: 9rem; }
+.report-body .grid-labelled th { width: var(--fact-label); white-space: normal; }
 
 .explain-open {
   display: inline-grid;
@@ -2568,7 +2577,11 @@ td.dns-record { font-family: var(--mono); font-size: 0.84rem; overflow-wrap: any
   .report-check-name { font-size: 1.08rem; }
   .report-check-head { gap: 0.65rem; }
   .report-item { grid-template-columns: minmax(0, 1fr); }
-  .report-facts { grid-template-columns: minmax(0, 1fr); }
+  /* The name across the card and its value under it, as the labelled tables
+     are set at this width. */
+  .report-fact { grid-template-columns: minmax(0, 1fr); }
+  .report-fact dt { grid-row: auto; border-radius: 0; }
+  .report-fact dd { grid-column: 1; padding-left: 0.75rem; }
 }
 
 /*
@@ -2588,7 +2601,6 @@ td.dns-record { font-family: var(--mono); font-size: 0.84rem; overflow-wrap: any
   /* The link is the screen's; the limits are part of the report. */
   .report-check-foot { border-top: 0; padding-block: 0.4rem 0; }
   .report-check-foot > a { display: none; }
-  .report-fact { border: 1px solid var(--rule); }
   .report-body .rows th { border-bottom: 1px solid var(--rule); }
   .report-body .suites { min-width: 0; }
   .report-body .suites .col-grade  { width: 15%; }
