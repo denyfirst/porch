@@ -183,7 +183,9 @@ func run() int {
 				"\tbefore any login, or names to list the names under a domain that\n"+
 				"\tappear in publicly logged certificates and in the domain's own\n"+
 				"\trecords, each saying which of them named it. names grades\n"+
-				"\tnothing, and asks a monitor this project does not run (N12)")
+				"\tnothing, and asks a monitor this project does not run (N12).\n"+
+				"\tlookalikes asks the resolver which names that pass for the domain\n"+
+				"\tsomebody holds, and grades nothing either")
 
 		// The third source of names, and the only one that sees behind a
 		// wildcard certificate.
@@ -414,8 +416,8 @@ func run() int {
 		flag.Usage()
 		return exitError
 	}
-	if *sarifTo != "" && *check == checkNames {
-		fmt.Fprintln(os.Stderr, "-sarif: the names check grades nothing, so it has no findings to write")
+	if *sarifTo != "" && (*check == checkNames || *check == checkLookalikes) {
+		fmt.Fprintf(os.Stderr, "-sarif: the %s check grades nothing, so it has no findings to write\n", *check)
 		return exitError
 	}
 	findings := findingsFile(*sarifTo)
@@ -465,6 +467,8 @@ func run() int {
 		return runDNS(ctx, scope, targets, *timeout, *resolver, *asJSON, findings)
 	case checkSSH:
 		return runSSH(ctx, scope, targets, *timeout, *resolver, *allowPrivate, *sshSignIn, *asJSON, findings)
+	case checkLookalikes:
+		return runLookalikes(ctx, scope, targets, *timeout, *resolver, *asJSON)
 	case checkNames:
 		// Not stored. The others keep a verdict per target so that a history
 		// can say when a grade moved; this produces no verdict, and filing an

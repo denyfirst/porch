@@ -30,6 +30,8 @@ the `demo` tag; *self-hosted* is an installation behind its password.
 - `/tls` — the transport check on its own page (demonstration).
 - `/web` — the reach check on its own page (demonstration).
 - `/names` — the names under a domain.
+- `/lookalikes` — names that pass for a domain, and which of them somebody holds
+  (self-hosted).
 - `/check/tls` — the transport check on its own page (self-hosted).
 - `/check/web` — the reach check on its own page (self-hosted).
 - `/check/mail` — the mail check on its own page (self-hosted).
@@ -90,6 +92,8 @@ Served by `internal/httpapi`, `internal/access`, `internal/watch`,
 - `/api/v1/dns/scan` — the DNS check.
 - `/api/v1/ssh/scan` — the SSH check; the demonstration refuses it.
 - `/api/v1/names/scan` — the names under a domain.
+- `/api/v1/lookalikes/scan` — names that pass for a domain; the demonstration
+  refuses it.
 - `/api/v1/verify` — whether a domain's proof is published.
 - `/api/v1/stats` — the counts the demonstration publishes.
 - `/healthz` — whether the service answers, and which rule set it serves.
@@ -155,7 +159,7 @@ Served by `internal/httpapi`, `internal/access`, `internal/watch`,
 
 ## porch-scan flags
 
-- `-check` — which check: tls, web, mail, dns, ssh or names.
+- `-check` — which check: tls, web, mail, dns, ssh, names or lookalikes.
 - `-json` — the report as JSON.
 - `-sarif` — also write the findings to a file as SARIF 2.1.0, for GitHub's
   Security tab and other code scanning tools.
@@ -292,6 +296,13 @@ Each line names a test that holds it.
   `TestEveryFindingIsInTheListOnce` `TestAReportThatGradedNothingHasNoList`
   `TestAFindingIsTheSameOneInTheNextList` `TestAHostIsWrittenAsARelativeAddress`
   `TestTheFindingsAreWrittenForWhatWasGraded` `TestEveryCheckThatGradesWritesItsFindings`
+- Names that pass for a proven domain, made from it by fixed rules, and which of
+  them are registered and can take mail. Only the resolver is asked; nothing
+  connects to any of them, nothing is graded and nothing is kept.
+  `TestTheNamesAreMadeByTheRules` `TestALabelIsEncodedAsTheStandardEncodesIt`
+  `TestWhoHoldsANameAndWhetherItTakesMail` `TestANameTheResolverDidNotAnswerForIsNotFree`
+  `TestNothingButTheResolverIsAsked` `TestLookalikesAreOnlyLookedForForAProvenDomain`
+  `TestLookalikesAreDrawnInBothFaces`
 - Watch counts code in the page from a host no kept report has listed there, and
   two Reach reports compared name it.
   `TestNewCodeInThePageIsSomethingToLookAt` `TestCodeThatAppearedInThePageIsSaid`

@@ -32,6 +32,10 @@ const (
 	// after -check, and this list is the one place a reader looks to find out
 	// what they may type.
 	checkNames = "names"
+
+	// checkLookalikes looks for names that pass for a domain. It grades
+	// nothing either.
+	checkLookalikes = "lookalikes"
 )
 
 // checkKnown refuses a check nobody wrote.
@@ -41,11 +45,11 @@ const (
 // believes it is testing something it has never tested.
 func checkKnown(name string) error {
 	switch name {
-	case checkTLS, checkWeb, checkMail, checkDNS, checkSSH, checkNames:
+	case checkTLS, checkWeb, checkMail, checkDNS, checkSSH, checkNames, checkLookalikes:
 		return nil
 	}
-	return fmt.Errorf("unknown check %q: it is %s, %s, %s, %s, %s or %s",
-		name, checkTLS, checkWeb, checkMail, checkDNS, checkSSH, checkNames)
+	return fmt.Errorf("unknown check %q: it is %s, %s, %s, %s, %s, %s or %s",
+		name, checkTLS, checkWeb, checkMail, checkDNS, checkSSH, checkNames, checkLookalikes)
 }
 
 // limitsFor selects the limits of the check being run, and the page that

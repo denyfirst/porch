@@ -20,6 +20,7 @@ func TestTheRailMarksThePageBeingRead(t *testing.T) {
 		"/overview":     `href="/overview" aria-current="page"`,
 		"/check/tls":    `href="/check/tls" aria-current="page"`,
 		"/names":        `href="/names" aria-current="page"`,
+		"/lookalikes":   `href="/lookalikes" aria-current="page"`,
 		"/domains":      `href="/domains" aria-current="page"`,
 		"/history":      `href="/history" aria-current="page"`,
 		"/watch":        `href="/watch" aria-current="page"`,

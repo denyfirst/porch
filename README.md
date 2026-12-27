@@ -23,6 +23,7 @@ privacy team. Try it on our own domain at
 | DNS | name servers, delegation, DNSSEC, zone transfers |
 | SSH | key exchanges, host key, ciphers and MACs, SSHFP, before any login |
 | Names | the names under a domain, from certificate logs and DNS |
+| Lookalikes | names that pass for yours, who holds them, and which can take mail |
 
 Every finding links the RFC or guideline it rests on, and every report says
 what it could not measure. [`docs/checks.md`](docs/checks.md) lists every

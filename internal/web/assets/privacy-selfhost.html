@@ -245,6 +245,10 @@
         this installation restarts. The message says how many things and on
         how many domains or hosts on this machine's network, and nothing else:
         no domain, no name, no address, no finding.</li>
+      <li><strong>Nobody but the resolver, for names that pass for yours.</strong>
+        Lookalikes asks it about a few hundred names made from a domain. The
+        servers of one that exists see the resolver ask, and nothing connects
+        to it.</li>
       <li><strong>Nothing, for an address range you name.</strong>
         Its reverse records are read through the resolver, and not one packet
         is sent to the addresses themselves. Ranges are read only for whoever

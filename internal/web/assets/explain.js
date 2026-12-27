@@ -428,6 +428,10 @@ const EXPLAIN = Object.freeze({
     "good": "NSEC3 with no extra iterations, or NSEC where listing the zone does not matter.",
     "src": ["RFC 9276", "https://www.rfc-editor.org/rfc/rfc9276"]
   },
+  "Names that pass for this one": {
+    "what": "Names a reader could take for this domain, made from it by fixed rules, that somebody has registered. Mail from one of them passes every check of its own domain, since it is another domain.",
+    "good": "Nothing here is graded. The ones that can take mail and are not yours are the ones to know about."
+  },
   "Where the zone is answered": {
     "what": "The name servers the zone is delegated to, the addresses of each, and whether each answers for the zone with the same serial.",
     "good": "Two or more servers, in different networks, all answering with the same serial.",

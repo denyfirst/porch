@@ -353,7 +353,7 @@ var checkPages = map[string]string{
 // knows before pressing the button what it will ask of their servers and of
 // anybody else.
 var checkReaches = map[string]string{
-	"tls":  "The server on its TLS port, one handshake per version and cipher suite; twenty-one ports of services that should never face the internet, one connection each with nothing sent; the certificate authority's revocation list; and Cert Spotter.",
+	"tls":  "The server on its TLS port, one handshake per version and cipher suite; twenty-one ports of services that should never face the internet, one connection each with nothing sent; the certificate's authority, for its revocation list and for when it wants the certificate renewed; and Cert Spotter.",
 	"web":  "The site on ports 80 and 443: its front page, security.txt, the other form of the name, and eleven files that should never be served; and hstspreload.org.",
 	"mail": "DNS, through the resolver; the MTA-STS policy file; and each mail server, up to eight, on port 25 to ask for STARTTLS, and your own on the six ports mail programs use. No mail and no password is sent.",
 	"dns":  "The domain's name servers, mostly through the resolver; its registry, over RDAP; and RIPEstat, for whether its routes are signed.",
@@ -804,6 +804,7 @@ var sectionHeadings = map[string]string{
 	"domains":      "Domains",
 	"history":      "History",
 	"names":        "Names",
+	"lookalikes":   "Lookalikes",
 	"watch":        "Watch",
 	"security":     "Security",
 	"installation": "This installation",
@@ -833,6 +834,8 @@ func renderWorkspace(in Installation) {
 			"Every proven domain against the five questions, from the newest reports this installation kept."},
 		{"/domains", "domains", "assets/domains.html",
 			"The domains this installation may check, and the record that shows each one is yours."},
+		{"/lookalikes", "lookalikes", "assets/lookalikes.html",
+			"Names that pass for a proven domain, and which of them somebody holds."},
 		{"/history", "history", "assets/history.html",
 			"What this installation has kept of the checks it ran."},
 		{"/watch", "watch", "assets/watch.html",
@@ -847,7 +850,7 @@ func renderWorkspace(in Installation) {
 			Description: part.description,
 			Fragment:    part.fragment,
 			Section:     part.section,
-			Script:      part.section == "domains" || part.section == "installation" || ((part.section == "history" || part.section == "overview" || part.section == "watch") && signedIn),
+			Script:      part.section == "domains" || part.section == "installation" || part.section == "lookalikes" || ((part.section == "history" || part.section == "overview" || part.section == "watch") && signedIn),
 			Data:        workspaceData(),
 		}
 		body, err := render(p)
