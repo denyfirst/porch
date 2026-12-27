@@ -651,8 +651,10 @@ On Windows run it in Command Prompt: PowerShell does not take the `<`.
   of the reports, never their contents.
 - **The requirements.** Each finding names the requirements of PCI DSS v4.0.1,
   ISO/IEC 27001:2022 Annex A and NIS2's Implementing Regulation (EU) 2024/2690
-  it touches. The reading is ours, and it says what an assessor of that
-  requirement would want to know. It does not say that a requirement is met, or
+  it touches. The reading is ours, checked against published lists of the
+  requirements and not against the standards themselves, so look each number up
+  before you rest anything on it. It says what an assessor of that requirement
+  would want to know. It does not say that a requirement is met, or
   that one is not.
 - **The key** is an Ed25519 key of this installation's own, made with the first
   signed report and kept in `porch-data/signing.sealed`, sealed like the

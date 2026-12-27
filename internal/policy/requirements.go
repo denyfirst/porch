@@ -38,8 +38,11 @@ var Standards = []Standard{
 	{"nis2", "NIS2, Implementing Regulation (EU) 2024/2690, Annex", "Binds the providers its first article names, such as DNS, cloud, data centre, managed service and trust service providers. For anybody else under NIS2, Article 21 of Directive (EU) 2022/2555 sets the measures and this Annex shows what they are read to mean."},
 }
 
-// RequirementsRead is the day the numbers below were last read against the
-// documents.
+// RequirementsRead is the day the numbers below were last checked. Against
+// published lists of the requirements, their numbers and what each asks for,
+// and not against the documents themselves: two of the three are sold or
+// licensed, and the third could not be fetched where this was written. A
+// report says so.
 const RequirementsRead = "2026-12-27"
 
 // Requirement is one numbered requirement of one standard.

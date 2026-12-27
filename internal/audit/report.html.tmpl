@@ -133,7 +133,7 @@ td.number { white-space: nowrap; font-variant-numeric: tabular-nums; }
 {{- end}}
 
 <h2>Requirements these findings touch</h2>
-<p class="note">A finding that touches a requirement is something an assessor of that requirement would want to know. This is not a statement that the requirement is not met, and a requirement that is not listed is not one that is met: whether each applies, and what else meets it, depends on a scope these checks cannot see. The reading is Porch's own, last made against the documents on {{.RequirementsRead}}.</p>
+<p class="note">A finding that touches a requirement is something an assessor of that requirement would want to know. This is not a statement that the requirement is not met, and a requirement that is not listed is not one that is met: whether each applies, and what else meets it, depends on a scope these checks cannot see. The reading is Porch's own, and the numbers were last checked on {{.RequirementsRead}} against published lists of them: look each up in the document itself.</p>
 {{- if .Touched}}
 {{- range $s := .Standards}}
 {{- $any := false}}{{range $.Touched}}{{if eq .Standard $s.ID}}{{$any = true}}{{end}}{{end}}
