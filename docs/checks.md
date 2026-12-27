@@ -315,8 +315,9 @@ top of the zone that does not verify with the zone's own keys or has expired,
 an alias at the top of a zone, an unsigned zone (weak: nothing lets a
 resolver tell its answers from forged ones), and a signing algorithm RFC 9904
 says must not be used (insecure) or does not recommend: RSASHA1,
-RSASHA1-NSEC3-SHA1 and RSASHA512 (weak). Serial, timers and an open zone
-transfer are reported, not graded. A zone whose
+RSASHA1-NSEC3-SHA1 and RSASHA512 (weak). Serial, timers, an open zone
+transfer and the software a name server says it runs are reported, not graded.
+A zone whose
 delegation or signing could not be read is not graded strong.
 
 If the name is an alias whose target no longer exists, whoever claims the
@@ -337,7 +338,7 @@ route is the hosting provider's to sign.
 
 ### Limits
 
-- **Everything here came from one resolver.** Most answers came from this installation's resolver. Four questions go directly to name servers over TCP port 53: whether each answers for the zone, whether each allows a zone transfer, whether a server inside the domain (never a provider's) answers for other domains, and which servers a parent server hands out. The transfer is closed before any record is read. The DNSSEC chain is checked by comparing key digests with the parent's, and the signatures over the zone's keys and over the record at the top of the zone are verified here with those keys; signatures on other records are the resolver's word. Where the resolver fails those three questions, they are asked once more with checking disabled, so what is wrong can be said. Where it passes the keys and that record on without their signatures, one of the zone's own servers is asked for both.
+- **Everything here came from one resolver.** Most answers came from this installation's resolver. Five questions go directly to name servers over TCP port 53: whether each answers for the zone, whether each allows a zone transfer, which servers a parent server hands out, and, of a server inside the domain and never a provider's, whether it answers for other domains and which software it runs. The transfer is closed before any record is read. The software is asked for as version.bind, and the report keeps the product and whether a version came with it, never the version. The DNSSEC chain is checked by comparing key digests with the parent's, and the signatures over the zone's keys and over the record at the top of the zone are verified here with those keys; signatures on other records are the resolver's word. Where the resolver fails those three questions, they are asked once more with checking disabled, so what is wrong can be said. Where it passes the keys and that record on without their signatures, one of the zone's own servers is asked for both.
 
 ## SSH
 

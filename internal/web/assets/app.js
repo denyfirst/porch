@@ -1852,6 +1852,12 @@ function delegation(facts) {
           "blocks one operator holds count separately."));
   }
 
+  for (const server of servers) {
+    if (server.softwareLine) {
+      frag.appendChild(el("p", "section-note", server.name + ": " + server.softwareLine + "."));
+    }
+  }
+
   frag.appendChild(el("p", "section-note", parentSays(facts)));
 
   // What the zone above hands out as each server's address, where it hands out

@@ -139,6 +139,11 @@ func TestAServerAskedDirectlySaysWhatItHoldsAndWhatItIs(t *testing.T) {
 	if len(authoritative.asked) < 4 || binary.BigEndian.Uint16(authoritative.asked[2:4])&0x0100 != 0 {
 		t.Error("the query asked the server to recurse")
 	}
+	// In the class every zone is in, and not the one a server answers for
+	// itself in.
+	if end, err := skipName(authoritative.asked, headerLen); err != nil || binary.BigEndian.Uint16(authoritative.asked[end+2:end+4]) != 1 {
+		t.Error("the question is not in the internet's class")
+	}
 
 	// A server that offers recursion says so in the same bit every resolver
 	// sets, and this reads it as what it is.

@@ -31,6 +31,12 @@ var hideVersion = map[string]string{
 	"sendmail":           "SmtpGreetingMessage in Sendmail",
 	"postfix":            "smtpd_banner in Postfix",
 	"microsoft exchange": "the receive connector's Banner in Exchange",
+	"bind":               "version none in BIND's options",
+	"nsd":                "hide-version: yes in NSD",
+	"unbound":            "hide-version: yes in Unbound",
+	"knot dns":           `version: "" in Knot DNS`,
+	"powerdns":           "version-string=anonymous in PowerDNS",
+	"dnsmasq":            "no-ident in dnsmasq",
 }
 
 // webSoftwareLine is the web report's row: each product, the header that
@@ -72,6 +78,47 @@ func MailSoftwareLine(x ExchangerTLS) string {
 		parts = append(parts, p)
 	}
 	return "names " + strings.Join(parts, " and ")
+}
+
+// NameServerSoftwareLine is what one name server answered about itself, in the
+// words both faces print after its name (R16). Empty where it was not asked.
+func NameServerSoftwareLine(ns NameServer) string {
+	if !ns.SoftwareAsked {
+		return ""
+	}
+	line := "asked which software it runs, "
+	switch {
+	case !ns.SoftwareSaid:
+		return line + "does not say"
+	case len(ns.Software) == 0:
+		return line + "names none this check knows"
+	}
+	s := ns.Software[0]
+	line += "names " + s.Name
+	if s.Versioned {
+		line += ", with its version"
+	}
+	return line
+}
+
+// nameServerVersionNote is versionNote for the domain's own name servers.
+func nameServerVersionNote(servers []NameServer) (Note, bool) {
+	var all []Software
+	hosts := 0
+	for _, ns := range servers {
+		for _, s := range ns.Software {
+			s.Where = ns.Name
+			all = append(all, s)
+			if s.Versioned {
+				hosts++
+			}
+		}
+	}
+	whose := "Asked over DNS which software it runs, the name server gives"
+	if hosts > 1 {
+		whose = "Asked over DNS which software they run, the name servers give"
+	}
+	return versionNote(whose, all, func(s Software) string { return s.Name + " (" + s.Where + ")" })
 }
 
 // versionNote is the one sentence a report gives versions, where any was

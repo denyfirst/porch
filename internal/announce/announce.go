@@ -1,8 +1,9 @@
 // Package announce reads which software a server names about itself, and
 // keeps the names and nothing else.
 //
-// A web server's Server and X-Powered-By headers, and a mail server's
-// greeting, often say what answered and which version of it. Which version is
+// A web server's Server and X-Powered-By headers, a mail server's greeting and
+// a name server's answer to version.bind often say what answered and which
+// version of it. Which version is
 // the part an operator usually did not mean to publish, and it is the part
 // this package never keeps: a report is pasted into issue trackers and sent to
 // people, and a version copied into it would be publishing the operator's
@@ -13,8 +14,8 @@
 //
 // Names are kept only in a fixed shape. A web product name is a token of
 // letters, digits and a little punctuation, bounded in length; a mail server
-// is named only from a fixed list, because a greeting is free text and a name
-// read out of free text is a guess.
+// or a name server is named only from a fixed list, because what it says is
+// free text and a name read out of free text is a guess.
 package announce
 
 import (
@@ -29,7 +30,8 @@ type Software struct {
 	// this package's list names it, for a mail server.
 	Name string `json:"name"`
 
-	// Where is the header that named it, or "greeting".
+	// Where is the header that named it, "greeting", "identification" or
+	// "version.bind".
 	Where string `json:"where"`
 
 	// Versioned reports that a version came with the name. The version itself

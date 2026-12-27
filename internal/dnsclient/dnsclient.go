@@ -133,6 +133,10 @@ const (
 	TypeAXFR = 252
 
 	classIN = 1
+
+	// classCH is the class a server answers for itself in rather than for a
+	// zone (RFC 4892, section 3).
+	classCH = 3
 	typeOPT = 41
 
 	// udpPayload is advertised through EDNS0. Larger than the 512 bytes a
@@ -886,6 +890,11 @@ func buildQuery(id uint16, question []byte, qtype uint16) []byte {
 // and asking it to go and find out would measure the internet rather than the
 // server.
 func buildQueryWith(id uint16, question []byte, qtype uint16, recursion bool) []byte {
+	return buildQueryIn(classIN, id, question, qtype, recursion)
+}
+
+// buildQueryIn is buildQueryWith in a class a caller chooses.
+func buildQueryIn(class, id uint16, question []byte, qtype uint16, recursion bool) []byte {
 	const (
 		recursionDesired = 0x0100
 		authenticData    = 0x0020
@@ -907,7 +916,7 @@ func buildQueryWith(id uint16, question []byte, qtype uint16, recursion bool) []
 
 	msg = append(msg, question...)
 	msg = binary.BigEndian.AppendUint16(msg, qtype)
-	msg = binary.BigEndian.AppendUint16(msg, classIN)
+	msg = binary.BigEndian.AppendUint16(msg, class)
 
 	// EDNS0: an OPT pseudo-record on the root name. The class field carries
 	// the payload size, and the TTL field is four fields in one (RFC 6891
