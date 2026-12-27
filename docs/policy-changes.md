@@ -2,7 +2,7 @@
 
 Every verdict names the rule set that graded it. The ones in force are
 `porch-tls-v12`, `porch-web-v7`, `porch-mail-v9`, `porch-dns-v7` and
-`porch-ssh-v2`. Reports
+`porch-ssh-v3`. Reports
 from two rule sets are not comparable: a server graded `strong` under one and
 `weak` under the next may not have changed at all. This page says what moved,
 so a pipeline can tell a configuration that got worse from a rule that got
@@ -16,6 +16,19 @@ Porch. The numbers did not reset, and older sections keep the names they
 shipped under, because those are the names in the reports.
 
 Newest first.
+
+---
+
+## `porch-ssh-v2` → `porch-ssh-v3`
+
+Unreleased.
+
+- **Added `ssh.no-authentication`, insecure.** The server signs in a user it was
+  never told of, who gives it no password and no key (RFC 4252 has a server
+  answer so only where no authentication is needed). It can be raised only where
+  somebody chose to have the question asked for that check. Which other ways of
+  signing in a server takes, a password among them, is reported and not graded:
+  no document these rules follow says a server may not take one.
 
 ---
 

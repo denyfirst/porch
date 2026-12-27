@@ -18,8 +18,8 @@ privacy team. Try it on our own domain at
 | Check | What it reads |
 |---|---|
 | TLS | every protocol version, the cipher suites actually accepted, the certificate chain, revocation, certificate transparency, CAA |
-| Web | HTTPS redirects, HSTS, cookies, security headers, mixed content |
-| Mail | SPF, DKIM, DMARC, MTA-STS, TLS-RPT, DANE, STARTTLS on the mail servers |
+| Web | HTTPS redirects, HSTS, cookies, security headers, mixed content, whose code runs in the page |
+| Mail | SPF, DKIM, DMARC, MTA-STS, TLS-RPT, DANE, STARTTLS on the mail servers, the ports mail programs use |
 | DNS | name servers, delegation, DNSSEC, zone transfers |
 | SSH | key exchanges, host key, ciphers and MACs, SSHFP, before any login |
 | Names | the names under a domain, from certificate logs and DNS |

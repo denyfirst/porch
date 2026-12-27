@@ -306,6 +306,11 @@ func run() int {
 			"with -check mail: the name given to each mail exchanger with EHLO. Empty means this "+
 				"machine's own fully qualified host name, or its address, as RFC 5321 says")
 
+		sshSignIn = flag.Bool("ssh-sign-in", false,
+			"with -check ssh, also ask which ways of signing in the server takes: a\n"+
+				"password, a key. Its log then shows one refused sign-in, for the user\n"+
+				"porch-check, with no password and no key sent")
+
 		dkimSelectors = flag.String("dkim-selector", "",
 			"comma-separated `selectors` to look for DKIM keys under, such as\n"+
 				"\ts1,google. You know yours; DNS cannot be asked what they are")
@@ -447,7 +452,7 @@ func run() int {
 	case checkDNS:
 		return runDNS(ctx, scope, targets, *timeout, *resolver, *asJSON)
 	case checkSSH:
-		return runSSH(ctx, scope, targets, *timeout, *resolver, *allowPrivate, *asJSON)
+		return runSSH(ctx, scope, targets, *timeout, *resolver, *allowPrivate, *sshSignIn, *asJSON)
 	case checkNames:
 		// Not stored. The others keep a verdict per target so that a history
 		// can say when a grade moved; this produces no verdict, and filing an

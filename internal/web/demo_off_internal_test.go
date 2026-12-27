@@ -90,7 +90,7 @@ func TestACheckPageOffersYourNetworkWhereTheServiceAnswersIt(t *testing.T) {
 // only from what the installation says.
 func TestACheckFromYourNetworkSaysSoAndAsksNoProof(t *testing.T) {
 	src := script(t)
-	if !strings.Contains(functionBody(t, src, "askedFor"), `return network ? { from: "network" } : selectorsAsked(name);`) {
+	if !strings.Contains(functionBody(t, src, "askedFor"), `return Object.assign({}, network ? { from: "network" } : selectorsAsked(name), signInAsked(name));`) {
 		t.Error("a check from your network does not say so")
 	}
 	for _, want := range []string{

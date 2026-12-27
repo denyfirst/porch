@@ -1,7 +1,7 @@
 # How the checks work
 
 Porch has five graded checks and one inventory. Each reads what a server already
-shows to anyone. Nothing is guessed, no exploit is sent, no login is tried, and
+shows to anyone. Nothing is guessed, no exploit is sent, no password is tried, and
 private, loopback, link-local and reserved addresses are refused, except a host
 on an installation's own network that internal mode admits
 ([From your network](#from-your-network)). Loopback and link-local addresses
@@ -349,7 +349,7 @@ server has sent its own lists, it sends a list naming one key exchange and
 one host key type it can check, and its half of that exchange. The server's
 reply carries its host key, signed over the exchange. Porch checks the
 signature and leaves with a disconnect. No user name, no authentication
-request and nothing encrypted is sent. Where the server offers nothing Porch
+request and nothing encrypted is sent, unless you choose the question below. Where the server offers nothing Porch
 can run, no list is sent, so the server logs no failed negotiation.
 
 OpenSSH logs three lines for it: the connection, a disconnect with code 11,
@@ -360,6 +360,22 @@ counts once, as it does for every connection that does not log in,
 
 **Also asks:** the resolver, for the name's SSHFP records (RFC 4255), which
 are compared with the key read.
+
+**Asks only where you choose it, for that check:** which ways of signing in the
+server takes. On the page it is a switch that is off each time the page opens,
+on the command line `-ssh-sign-in`, and Watch never does it. On the same
+connection Porch then goes on to encrypt, with AES from Go's standard library,
+and sends one request to sign in as the user `porch-check` with the method
+`none` (RFC 4252, section 5.2): no password and no key. The server answers with
+the ways it takes, and Porch leaves. The user is a name no server has, so no
+account is asked about; the ways are the server's own configuration and are the
+same for a user that exists, unless `sshd_config` sets them per user.
+
+OpenSSH then also logs `Invalid user porch-check`, and fail2ban's `sshd` filter
+counts it once in every mode. If the server lets that request in, that is graded
+insecure, and nothing is opened over the connection. Otherwise the ways are
+reported and not graded. A server that offers none of AES-GCM, or AES-CTR with an
+HMAC of SHA-2, is not asked, and the report says so.
 
 **Grades** what the server offers, by each document's own word.
 
@@ -399,7 +415,7 @@ shows a host key no earlier report did ([self-host.md](self-host.md#watch)).
 
 - **Only port 22 was asked.** The SSH server was looked for on port 22 at the first address of the name that answered. A server on another port, or only at another address, was not asked.
 - **One host key was read.** A server can hold several host keys. The one a client preferring Ed25519, then ECDSA, then RSA receives was read, and its signature over the exchange checked; the others are listed by type and not read.
-- **No login was tried.** The connection is closed once the key exchange has been answered: no user name, no authentication request, and nothing encrypted is sent. Which ways of logging in the server allows is therefore not known.
+- **No password and no key was tried.** Nobody is signed in and no account is asked about. Unless you choose the question about signing in, the connection is closed once the key exchange has been answered, and which ways of signing in the server takes is not known.
 
 ## From your network
 

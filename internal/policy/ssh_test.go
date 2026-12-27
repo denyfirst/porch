@@ -368,3 +368,61 @@ func TestAHostGivenByItsAddressIsGradedWithoutAFingerprint(t *testing.T) {
 		t.Errorf("a name with no fingerprints read: verdict %q, withheld %q", g.Verdict, g.Withheld)
 	}
 }
+
+// The row about signing in says which state it is: not asked, which is the
+// ordinary one, asked and not answered, let in with nothing, or the ways the
+// server names, in words. Only the third is graded; a password is said, with
+// what to do about it.
+func TestTheRowSaysHowAServerSignsPeopleIn(t *testing.T) {
+	for _, c := range []struct {
+		signIn   SSHSignIn
+		row      string
+		password bool
+	}{
+		{SSHSignIn{}, "not asked: it is asked only where you choose it, because the server's log shows it", false},
+		{SSHSignIn{Asked: true, Reason: "a reason"}, "not answered: a reason", false},
+		{SSHSignIn{Asked: true, Answered: true, Open: true, User: "porch-check"}, "with nothing: it let in porch-check, with no password and no key", false},
+		{SSHSignIn{Asked: true, Answered: true, Methods: []string{"publickey"}}, "with a key (publickey)", false},
+		{SSHSignIn{Asked: true, Answered: true, Methods: []string{"publickey", "password"}}, "with a key, or a password (publickey, password)", true},
+		{SSHSignIn{Asked: true, Answered: true, Methods: []string{"keyboard-interactive"}}, "with a password or a code it asks for (keyboard-interactive)", true},
+		{SSHSignIn{Asked: true, Answered: true, Methods: []string{"gssapi-with-mic", "gssapi-keyex", "x@y"}}, "with Kerberos, or a way this check does not know (gssapi-with-mic, gssapi-keyex, x@y)", false},
+		{SSHSignIn{Asked: true, Answered: true}, "in no way it names", false},
+		// Not answered, whatever else is in it.
+		{SSHSignIn{Asked: true, Reason: "a reason", Methods: []string{"password"}}, "not answered: a reason", false},
+	} {
+		f := SSHFacts{Port: 22, Reached: true, ProtocolVersion: "2.0", AlgorithmsRead: true, SSHFPRead: true,
+			HostKey: &SSHHostKey{Type: "ssh-ed25519", Verified: true}, SignIn: c.signIn}
+		if got := c.signIn.TakesPassword(); got != c.password {
+			t.Errorf("%+v takes a password: %t", c.signIn, got)
+		}
+		var row string
+		for _, r := range SSHRows(f) {
+			if r.Label == "Signing in" {
+				row = r.Value
+			}
+		}
+		if row != c.row {
+			t.Errorf("%+v reads %q, want %q", c.signIn, row, c.row)
+		}
+		got := GradeSSH(f)
+		if open := got.Verdict == Insecure && len(got.Findings) == 1 && got.Findings[0].RuleID == "ssh.no-authentication"; open != c.signIn.Open {
+			t.Errorf("%+v: %s, %+v", c.signIn, got.Verdict, got.Findings)
+		}
+		if !c.signIn.Open && got.Verdict != Strong {
+			t.Errorf("%+v was graded: %s", c.signIn, got.Verdict)
+		}
+		var says string
+		for _, n := range got.Notes {
+			says += n.Text + "\n"
+		}
+		if strings.Contains(says, "The server takes a password.") != c.password {
+			t.Errorf("%+v: a password is said to be taken: %t", c.signIn, !c.password)
+		}
+		if strings.Contains(says, "One request to sign in was sent") != c.signIn.Asked {
+			t.Errorf("%+v: what was sent is not said, or said and not sent", c.signIn)
+		}
+		if c.signIn.Asked && !c.signIn.Answered && !strings.Contains(says, "asked and not answered: a reason") {
+			t.Errorf("%+v: the silence is not said", c.signIn)
+		}
+	}
+}

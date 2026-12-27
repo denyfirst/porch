@@ -161,8 +161,11 @@
         names Porch and links to <a href="#stopping">stopping a scan</a>, a
         list of methods, and its half of one key exchange. It leaves once the
         server has answered with its host key. No user name, no
-        authentication request and nothing encrypted is sent. The resolver is
-        asked for the name's SSHFP records. The software the server names is
+        authentication request and nothing encrypted is sent. Only where you
+        turn it on for that check, it also asks which ways of signing in the
+        server takes: one request as the user <code>porch-check</code>, with no
+        password and no key, which the server's log shows as refused. The
+        resolver is asked for the name's SSHFP records. The software the server names is
         kept without its version.</li>
     </ul>
 
@@ -179,7 +182,7 @@
     </p>
 
     <p>
-      No logins, no paths beyond the fixed list above, no exploits, no
+      No credentials are ever tried, no paths beyond the fixed list above, no exploits, no
       malformed packets. Each
       host has its own scan budget, whoever asks.
     </p>

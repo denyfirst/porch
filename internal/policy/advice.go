@@ -487,6 +487,12 @@ var advised = map[string]advice{
 	// sshd -t on OpenSSH 9.6). An operator who copies a list of their own
 	// from somewhere and reloads is one typo from locking themselves out, so
 	// each fix also says to test the file and keep a session open.
+	"ssh.no-authentication": {OpenToStrangers, &Fix{
+		Steps: "Find out what this server is before anything else: OpenSSH does not do this unless an account has an empty password and PermitEmptyPasswords yes. Close port 22 to the internet, give every account a key or lock it, and treat what the server holds as read.",
+		Examples: []Example{
+			{"sshd_config", "PermitEmptyPasswords no\nPasswordAuthentication no"},
+		},
+	}},
 	"ssh.kex-disallowed": {InTransit, fixSSHKex},
 	"ssh.kex-deprecated": {InTransit, fixSSHKex},
 	"ssh.cipher-none": {InTransit, &Fix{

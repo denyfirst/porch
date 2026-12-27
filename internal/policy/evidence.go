@@ -177,6 +177,7 @@ var seenIn = map[string][]string{
 	"dns.name-server-offers-recursion":  {"Where the zone is answered"},
 
 	// SSH, in the rows SSHRows writes.
+	"ssh.no-authentication": {"Signing in"},
 	"ssh.kex-disallowed":    {"Key exchanges"},
 	"ssh.kex-deprecated":    {"Key exchanges"},
 	"ssh.cipher-none":       {"Ciphers"},

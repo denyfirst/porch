@@ -332,3 +332,33 @@ func TestWatchOffersHostsOnYourNetworkApart(t *testing.T) {
 		t.Errorf("the page names the checks %v, and Watch repeats %v", keys, watch.NetworkChecks)
 	}
 }
+
+// The question about signing in is a switch on the SSH page and on no other,
+// off as the page is served and never remembered; what it leaves in the
+// server's log is said beside it, before it is turned on; and it is sent with
+// the SSH check alone, from the internet and from your network alike.
+func TestTheChoiceAboutSigningInSaysWhatItLeaves(t *testing.T) {
+	page := strings.Join(strings.Fields(guardedAs(t, "/check/ssh")), " ")
+	for _, want := range []string{
+		`<input type="checkbox" role="switch" id="ask-sign-in" aria-describedby="ask-sign-in-help">`,
+		"Off unless you turn it on, each time.",
+		"with no password and no key",
+		"<strong>The server&rsquo;s log shows one refused sign-in, and fail2ban counts it once.</strong>",
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("the SSH page lacks %s", want)
+		}
+	}
+	for _, other := range []string{"/check/tls", "/check/web", "/check/mail", "/check/dns"} {
+		if strings.Contains(guardedAs(t, other), "ask-sign-in") {
+			t.Errorf("%s offers a question it does not ask", other)
+		}
+	}
+	src := script(t)
+	if !strings.Contains(functionBody(t, src, "signInAsked"), `return name === "ssh" && box && box.checked ? { signIn: true } : null;`) {
+		t.Error("the choice is not sent, or is sent with another check")
+	}
+	if n := strings.Count(src, `"ask-sign-in"`); n != 1 {
+		t.Errorf("the switch is read in %d places; it is read when a check runs and kept nowhere", n)
+	}
+}

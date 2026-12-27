@@ -86,6 +86,10 @@ type target struct {
 	// dropping it.
 	selectors []string
 
+	// signIn asks the SSH check which ways of signing in the server takes.
+	// Only that check takes it; every other refuses it.
+	signIn bool
+
 	// from is policy.FromNetwork for a check from the operator's own
 	// network, and empty for one from the internet.
 	from string
@@ -505,7 +509,7 @@ func (s *Server) sshCheck() check {
 		name:  checkSSH,
 		parse: parseSSHTarget,
 		run: func(ctx context.Context, t target) (outcome, error) {
-			return answer(s.ssh.Scan(ctx, t.host))
+			return answer(s.sshFor(t).Scan(ctx, t.host))
 		},
 		runInside: func(ctx context.Context, t target, at inside.Located) (outcome, error) {
 			in := sshscan.Inside{Address: at.Address, Range: at.Range, Dial: at.Dial}
@@ -514,7 +518,7 @@ func (s *Server) sshCheck() check {
 			if at.Names != nil {
 				in.Resolver = at.Names
 			}
-			return answer(s.ssh.ScanInside(ctx, t.host, in))
+			return answer(s.sshFor(t).ScanInside(ctx, t.host, in))
 		},
 		insidePorts: []string{strconv.Itoa(sshscan.Port)},
 	}
@@ -566,6 +570,20 @@ func parseSSHTarget(raw string) (target, *refusal) {
 				"own machine to read yours: github.com/denyfirst/porch"}
 	}
 	return target{host: host, scope: strconv.Itoa(sshscan.Port)}, nil
+}
+
+// sshFor is the SSH scanner this request runs with: a copy that also asks
+// which ways of signing in the server takes, where this request chose that,
+// and the shared one otherwise, which never does. A server's log shows the
+// question as a sign-in that failed, so it belongs to the request and to no
+// setting (internal/sshscan, signin.go).
+func (s *Server) sshFor(t target) *sshscan.Scanner {
+	if !t.signIn {
+		return s.ssh
+	}
+	with := *s.ssh
+	with.AskSignIn = true
+	return &with
 }
 
 // mailFor is the mail scanner this request runs with.

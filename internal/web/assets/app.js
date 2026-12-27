@@ -3967,7 +3967,15 @@ function chosenBoxes() {
 // takes. One place, so a run, its recheck and the last run's recheck ask the
 // same thing.
 function askedFor(name, network) {
-  return network ? { from: "network" } : selectorsAsked(name);
+  return Object.assign({}, network ? { from: "network" } : selectorsAsked(name), signInAsked(name));
+}
+
+// signInAsked is the box that has the SSH check also ask how people may sign
+// in. Read when a check runs and never remembered: the server's log shows the
+// question, so it is chosen each time the page is opened.
+function signInAsked(name) {
+  const box = document.getElementById("ask-sign-in");
+  return name === "ssh" && box && box.checked ? { signIn: true } : null;
 }
 
 // fromOf is where a report says it was checked from: "network" for a check

@@ -2731,6 +2731,9 @@ td.dns-record { font-family: var(--mono); font-size: 0.84rem; overflow-wrap: any
   .grid th, .grid td:not(:last-child) { padding-right: 0.8rem; }
 }
 
+/* The question the SSH check asks only when it is chosen. */
+.ask-sign-in { width: fit-content; font-weight: 600; }
+
 /* What a domain's own mail servers offer the people who use them: a table a
    server, under its name. */
 .client-ports-host { margin: 0.75rem 0 0.375rem; font-weight: 650; overflow-wrap: anywhere; }

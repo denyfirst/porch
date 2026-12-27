@@ -24,7 +24,8 @@ import (
 // A key exchange is run here for one reason: the host key comes with its
 // reply, signed over the exchange, and that signature is what shows the
 // server holds the key it presents (RFC 4253 §8, RFC 5656 §4, RFC 8731 §3).
-// The keys it agrees are never derived and nothing is encrypted with them.
+// The keys it agrees are derived only for the one question that travels
+// encrypted (signin.go), and nothing else is.
 
 // kexMethod is one key exchange this client can run.
 type kexMethod struct {
@@ -134,6 +135,11 @@ type reply struct {
 	hostKey   []byte
 	signature []byte
 	hash      []byte // the exchange hash H the signature is over
+
+	// secret is the shared secret as RFC 4253 §7.2 hashes it, with its
+	// length, and newHash the exchange's hash: what keys are derived from.
+	secret  []byte
+	newHash func() hash.Hash
 }
 
 // finish reads the server's reply and computes the exchange hash.
@@ -148,7 +154,7 @@ func (x *exchange) finish(payload []byte, vc, vs string, ic, is []byte) (reply, 
 	}
 
 	h := x.method.hash()
-	var w writer
+	var w, secret writer
 	w.str([]byte(vc))
 	w.str([]byte(vs))
 	w.str(ic)
@@ -173,6 +179,7 @@ func (x *exchange) finish(payload []byte, vc, vs string, ic, is []byte) (reply, 
 		w.str(x.ecdhKey.PublicKey().Bytes())
 		w.str(qs)
 		w.mpintBytes(shared)
+		secret.mpintBytes(shared)
 	} else {
 		f, ok := p.mpint()
 		if !ok {
@@ -187,6 +194,7 @@ func (x *exchange) finish(payload []byte, vc, vs string, ic, is []byte) (reply, 
 		w.mpint(x.e)
 		w.mpint(f)
 		w.mpint(k)
+		secret.mpint(k)
 	}
 
 	signature, ok := p.str()
@@ -194,7 +202,7 @@ func (x *exchange) finish(payload []byte, vc, vs string, ic, is []byte) (reply, 
 		return reply{}, errMalformed
 	}
 	h.Write(w.b)
-	return reply{hostKey: hostKey, signature: signature, hash: h.Sum(nil)}, nil
+	return reply{hostKey: hostKey, signature: signature, hash: h.Sum(nil), secret: secret.b, newHash: x.method.hash}, nil
 }
 
 var (

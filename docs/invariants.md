@@ -132,7 +132,10 @@ same place (N16).
 only those ports, through safedial, at two addresses at most, and send nothing;
 `internal/sshscan.Scanner.dialer`, which dials port 22 alone, through safedial,
 and sends nothing past the first half of one key exchange: no user name, no
-authentication request, nothing encrypted;
+authentication request, nothing encrypted; unless `Scanner.AskSignIn` is set,
+which `internal/httpapi.Server.sshFor` sets for one request that chose it and
+the command line for `-ssh-sign-in`, and which then sends one request to sign in
+with neither a password nor a key;
 `internal/mailports.Prober`, which dials the six ports mail programs use, each
 through a dialler that allows that one alone, and sends no sign-in, and
 `internal/mailscan.Scanner.readClientPorts`, which asks it of at most four hosts,
@@ -168,6 +171,9 @@ named by the domain, inside it and not behind an alias
 `TestTheDefaultDiallerReachesOnlyPort22OnPublicAddresses`,
 `TestAServerIsReadWholeAndNothingIsSentPastTheExchange`,
 `TestNoListIsSentThatTheServerCannotMatch`,
+`TestTheQuestionAboutSigningInCarriesNothingToSignInWith`,
+`TestTheQuestionAboutSigningInIsPutOnlyWhereItWasChosen`,
+`TestSigningInIsAskedOnlyWhereARequestChoseIt`,
 `TestMailProgramsPortsAreAskedOnlyAtTheDomainsOwnServers`,
 `TestTheDefaultDiallerAllowsTheOnePortAlone`,
 `TestAServerSetUpAsTheStandardHasIt`, `TestWhatIsOfferedBeforeEncryption`,

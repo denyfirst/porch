@@ -247,6 +247,28 @@
     </fieldset>
     {{end}}
 
+    {{if eq .Single.ID "ssh"}}
+    <!--
+      The one question the SSH check asks only when it is chosen, because the
+      server's log shows it. Off each time the page opens, and what it leaves
+      in the log is said beside it, before it is turned on.
+    -->
+    <fieldset class="composer-part">
+      <legend class="composer-step"><span class="composer-num">02</span>Signing in</legend>
+      <label class="update-toggle ask-sign-in" for="ask-sign-in">
+        <input type="checkbox" role="switch" id="ask-sign-in" aria-describedby="ask-sign-in-help">
+        <span class="update-switch" aria-hidden="true"></span>
+        <span>Also ask whether a password signs in</span>
+      </label>
+      <p class="field-help" id="ask-sign-in-help">
+        Off unless you turn it on, each time. It sends one request to sign in as the
+        user <code>porch-check</code>, with no password and no key, and the server answers
+        with the ways it takes. <strong>The server&rsquo;s log shows one refused sign-in, and
+        fail2ban counts it once.</strong>
+      </p>
+    </fieldset>
+    {{end}}
+
     <!--
       The button counts what it will run, and the line beside it names the
       host it runs on, as the form now stands: both are drawn by app.js from

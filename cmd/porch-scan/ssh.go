@@ -28,8 +28,8 @@ type sshResult struct {
 //
 // A function for the reason tlsScanner is one: a field set inside a function
 // that also opens connections cannot be asserted on.
-func sshScanner(scope *verify.Scope, timeout time.Duration, resolver string, allowPrivate bool) *sshscan.Scanner {
-	s := &sshscan.Scanner{Verify: scope}
+func sshScanner(scope *verify.Scope, timeout time.Duration, resolver string, allowPrivate, signIn bool) *sshscan.Scanner {
+	s := &sshscan.Scanner{Verify: scope, AskSignIn: signIn}
 	if resolver != "" {
 		s.Resolver = &dnsclient.Client{Server: resolver, Timeout: timeout}
 	}
@@ -43,8 +43,8 @@ func sshScanner(scope *verify.Scope, timeout time.Duration, resolver string, all
 }
 
 // runSSH reads each host's SSH server on port 22.
-func runSSH(ctx context.Context, scope *verify.Scope, hosts []string, timeout time.Duration, resolver string, allowPrivate, asJSON bool) int {
-	scanner := sshScanner(scope, timeout, resolver, allowPrivate)
+func runSSH(ctx context.Context, scope *verify.Scope, hosts []string, timeout time.Duration, resolver string, allowPrivate, signIn, asJSON bool) int {
+	scanner := sshScanner(scope, timeout, resolver, allowPrivate, signIn)
 
 	reports := make([]sshResult, 0, len(hosts))
 	for _, host := range hosts {
