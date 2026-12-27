@@ -355,9 +355,9 @@ var checkPages = map[string]string{
 var checkReaches = map[string]string{
 	"tls":  "The server on its TLS port, one handshake per version and cipher suite; twenty-one ports of services that should never face the internet, one connection each with nothing sent; the certificate authority's revocation list; and Cert Spotter.",
 	"web":  "The site on ports 80 and 443: its front page, security.txt, the other form of the name, and eleven files that should never be served; and hstspreload.org.",
-	"mail": "DNS, through the resolver; the MTA-STS policy file; and each mail server, up to eight, on port 25 to ask for STARTTLS. No mail is sent.",
+	"mail": "DNS, through the resolver; the MTA-STS policy file; and each mail server, up to eight, on port 25 to ask for STARTTLS, and your own on the six ports mail programs use. No mail and no password is sent.",
 	"dns":  "The domain's name servers, mostly through the resolver; its registry, over RDAP; and RIPEstat, for whether its routes are signed.",
-	"ssh":  "The SSH server on port 22, one connection closed before any login, with no user name sent; and the resolver, for the host key's fingerprint in DNS.",
+	"ssh":  "The SSH server on port 22, one connection, closed before anybody signs in; and the resolver, for the host key's fingerprint in DNS.",
 }
 
 // consoleChecks is the list the console offers, in the order it runs them.

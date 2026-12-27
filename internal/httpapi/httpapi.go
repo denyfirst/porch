@@ -641,6 +641,10 @@ type scanRequest struct {
 	// not: the person filling it in has shown the domain is theirs, which is
 	// the same answer the name inventory's own list arrived at.
 	Selectors []string `json:"selectors,omitempty"`
+
+	// SignIn asks the SSH check to ask the server which ways of signing in it
+	// takes. Left out, it does not: the server's log shows it.
+	SignIn bool `json:"signIn,omitempty"`
 }
 
 type scanResponse struct {
@@ -702,6 +706,11 @@ func (s *Server) handleScan(w http.ResponseWriter, r *http.Request, c check) {
 	if len(t.selectors) > 0 && c.name != checkMail {
 		s.refuse(w, http.StatusBadRequest, "bad_request",
 			"Only the mail check looks for DKIM keys, so only it takes selectors.")
+		return
+	}
+	if t.signIn && c.name != checkSSH {
+		s.refuse(w, http.StatusBadRequest, "bad_request",
+			"Only the SSH check asks how a server signs people in.")
 		return
 	}
 	if len(t.selectors) > dkim.MaxSelectors {
@@ -960,6 +969,7 @@ func (s *Server) admit(w http.ResponseWriter, r *http.Request, parse func(string
 	t.ranges = req.Ranges
 	t.names = req.Names
 	t.selectors = req.Selectors
+	t.signIn = req.SignIn
 	host := t.host
 
 	// A short list of defence and intelligence names, plus anyone who asked

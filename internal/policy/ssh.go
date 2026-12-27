@@ -40,7 +40,11 @@ import (
 // For a host given by its address there is no name to ask about, and the
 // server is graded on the rest. Under v1 neither was asked, and every server
 // checked from the network was withheld from strong whatever it offered.
-const SSHVersion = "porch-ssh-v2"
+//
+// v3, 2026-12-27. ssh.no-authentication: a server that signs in a user it was
+// never told of, with nothing, is insecure. Raised only where somebody chose
+// to have the question asked.
+const SSHVersion = "porch-ssh-v3"
 
 var (
 	// RFC 9142 updates RFC 4250, RFC 4253, RFC 4432 and RFC 4462; the RFC
@@ -56,6 +60,9 @@ var (
 	// RFC 4253 §6.3 and §6.4 list "none" for encryption and for integrity as
 	// NOT RECOMMENDED.
 	rfc4253 = Reference{"RFC 4253 — The Secure Shell (SSH) Transport Layer Protocol", "https://www.rfc-editor.org/rfc/rfc4253"}
+	// RFC 4252 §5.2: a server must not accept a request with the method "none"
+	// unless no authentication is needed.
+	rfc4252 = Reference{"RFC 4252 — The Secure Shell (SSH) Authentication Protocol", "https://www.rfc-editor.org/rfc/rfc4252"}
 	// RFC 4255 §2.3: the algorithm and the fingerprint MUST match; §2.4: a
 	// record not authenticated by DNSSEC MUST NOT be trusted.
 	rfc4255 = Reference{"RFC 4255 — Using DNS to Securely Publish SSH Key Fingerprints", "https://www.rfc-editor.org/rfc/rfc4255"}
@@ -177,6 +184,10 @@ type SSHFacts struct {
 	PostQuantum     []string `json:"postQuantum,omitempty"`
 	PostQuantumLine string   `json:"postQuantumLine,omitempty"`
 
+	// SignIn is which ways of signing in the server takes, where that was
+	// asked: only where somebody chose it for this check.
+	SignIn SSHSignIn `json:"signIn,omitzero"`
+
 	// From is "network" for a check made from the operator's own network
 	// (internal mode), and empty for one made from the internet. Range is
 	// the operator's range that allowed it.
@@ -189,6 +200,24 @@ type SSHFacts struct {
 	Rows []SSHRow `json:"rows,omitempty"`
 
 	Policy string `json:"policy"`
+}
+
+// SSHSignIn is what a server answered to a request to sign in with nothing.
+type SSHSignIn struct {
+	// Asked is the question having been chosen, and Answered the server
+	// having answered it; Reason says why it did not.
+	Asked    bool   `json:"asked"`
+	Answered bool   `json:"answered,omitempty"`
+	Reason   string `json:"reason,omitempty"`
+
+	// User is the user the request named, which is what the server's log
+	// shows.
+	User string `json:"user,omitempty"`
+
+	// Open is the server having let it in, with no password and no key, and
+	// Methods the ways it says can go on where it did not.
+	Open    bool     `json:"open,omitempty"`
+	Methods []string `json:"methods,omitempty"`
 }
 
 // FromNetwork marks a check made from the operator's own network.
@@ -312,7 +341,43 @@ func SSHRows(f SSHFacts) []SSHRow {
 		}
 		row("Fingerprint (SSHFP)", value)
 	}
+	row("Signing in", signInLine(f.SignIn))
 	return out
+}
+
+// signInLine is which ways of signing in the server takes, or why that is not
+// known. Not asked is the ordinary answer and says so: a row that was not
+// there would read as a question nobody had (R4).
+func signInLine(s SSHSignIn) string {
+	switch {
+	case !s.Asked:
+		return "not asked: it is asked only where you choose it, because the server's log shows it"
+	case !s.Answered:
+		return "not answered: " + s.Reason
+	case s.Open:
+		return "with nothing: it let in " + s.User + ", with no password and no key"
+	case len(s.Methods) == 0:
+		return "in no way it names"
+	}
+	names := map[string]string{
+		"publickey": "a key", "password": "a password", "keyboard-interactive": "a password or a code it asks for",
+		"hostbased": "the machine it comes from", "gssapi-with-mic": "Kerberos", "gssapi-keyex": "Kerberos",
+	}
+	var ways []string
+	for _, m := range s.Methods {
+		if way, ok := names[m]; ok && !inList(ways, way) {
+			ways = append(ways, way)
+		} else if !ok {
+			ways = append(ways, "a way this check does not know")
+		}
+	}
+	return "with " + strings.Join(ways, ", or ") + " (" + strings.Join(s.Methods, ", ") + ")"
+}
+
+// TakesPassword is the server saying a password signs in, by either of the
+// two ways that carry one.
+func (s SSHSignIn) TakesPassword() bool {
+	return s.Answered && (inList(s.Methods, "password") || inList(s.Methods, "keyboard-interactive"))
 }
 
 // directions is one list where both directions offer the same, and both
@@ -632,7 +697,39 @@ func GradeSSH(f SSHFacts) SSHFinding {
 
 	sshfpAbout(f, add, note, unsettled)
 
+	// ── Graded: a way in that asks for nothing ───────────────────────
+	//
+	// Not a judgement on how a server is run: it let in a user it was never
+	// told of, who gave it nothing. Which of the other ways it takes is
+	// reported below and not graded, because no document these rules follow
+	// says a server may not take a password.
+	if f.SignIn.Open {
+		add("ssh.no-authentication", Insecure,
+			"The server lets anybody in",
+			"Asked to sign in as "+f.SignIn.User+", a user no server has, with no password and no "+
+				"key, the server said yes. RFC 4252 has a server answer that only where no "+
+				"authentication is needed. Nothing was opened over the connection.",
+			rfc4252)
+	}
+
 	// ── Reported ─────────────────────────────────────────────────────
+
+	switch {
+	case f.SignIn.Asked && !f.SignIn.Answered:
+		unsettled("Which ways of signing in the server takes was asked and not answered: " + f.SignIn.Reason + ".")
+	case f.SignIn.TakesPassword():
+		note("The server takes a password. Whoever finds it can try one after another for as long as it " +
+			"answers, and a password that was ever reused or leaked is a way in; a key cannot be guessed. " +
+			"Once everybody who signs in has a key, set PasswordAuthentication no and " +
+			"KbdInteractiveAuthentication no in sshd_config, unless the second is where a one-time code " +
+			"is asked for, and keep your session open until a new one connects.")
+	case f.SignIn.Answered && !f.SignIn.Open:
+		note("The server takes no password.")
+	}
+	if f.SignIn.Asked {
+		note("One request to sign in was sent, as " + f.SignIn.User + ", with no password and no key. The " +
+			"server's log shows a user it does not have, and an intrusion prevention counts one failure.")
+	}
 
 	if strict {
 		note("It offers strict key exchange, the countermeasure to Terrapin.")
@@ -769,13 +866,13 @@ var LimitSSHOneKey = StandingLimit{
 		"others are listed by type and not read.",
 }
 
-// LimitSSHNoLogin is that nothing past the key exchange is sent.
+// LimitSSHNoLogin is that nothing is ever tried to get in with.
 var LimitSSHNoLogin = StandingLimit{
 	ID:    "ssh-no-login",
-	Title: "No login was tried",
-	Text: "The connection is closed once the key exchange has been answered: no user name, " +
-		"no authentication request, and nothing encrypted is sent. Which ways of logging in " +
-		"the server allows is therefore not known.",
+	Title: "No password and no key was tried",
+	Text: "Nobody is signed in and no account is asked about. Unless you choose the question " +
+		"about signing in, the connection is closed once the key exchange has been answered, " +
+		"and which ways of signing in the server takes is not known.",
 }
 
 // SSHStandingLimits are true of every SSH check this program runs.

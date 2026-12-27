@@ -32,6 +32,7 @@ import (
 	"errors"
 	"net"
 	"net/netip"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -91,6 +92,11 @@ type Scanner struct {
 	// other check has it. A connection to port 22 is not something a browser
 	// makes, so the proof has to cover any port (verify.AnyPort).
 	Verify *verify.Scope
+
+	// AskSignIn also asks which ways of signing in the server takes
+	// (signin.go). The server's log shows a sign-in that failed, so it is off
+	// unless the person asking chose it for this check.
+	AskSignIn bool
 
 	// Now is the clock, for a test that needs a fixed duration.
 	Now func() time.Time
@@ -304,8 +310,9 @@ func (s *Scanner) readServer(ctx context.Context, dial Dialer, host string, fact
 	}
 
 	// The server's list, waited for a while before sending ours unasked.
+	in := &counted{Reader: r}
 	_ = conn.SetReadDeadline(earlier(time.Now().Add(listWait), deadline))
-	theirsRaw, err := readMessage(r)
+	theirsRaw, err := readMessage(in)
 	sentOurs := false
 	var ours []byte
 	if isTimeout(err) {
@@ -321,7 +328,7 @@ func (s *Scanner) readServer(ctx context.Context, dial Dialer, host string, fact
 			return
 		}
 		sentOurs = true
-		theirsRaw, err = readMessage(r)
+		theirsRaw, err = readMessage(in)
 	}
 	if err != nil {
 		facts.AlgorithmsReason = readReason(err)
@@ -339,7 +346,7 @@ func (s *Scanner) readServer(ctx context.Context, dial Dialer, host string, fact
 	facts.MACsToServer, facts.MACsToClient = theirs.macsToServer, theirs.macsToClient
 	facts.Compression = offeredOnce(theirs.compToServer, theirs.compToClient)
 
-	s.readHostKey(conn, r, server.line, theirs, theirsRaw, ours, sentOurs, facts)
+	s.readHostKey(conn, in, server.line, theirs, theirsRaw, ours, sentOurs, facts)
 }
 
 // fallbackCiphers and fallbackMACs are what this client's list carries where
@@ -351,9 +358,18 @@ var (
 )
 
 // readHostKey runs one exchange and checks the host key's signature.
-func (s *Scanner) readHostKey(conn net.Conn, r *bufio.Reader, vs string, theirs kexInit, is, ours []byte, sentOurs bool, facts *policy.SSHFacts) {
-	leave := func() { _, _ = conn.Write(packet(disconnect())) }
-	defer leave()
+func (s *Scanner) readHostKey(conn net.Conn, r *counted, vs string, theirs kexInit, is, ours []byte, sentOurs bool, facts *policy.SSHFacts) {
+	// Left in the clear, unless the sign-in question has begun to encrypt and
+	// left by itself.
+	encrypted := false
+	defer func() {
+		if !encrypted {
+			_, _ = conn.Write(packet(disconnect()))
+		}
+	}()
+	if s.AskSignIn {
+		facts.SignIn = policy.SSHSignIn{Asked: true, User: SignInUser, Reason: "no key exchange finished"}
+	}
 
 	method := firstSharedMethod(theirs.kex)
 	keyType := firstShared(hostKeyTypes, theirs.hostKey)
@@ -369,12 +385,21 @@ func (s *Scanner) readHostKey(conn net.Conn, r *bufio.Reader, vs string, theirs 
 	if !sentOurs {
 		// One name in each list, the server's own first choice for the ones
 		// this client never uses, so the list cannot fail to match.
-		ours = kexInit{
+		mine := kexInit{
 			kex: []string{method.name}, hostKey: []string{keyType},
 			ciphersToServer: first(theirs.ciphersToServer), ciphersToClient: first(theirs.ciphersToClient),
 			macsToServer: first(theirs.macsToServer), macsToClient: first(theirs.macsToClient),
 			compToServer: preferNone(theirs.compToServer), compToClient: preferNone(theirs.compToClient),
-		}.marshal()
+		}
+		if s.AskSignIn {
+			// The question travels encrypted, so the list names what this
+			// client runs, where the server has it.
+			mine.ciphersToServer = shared(suiteNames(), theirs.ciphersToServer, mine.ciphersToServer)
+			mine.ciphersToClient = shared(suiteNames(), theirs.ciphersToClient, mine.ciphersToClient)
+			mine.macsToServer = shared(macNames(), theirs.macsToServer, mine.macsToServer)
+			mine.macsToClient = shared(macNames(), theirs.macsToClient, mine.macsToClient)
+		}
+		ours = mine.marshal()
 		if _, err := conn.Write(packet(ours)); err != nil {
 			facts.HostKeyReason = readReason(err)
 			return
@@ -429,6 +454,9 @@ func (s *Scanner) readHostKey(conn net.Conn, r *bufio.Reader, vs string, theirs 
 	// Go does not check signatures made with an RSA key shorter than 1024
 	// bits; the key is graded for its size either way.
 	if key.keyType == "ssh-rsa" && key.bits < 1024 {
+		if s.AskSignIn {
+			facts.SignIn.Reason = "the host key's signature was not checked, so the question was not put"
+		}
 		return
 	}
 	if err := key.verify(keyType, rep.hash, rep.signature); err == nil {
@@ -436,6 +464,37 @@ func (s *Scanner) readHostKey(conn net.Conn, r *bufio.Reader, vs string, theirs 
 	} else {
 		facts.HostKeyReason = "the host key's signature over the exchange does not verify"
 	}
+
+	if !s.AskSignIn {
+		return
+	}
+	if !facts.HostKey.Verified {
+		// Whoever answers has not shown it holds the key it presents.
+		facts.SignIn.Reason = "the host key's signature did not verify, so the question was not put"
+		return
+	}
+	mine, err := parseKexInit(ours)
+	if err != nil {
+		return
+	}
+	encrypted = true
+	// Two messages of ours so far: the list, and our half of the exchange.
+	facts.SignIn = askSignIn(conn, r, rep, mine, theirs, 2)
+}
+
+// shared is the names of ours the server also lists, in our order, or
+// otherwise where there is none.
+func shared(ours, theirs, otherwise []string) []string {
+	var out []string
+	for _, n := range ours {
+		if slices.Contains(theirs, n) {
+			out = append(out, n)
+		}
+	}
+	if len(out) == 0 {
+		return otherwise
+	}
+	return out
 }
 
 // firstSharedMethod is the first exchange this client runs that the server

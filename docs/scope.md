@@ -148,7 +148,11 @@ sends what every SSH client sends first — an identification line, a list of
 methods, and its half of one key exchange — and leaves once the server has
 answered with its host key. No user name, no authentication request and
 nothing encrypted is sent, so no password and no key is ever tried
-(`internal/sshscan`).
+(`internal/sshscan`). One question goes further, only where the person asking
+chooses it for that check: which ways of signing in the server takes, asked with
+one request that names a user no server has and carries no password and no key.
+It is what every SSH client sends first, and it still tries nothing; it is a
+choice because the server's log shows it.
 
 - A tool that sends broken input is a weapon in whoever's hands it ends up
   in. This one is installed by a company to check itself, and the worst a

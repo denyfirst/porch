@@ -674,3 +674,25 @@ func TestTheServicePrintsSecurityContactsOnlyWhereItRequiredProof(t *testing.T) 
 			"nobody proved anything about")
 	}
 }
+
+// Which ways of signing in an SSH server takes is asked by a request that
+// chose it and by no other: the shared scanner never does, a request that
+// does not say so is not one that did, the choice of one is not the next
+// one's, and every other check refuses the field rather than dropping it.
+func TestSigningInIsAskedOnlyWhereARequestChoseIt(t *testing.T) {
+	s := New(offlineScanner(), Limits{Burst: 1000, Refill: time.Nanosecond}, nil)
+	if s.ssh.AskSignIn || s.sshFor(target{host: "example.test"}).AskSignIn {
+		t.Error("a request that did not choose it is asked with it")
+	}
+	if with := s.sshFor(target{host: "example.test", signIn: true}); !with.AskSignIn || with == s.ssh {
+		t.Error("a request that chose it is not asked with it, or shares its choice")
+	}
+	if s.ssh.AskSignIn {
+		t.Error("one request's choice became every request's")
+	}
+	for _, path := range []string{"/api/v1/tls/scan", "/api/v1/web/scan", "/api/v1/mail/scan", "/api/v1/dns/scan"} {
+		if got := errorCode(t, postTo(t, s, path, `{"target":"example.test","signIn":true}`, "203.0.113.172:5000")); got != "bad_request" {
+			t.Errorf("%s answered the choice with %q", path, got)
+		}
+	}
+}

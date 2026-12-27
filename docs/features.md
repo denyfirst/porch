@@ -162,6 +162,7 @@ Served by `internal/httpapi`, `internal/access`, `internal/watch`,
 - `-resolver` — the resolver to ask.
 - `-helo` — with `-check mail`, the name given to each mail server with EHLO.
 - `-dkim-selector` — DKIM selectors to look for keys under.
+- `-ssh-sign-in` — also ask an SSH server which ways of signing in it takes.
 - `-dkim-common` — look under the selectors mail providers document.
 - `-limits` — print the limits of the method, then exit.
 - `-names` — names you already have, for the names check.
@@ -238,6 +239,14 @@ Each line names a test that holds it.
   `TestAHostKeyNoReportHasShownIsSomethingToLookAt`
 - Two SSH reports compared say that the host key is another one, with both.
   `TestAnotherHostKeyIsSaidWhereTwoReportsAreCompared`
+- SSH asks which ways of signing in a server takes, a password among them, only
+  where that is chosen for the check: one request as `porch-check` with no
+  password and no key. One that lets it in is graded insecure.
+  `TestTheQuestionAboutSigningInCarriesNothingToSignInWith`
+  `TestTheQuestionAboutSigningInIsPutOnlyWhereItWasChosen`
+  `TestTheAnswerAboutSigningInIsReadForWhatItIs`
+  `TestARealOpenSSHAnswersTheQuestion` `TestSigningInIsAskedOnlyWhereARequestChoseIt`
+  `TestTheChoiceAboutSigningInSaysWhatItLeaves` `TestTheRowSaysHowAServerSignsPeopleIn`
 - Mail asks the domain's own mail servers what the six ports people's mail
   programs use offer: encryption, its version, the certificate, and whether a
   password is taken before it. No sign-in is sent.
@@ -407,7 +416,7 @@ Each line names a test that holds it.
   `TestTheECHLineSaysWhatABrowserDoes` `TestAnHTTPSRecordIsReadWhole`
   `TestTheECHKeyIsTheOneABrowserWouldOffer` `TestAnUnreadPublicNameCertificateAccusesNobody`
 - The SSH check: one connection to port 22, closed before any login, graded
-  by porch-ssh-v2, and not offered by the demonstration.
+  by porch-ssh-v3, and not offered by the demonstration.
   `TestAServerIsReadWholeAndNothingIsSentPastTheExchange`
   `TestEachSSHRuleIsRaisedByItsOwnCondition`
   `TestTheSSHEndpointTakesAHostName` `TestTheDemonstrationDoesNotReadSSHServers`

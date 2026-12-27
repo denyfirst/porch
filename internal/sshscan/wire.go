@@ -13,8 +13,8 @@ import (
 
 // The SSH binary packet protocol before keys are agreed (RFC 4253 §6): a
 // length, a padding length, the payload and the padding, with no encryption
-// and no MAC. This program never gets further than that, so nothing here
-// encrypts or authenticates a packet.
+// and no MAC. This program gets further only to ask which ways of signing in
+// a server takes, where somebody chose that (signin.go).
 //
 // Everything read comes from the server being measured, which is hostile by
 // assumption (N5): every length is bounded before anything is allocated for
@@ -181,6 +181,9 @@ func readPacket(r io.Reader) ([]byte, error) {
 	body := make([]byte, length-1)
 	if _, err := io.ReadFull(r, body); err != nil {
 		return nil, err
+	}
+	if c, ok := r.(*counted); ok {
+		c.messages++
 	}
 	return body[:len(body)-int(padding)], nil
 }
