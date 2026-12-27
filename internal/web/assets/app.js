@@ -3260,7 +3260,35 @@ function reportKeep(frame) {
   const actions = el("div", "report-keep-actions");
   actions.appendChild(downloadLink(data));
   actions.appendChild(printButton());
+  // The signed one is made by the installation, from its own copies, so it is
+  // offered once every report on the page is known to be kept there.
+  if (answered.every((e) => e.kept)) {
+    actions.appendChild(signedLink(answered.map((e) => e.kept)));
+    say.appendChild(el("p", "report-keep-note",
+      "Signed is a ZIP for an auditor, made by this installation from the copies it keeps: the findings, " +
+      "the requirements of PCI DSS, ISO 27001 and NIS2 they touch, and how to check the signature."));
+  }
   frame.keep.appendChild(actions);
+}
+
+// signedLink asks the installation for the signed report of the reports named,
+// one of each check. It names them and sends nothing of what is on the page:
+// what is signed is what was kept, never what a page says was.
+function signedLink(ids) {
+  const anchor = el("a", "download", "Signed, for an auditor");
+  anchor.href = "/api/v1/signed?" + ids.map((id) => "report=" + encodeURIComponent(id)).join("&");
+  // The name it is saved under comes with the answer.
+  anchor.download = "";
+  return anchor;
+}
+
+// reportKept says which kept report each check of a frame was drawn from, or
+// was kept as, and offers it signed.
+function reportKept(frame, ids) {
+  for (const entry of frame.entries) {
+    if (ids.has(entry.name)) entry.kept = ids.get(entry.name);
+  }
+  reportKeep(frame);
 }
 
 // reportCurrent marks the check whose card is being read, in the bar, and
@@ -3455,6 +3483,9 @@ function reportShow(frame, entry, data) {
   entry.state.textContent = data.verdict ? verdict : "not graded";
   entry.state.className = "stamp stamp-small " + verdictClass("stamp", verdict);
   reportNavSays(entry);
+  // Which kept copy this is, if any, is said after it (reportKept): a check
+  // asked again is not the report the last one was kept as.
+  entry.kept = null;
   reportKeep(frame);
   if (data.policy) entry.policy.textContent = data.policy;
 
@@ -3707,15 +3738,19 @@ async function reportAgain(frame, entry, f) {
   reportTally(frame);
   if (entry.data) {
     await reportSince(entry, frame.target, frame.network);
-    if (frame.remembers && before !== null) await sessionReplace(frame.target, entry.name, before, frame.network);
+    if (frame.remembers && before !== null) {
+      const kept = await sessionReplace(frame.target, entry.name, before, frame.network);
+      if (kept) reportKept(frame, new Map([[entry.name, kept]]));
+    }
   }
 }
 
 // sessionReplace points the run a check's page remembers for this sign-in at the
 // report checking again kept, in place of the one it replaces, and leaves
-// the rest of the run as it was.
+// the rest of the run as it was. It returns that report's name in History, or
+// null where there is none.
 async function sessionReplace(target, check, before, network) {
-  if (DEMO_SITE) return;
+  if (DEMO_SITE) return null;
   try {
     const list = await historyRequest("GET", "/api/v1/history");
     const entries = (list && list.entries) || [];
@@ -3723,14 +3758,16 @@ async function sessionReplace(target, check, before, network) {
       e.check === check && String(e.target).toLowerCase() === String(target).toLowerCase() &&
       sameFrom(e, network))
       .sort((a, b) => b.seq - a.seq)[0];
-    if (!kept) return;
+    if (!kept) return null;
     const last = await historyRequest("GET", "/api/v1/session/last");
     const ids = ((last && last.ids) || []).filter((id) => typeof id === "string");
     const checkOf = new Map(entries.map((e) => [e && e.id, e && e.check]));
     const others = ids.filter((id) => checkOf.get(id) !== check);
     await sessionLast(others.concat(kept.id));
+    return kept.id;
   } catch {
     // Not remembered for the session: the report is still in History.
+    return null;
   }
 }
 
@@ -5073,11 +5110,13 @@ async function consoleRemember(frame, target, before, others) {
       answered.includes(e.check) && String(e.target).toLowerCase() === target.toLowerCase() &&
       sameFrom(e, frame.network))
     .sort((a, b) => b.seq - a.seq);
-  const ids = [];
+  const kept = new Map();
   for (const name of answered) {
-    const kept = added.find((e) => e.check === name);
-    if (kept) ids.push(kept.id);
+    const one = added.find((e) => e.check === name);
+    if (one) kept.set(name, one.id);
   }
+  reportKept(frame, kept);
+  const ids = [...kept.values()];
   await sessionLast((others || []).concat(ids));
 }
 
@@ -5117,6 +5156,7 @@ async function consoleLast() {
     entry.again = () => check(target, entry.spec, askedFor(entry.name, network));
     if (record) reportShow(frame, entry, record.report);
   }
+  reportKept(frame, new Map(run.map((r) => [r.check, r.id])));
 }
 
 if (consoleForm) consoleLast();
@@ -5493,6 +5533,7 @@ function historyRow(entry) {
         frame = reportFrame(historyReport, entry.target, [record.check], [record.check],
           { when: record.date, network: entry.from === "network" });
         reportShow(frame, frame.entries[0], record.report);
+        reportKept(frame, new Map([[record.check, entry.id]]));
       }
       // The report kept before this one for the same check and host, set
       // under the cover. Asked for only when this one is opened, through the
@@ -5715,6 +5756,7 @@ function overviewOpen(target, newest) {
     const kept = run.find(({ e }) => e.check === entry.name);
     if (kept) reportShow(frame, entry, kept.r.report);
   }
+  reportKept(frame, new Map(run.map(({ e }) => [e.check, e.id])));
   overviewReport.scrollIntoView({ block: "start" });
 }
 
@@ -7062,6 +7104,28 @@ if (updatesCheck && !DEMO_SITE) {
     } finally {
       daily.disabled = false;
     }
+  });
+}
+
+/*
+  The key this installation signs reports with, under This installation: its
+  fingerprint, which whoever is handed a signed report compares with the one in
+  it. Asked for when the page opens; asking makes no key.
+*/
+const signingKey = document.getElementById("signing-key");
+if (signingKey && !DEMO_SITE) {
+  historyRequest("GET", "/api/v1/signed/key").then((said) => {
+    clear(signingKey);
+    if (said && typeof said.fingerprint === "string" && said.fingerprint) {
+      signingKey.appendChild(el("code", null, said.fingerprint));
+      signingKey.appendChild(el("br"));
+      signingKey.appendChild(document.createTextNode(
+        "A key of this installation's own. Whoever you hand a signed report compares the key in it with this one."));
+    } else {
+      signingKey.textContent = "No key yet. One is made with the first signed report, under History or the Overview.";
+    }
+  }, (err) => {
+    signingKey.textContent = err.message;
   });
 }
 

@@ -101,6 +101,9 @@ Served by `internal/httpapi`, `internal/access`, `internal/watch`,
 - `/api/v1/domains/` — one domain on the list.
 - `/api/v1/history` — the reports kept.
 - `/api/v1/history/` — one report kept.
+- `/api/v1/signed` — a signed report for an auditor, made from reports kept
+  (self-hosted).
+- `/api/v1/signed/key` — the fingerprint of the key it is signed with.
 - `/api/v1/watch` — Watch's state.
 - `/api/v1/watch/` — the prefix of Watch's paths.
 - `/api/v1/watch/settings` — what Watch checks, and where it says so.
@@ -235,6 +238,12 @@ Each line names a test that holds it.
   `TestTheHistoryIsNewestFirstAndBounded` `TestNothingOnDiskIsReadable`
   `TestWhereAReportWasCheckedFromIsKeptWithIt` `TestHistoryAndTheOverviewKeepYourNetworkApart`
   `TestAReportFromYourNetworkIsNotWhatWatchReadsFromTheInternet`
+- A signed report for an auditor, from the reports kept: a page to read, the
+  data, a signature on each that OpenSSH checks, and the requirements of PCI
+  DSS, ISO/IEC 27001 and NIS2 each finding touches.
+  `TestEachFileOfASignedReportIsSignedOnItsOwn` `TestOpenSSHAcceptsWhatIsSignedHere`
+  `TestEveryRuleSaysWhichRequirementsItTouches`
+  `TestASignedReportIsOfferedForWhatIsKeptAndSendsNothing`
 - The domain list and its proof.
   `TestTheDomainListAddsListsAndRemoves` `TestDomainsOffersAProof`
 - Watch: only what was chosen, on its schedule.

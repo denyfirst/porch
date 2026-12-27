@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Target}}, report by Porch, {{.Made}}</title>
+<style>
+:root {
+  --ink: #16171b; --soft: #464953; --faint: #5c606a; --rule: #d9d9df; --sunk: #f4f4f7;
+  --brand: #c42b3a; --link: #5f35b5; --strong: #1f6a44; --weak: #845900; --insecure: #b3202e;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: #fff; color: var(--ink);
+  font: 400 15px/1.55 var(--sans); -webkit-text-size-adjust: 100%;
+}
+main { max-width: 50rem; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; }
+a { color: var(--link); text-underline-offset: 0.15em; }
+h1, h2, h3, p, ul, dl, dd, pre, table { margin: 0; }
+h1 { font-size: 1.875rem; line-height: 1.2; letter-spacing: -0.015em; overflow-wrap: anywhere; }
+h2 { margin: 2.75rem 0 0.75rem; font-size: 1.1875rem; line-height: 1.3; }
+h3 { font-size: 1rem; line-height: 1.4; }
+p + p { margin-top: 0.625rem; }
+code { font: 0.875em/1.5 var(--mono); overflow-wrap: anywhere; }
+pre {
+  margin-top: 0.5rem; padding: 0.625rem 0.75rem; background: var(--sunk); border-radius: 6px;
+  font: 0.8125rem/1.55 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.mark { margin-bottom: 1.5rem; font-weight: 650; letter-spacing: -0.01em; }
+.mark span { color: var(--brand); }
+.about { margin-top: 0.75rem; color: var(--soft); }
+.note { color: var(--soft); }
+.small { font-size: 0.8125rem; color: var(--faint); }
+table { width: 100%; border-collapse: collapse; text-align: left; }
+th { padding: 0 1rem 0.375rem 0; font-size: 0.8125rem; font-weight: 500; color: var(--faint); border-bottom: 1px solid var(--rule); }
+td { padding: 0.5rem 1rem 0.5rem 0; vertical-align: top; border-bottom: 1px solid var(--rule); }
+th:last-child, td:last-child { padding-right: 0; }
+td.number { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.stamp { font-weight: 600; white-space: nowrap; }
+.stamp-strong { color: var(--strong); }
+.stamp-weak { color: var(--weak); }
+.stamp-insecure { color: var(--insecure); }
+.stamp-ungraded { color: var(--faint); font-weight: 500; }
+.finding { padding: 1.125rem 0; border-top: 1px solid var(--rule); }
+.finding-head { display: grid; grid-template-columns: 2.25rem 1fr auto; gap: 0 0.5rem; align-items: baseline; }
+.finding-head > span:first-child { font-variant-numeric: tabular-nums; color: var(--faint); }
+.finding-body { margin: 0.375rem 0 0 2.75rem; }
+.finding dl { display: grid; grid-template-columns: 7rem 1fr; gap: 0.375rem 0.75rem; margin-top: 0.75rem; font-size: 0.875rem; }
+.finding dt { color: var(--faint); }
+.finding dd { min-width: 0; }
+.finding dd ul { list-style: none; padding: 0; }
+.for { margin-top: 0.625rem; font-size: 0.8125rem; color: var(--faint); }
+.listed { padding-left: 1.125rem; }
+.listed li + li { margin-top: 0.375rem; }
+.standard { margin-top: 1.5rem; }
+.standard .small { margin: 0.125rem 0 0.625rem; }
+.standard table { table-layout: fixed; }
+.standard th:first-child { width: 7rem; }
+.standard th:last-child { width: 11rem; }
+.key { overflow-wrap: anywhere; }
+@media (max-width: 34rem) {
+  .finding-head { grid-template-columns: 1.5rem 1fr; }
+  .finding-head > .stamp { grid-column: 2; }
+  .finding-body { margin-left: 2rem; }
+  .finding dl { grid-template-columns: 1fr; gap: 0; }
+  .finding dd + dt { margin-top: 0.5rem; }
+  .standard th:first-child { width: 5.5rem; }
+  .standard th:last-child { width: 6rem; }
+  .checks-policy { display: none; }
+}
+@page { margin: 18mm 16mm; }
+@media print {
+  body { font-size: 10.5pt; }
+  main { max-width: none; padding: 0; }
+  h2, h3, .finding-head { break-after: avoid; }
+  tr, li, pre { break-inside: avoid; }
+  .for { break-after: avoid; }
+  pre { border: 1px solid var(--rule); }
+  a { color: inherit; }
+}
+</style>
+</head>
+<body>
+<main>
+<p class="mark">porch<span>.</span></p>
+<h1>{{.Target}}</h1>
+<p class="about">Checked from {{.From}}. Made on {{.Made}} by an installation of Porch {{.By.Version}}, from the reports it kept. The dates are from that installation's own clock.</p>
+
+<h2>What was checked</h2>
+<table>
+<thead><tr><th scope="col">Check</th><th scope="col">Run on</th><th scope="col" class="checks-policy">Graded by</th><th scope="col">Broken rules</th><th scope="col">Verdict</th></tr></thead>
+<tbody>
+{{- range .Checks}}
+<tr><td><a href="{{.Method}}">{{.Label}}</a></td><td class="number">{{.Kept}}</td><td class="checks-policy"><code>{{.Policy}}</code></td><td class="number">{{if or .Found .Verdict}}{{len .Found}}{{else}}&ndash;{{end}}</td><td><span class="stamp stamp-{{stamp .Verdict}}">{{verdict .Verdict}}</span></td></tr>
+{{- end}}
+</tbody>
+</table>
+<p class="small" style="margin-top: 0.625rem">A check's verdict is that of the worst rule it found broken. Each check's name links to what it asks and how it grades.</p>
+
+<h2>What was found</h2>
+{{- if .Found}}
+<p class="note">{{plural (len .Found) "rule was" "rules were"}} found broken, the worst first. The next section names each by its number.</p>
+<div style="margin-top: 1rem">
+{{- range .Found}}
+<article class="finding">
+<div class="finding-head"><span>{{.Number}}</span><h3>{{.Title}}</h3><span class="stamp stamp-{{stamp .Verdict}}">{{verdict .Verdict}}</span></div>
+<div class="finding-body">
+<p>{{.Rationale}}</p>
+<dl>
+<dt>Check</dt><dd>{{.Label}}, rule <code>{{.Rule}}</code></dd>
+{{- if .References}}
+<dt>Follows</dt><dd><ul>{{range .References}}<li>{{if https .URL}}<a href="{{.URL}}">{{.Label}}</a>{{else}}{{.Label}}{{end}}</li>{{end}}</ul></dd>
+{{- end}}
+{{- if .Touches}}
+<dt>Touches</dt><dd>{{touches .Touches}}</dd>
+{{- end}}
+{{- if .Steps}}
+<dt>To put right</dt><dd>{{.Steps}}
+{{- range .Examples}}<p class="for">{{.For}}</p><pre>{{.Text}}</pre>{{end}}</dd>
+{{- end}}
+</dl>
+</div>
+</article>
+{{- end}}
+</div>
+{{- else}}
+<p>No rule of these rule sets was found broken. What could not be measured is listed below, and a rule that was not measured was not passed.</p>
+{{- end}}
+
+<h2>Requirements these findings touch</h2>
+<p class="note">A finding that touches a requirement is something an assessor of that requirement would want to know. This is not a statement that the requirement is not met, and a requirement that is not listed is not one that is met: whether each applies, and what else meets it, depends on a scope these checks cannot see. The reading is Porch's own, last made against the documents on {{.RequirementsRead}}.</p>
+{{- if .Touched}}
+{{- range $s := .Standards}}
+{{- $any := false}}{{range $.Touched}}{{if eq .Standard $s.ID}}{{$any = true}}{{end}}{{end}}
+{{- if $any}}
+<section class="standard">
+<h3>{{$s.Name}}</h3>
+<p class="small">{{$s.Scope}}</p>
+<table>
+<thead><tr><th scope="col">Requirement</th><th scope="col">What it is about</th><th scope="col">Findings</th></tr></thead>
+<tbody>
+{{- range $.Touched}}{{if eq .Standard $s.ID}}
+<tr><td class="number">{{.Number}}</td><td>{{.About}}</td><td>{{numbers .Findings}}</td></tr>
+{{- end}}{{end}}
+</tbody>
+</table>
+</section>
+{{- end}}
+{{- end}}
+{{- else}}
+<p>None, since no rule was found broken.</p>
+{{- end}}
+
+{{- if .Unsettled}}
+
+<h2>What could not be established</h2>
+{{- range .Checks}}{{if or .Unsettled (eq .Verdict "")}}
+<h3 style="margin-top: 1rem">{{.Label}}</h3>
+{{- if eq .Verdict ""}}
+<p>{{if .Withheld}}Not graded: {{.Withheld}}.{{else}}Nothing was measured, so nothing could be graded. This is not a clean result; it is an absent one.{{end}}</p>
+{{- end}}
+{{- if .Unsettled}}
+<ul class="listed">{{range .Unsettled}}<li>{{.}}</li>{{end}}</ul>
+{{- end}}
+{{- end}}{{end}}
+{{- end}}
+
+{{- if .Observed}}
+
+<h2>What was measured and is not graded</h2>
+<p class="note">No document sets a threshold for these, so they are reported and carry no verdict.</p>
+{{- range .Checks}}{{if .Observed}}
+<h3 style="margin-top: 1rem">{{.Label}}</h3>
+<ul class="listed">{{range .Observed}}<li>{{.}}</li>{{end}}</ul>
+{{- end}}{{end}}
+{{- end}}
+
+{{- if .Standing}}
+
+<h2>What these checks never see</h2>
+<ul class="listed">{{range .Standing}}<li>{{.Text}}</li>{{end}}</ul>
+{{- end}}
+
+<h2>How to check this document</h2>
+<p>It came with its signature, <code>report.html.sig</code>, and with <code>signers</code>, which holds the key. With the three in one folder, in a terminal, or in Command Prompt on Windows:</p>
+<pre>{{.Command}}</pre>
+<p style="margin-top: 0.625rem">A good answer names this key:</p>
+<p class="key"><code>{{.By.Key}}</code></p>
+<p>The key came with the document, so by itself it shows only that the two belong together. Ask whoever runs the installation to read out the fingerprint its page This installation shows, by another way than the one this came by, and compare.</p>
+<p>A good signature shows that the document is as that installation wrote it. It does not show when, and it does not show that the program there was not altered, since whoever runs an installation runs the program. Everything each check read is in <code>report.json</code>, signed on its own.</p>
+<p>Porch is open source: <a href="https://porch.denyfirst.dev/">porch.denyfirst.dev</a>.</p>
+</main>
+</body>
+</html>

@@ -539,9 +539,11 @@ There is one password, for whoever runs the installation.
   Domains hold: nothing is checked from it, and nothing is kept for it.
 - **Domains** are kept in `porch-data/domains.sealed`: the names and the date
   each was added. Whether each is proven is asked again every time.
+- **The key that signs reports** is kept in `porch-data/signing.sealed`, once
+  there is one: see [below](#a-signed-report-for-an-auditor).
 - **A lost password cannot be recovered**, by anyone. Move
   `porch-data/access` aside and restart: a new setup code is printed, and the
-  old history, domain list and second factor are moved to
+  old history, domain list, second factor and signing key are moved to
   `porch-data/retired-<date>/`, never deleted. They open only with the old
   access file and its password.
 - **A session** is a cookie no script can read and no other site can send. It
@@ -612,6 +614,59 @@ beside it; turning the switch off and on again lists it under `denyfirst`.
   can already read everything the service holds, so it opens nothing new.
 - **Moving the access file aside** for a new password moves this file with the
   history, since it opens only with the old key.
+
+### A signed report for an auditor
+
+Under a report opened from **History**, a name opened from the **Overview**, and
+a check that has just run, **Signed, for an auditor** saves a ZIP. From the
+Overview it covers the newest report of every check on that name; elsewhere, the
+report on the page. In it:
+
+| File | What it is |
+| --- | --- |
+| `report.html` | to read and to print: what was checked and when, each broken rule with its reason, its document and how to put it right, what could not be established, and the requirements the findings touch |
+| `report.json` | the same findings as data, with each check's whole report |
+| `report.html.sig`, `report.json.sig` | a signature on each, so either can be passed on alone |
+| `signers` | the key they are checked with |
+| `CHECK.txt` | how to check them |
+
+Checking takes OpenSSH and nothing of ours, in the folder the files were
+unpacked in:
+
+```sh
+ssh-keygen -Y verify -f signers -I porch -n porch-report@denyfirst.dev -s report.html.sig < report.html
+```
+
+On Windows run it in Command Prompt: PowerShell does not take the `<`.
+
+- **What the signature shows.** That the file is as this installation wrote it.
+  The key comes in the ZIP, so by itself it shows only that the files belong
+  together: the auditor compares its fingerprint with the one **This
+  installation** shows beside **Signs reports with**, which you read out to
+  them another way than you sent the ZIP.
+- **What it does not.** When the report was made: the dates are from this
+  server's clock, and nobody else vouches for them. And that this installation
+  runs the program we released: whoever runs a server runs what is on it.
+- **What is signed.** Only what this installation kept. The page sends the names
+  of the reports, never their contents.
+- **The requirements.** Each finding names the requirements of PCI DSS v4.0.1,
+  ISO/IEC 27001:2022 Annex A and NIS2's Implementing Regulation (EU) 2024/2690
+  it touches. The reading is ours, and it says what an assessor of that
+  requirement would want to know. It does not say that a requirement is met, or
+  that one is not.
+- **The key** is an Ed25519 key of this installation's own, made with the first
+  signed report and kept in `porch-data/signing.sealed`, sealed like the
+  history. Changing the password keeps it. It is not the key denyfirst signs
+  releases with, and it signs for reports alone.
+- **If it does not open.** Porch says so and makes no other in its place, since
+  every report signed before would then look like another installation's. Put
+  the file back from a backup. Without one, move `signing.sealed` aside; the
+  next signed report makes a new key, and whoever holds an earlier report has to
+  be told that the fingerprint changed.
+- **What the ZIP gives away.** The name checked, what was found and how to put it
+  right, which is what somebody attacking it would want as well. Send it as you
+  would a list of your open problems. It names no address of this installation;
+  two reports signed by one installation can be seen to be, by the key.
 
 ---
 
