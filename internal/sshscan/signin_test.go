@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -316,50 +317,70 @@ func TestARealOpenSSHAnswersTheQuestion(t *testing.T) {
 	for _, c := range trials {
 		t.Run(c.cipher+" "+c.mac, func(t *testing.T) {
 			t.Parallel()
+			// The server is handed each connection rather than a port to
+			// listen on. A port found free and let go is anybody's until the
+			// server takes it, and beside other tests somebody did take it:
+			// one run in two hundred asked a server that was not there.
 			l, err := net.Listen("tcp", "127.0.0.1:0")
 			if err != nil {
 				t.Fatal(err)
 			}
-			address := l.Addr().String()
-			_, port, _ := net.SplitHostPort(address)
-			_ = l.Close()
-			args := []string{"-D", "-e", "-f", "/dev/null", "-h", key, "-p", port, "-o", "ListenAddress=127.0.0.1", "-o", "PidFile=none",
+			args := []string{"-i", "-e", "-f", "/dev/null", "-h", key,
 				"-o", "PasswordAuthentication=yes", "-o", "KbdInteractiveAuthentication=no", "-o", "Ciphers=" + c.cipher}
 			if c.mac != "" {
 				args = append(args, "-o", "MACs="+c.mac)
 			}
 			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 			defer cancel()
-			// #nosec G204 -- a server this test starts, with arguments of its own
-			server := exec.CommandContext(ctx, sshd, args...)
 			var log bytes.Buffer
-			server.Stderr = &log
-			if err := server.Start(); err != nil {
-				t.Skipf("OpenSSH did not start: %v", err)
-			}
-			defer func() { _ = server.Process.Kill(); _ = server.Wait() }()
-			for range 50 {
-				if conn, err := net.Dial("tcp", address); err == nil {
-					_ = conn.Close()
-					break
+			served := make(chan struct{})
+			go func() {
+				defer close(served)
+				for {
+					conn, err := l.Accept()
+					if err != nil {
+						return
+					}
+					handOver(ctx, conn, sshd, args, &log)
 				}
-				time.Sleep(100 * time.Millisecond)
-			}
-			s := &Scanner{Dial: &countingDialer{addr: address}, Resolver: &fakeSSHFP{answer: dnsclient.SSHFPAnswer{Existed: true}}, AskSignIn: true}
+			}()
+			// Nothing is written to the log, and no server is left, once this
+			// returns.
+			stop := sync.OnceFunc(func() { _ = l.Close(); cancel(); <-served })
+			defer stop()
+			s := &Scanner{Dial: &countingDialer{addr: l.Addr().String()}, Resolver: &fakeSSHFP{answer: dnsclient.SSHFPAnswer{Existed: true}}, AskSignIn: true}
 			res, err := s.Scan(ctx, "denyfirst.dev")
 			if err != nil {
 				t.Fatal(err)
 			}
 			if !res.Observed.Reached {
-				t.Skip("OpenSSH did not begin to listen")
+				stop()
+				t.Skipf("OpenSSH did not serve the connection: %s", log.String())
 			}
 			if got := res.Observed.SignIn; !got.Answered || !slices.Equal(got.Methods, []string{"publickey", "password"}) {
-				_ = server.Process.Kill()
-				_ = server.Wait()
+				stop()
 				t.Errorf("%+v\n%s", got, log.String())
 			}
 		})
 	}
+}
+
+// handOver has OpenSSH serve one connection, as inetd would, and waits for it.
+func handOver(ctx context.Context, conn net.Conn, sshd string, args []string, log *bytes.Buffer) {
+	defer func() { _ = conn.Close() }()
+	tcp, ok := conn.(*net.TCPConn)
+	if !ok {
+		return
+	}
+	f, err := tcp.File()
+	if err != nil {
+		return
+	}
+	defer func() { _ = f.Close() }()
+	// #nosec G204 -- a server this test starts, with arguments of its own
+	server := exec.CommandContext(ctx, sshd, args...)
+	server.Stdin, server.Stdout, server.Stderr = f, f, log
+	_ = server.Run()
 }
 
 func exists(path string) bool {
