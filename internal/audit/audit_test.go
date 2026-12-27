@@ -41,8 +41,8 @@ func sample() []vault.Record {
 			{"kind":"observed","text":"The records were read from two servers."},
 			{"kind":"unsettled","text":"Port 25 did not answer from here."},
 			{"kind":"standing","text":"Only the published records are read."}]}`),
-		kept("tls", "insecure", `{"findings":[`+graded("cert.expired", "insecure", "Certificate has expired")+`],"tls":{"versions":[
-			{"findings":[`+graded("version.deprecated", "weak", "TLS 1.0 is accepted")+`]}]},"notes":[
+		kept("tls", "insecure", `{"findings":[`+graded("version.deprecated", "weak", "TLS 1.0 is accepted")+`,`+graded("cert.expired", "insecure", "Certificate has expired")+`],"tls":{"versions":[
+			{"findings":[`+graded("version.deprecated", "weak", "TLS 1.0 is accepted, said beside its row")+`]}]},"notes":[
 			{"kind":"standing","text":"Only the published records are read."}]}`),
 		kept("dns", "", `{"withheld":"no name server answered"}`),
 	}
@@ -210,7 +210,11 @@ func TestThePageSaysWhatWasFoundAndWhatWasNot(t *testing.T) {
 	if n := strings.Count(page, "Only the published records are read."); n != 1 {
 		t.Errorf("a limit two checks share is said %d times", n)
 	}
-	if first, last := strings.Index(page, "Certificate has expired"), strings.Index(page, "No DMARC record"); first > last {
+	// The list the pages count, and not what the tables under it say again.
+	if strings.Contains(page, "said beside its row") {
+		t.Error("a finding is counted once in the list and again beside its row")
+	}
+	if first, last := strings.Index(page, "Certificate has expired"), strings.Index(page, "TLS 1.0 is accepted"); first > last {
 		t.Error("the worst finding is not first")
 	}
 

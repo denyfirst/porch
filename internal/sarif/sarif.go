@@ -21,12 +21,15 @@
 package sarif
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"maps"
 	"net"
 	"net/url"
+	"slices"
 	"strings"
 
 	"github.com/denyfirst/porch/internal/policy"
@@ -49,7 +52,7 @@ type Report struct {
 }
 
 // ErrUngraded is the answer to a report that graded nothing.
-var ErrUngraded = errors.New("sarif: a report that graded nothing has no list of policy.Reporteds to write")
+var ErrUngraded = errors.New("sarif: a report that graded nothing has no list of findings to write")
 
 // Everything below is the shape of the format, and only the parts of it this
 // writes. The names are SARIF's.
@@ -123,6 +126,12 @@ type (
 	}
 )
 
+// finding is one finding as a report's JSON carries it.
+type finding struct {
+	policy.Finding
+	Fix *policy.Fix `json:"fix"`
+}
+
 // Write returns the log: one run for each report, in the order given. version
 // is the release that made them.
 func Write(version string, reports []Report) ([]byte, error) {
@@ -188,18 +197,79 @@ func write(version string, r Report) (run, error) {
 	return out, nil
 }
 
-// findings is every finding in the report, in the order a tool lists them.
-func findings(body any) ([]policy.Reported, error) {
+// findings is every finding in the report, each once: by rule and title, as
+// History and Watch tell two apart, the worst first and then by rule. The one
+// that names both retired versions of TLS is left out, since the version table
+// carries one for each.
+func findings(body any) ([]finding, error) {
 	raw, err := json.Marshal(body)
 	if err != nil {
 		return nil, err
 	}
-	return policy.FindingsIn(raw)
+	var doc any
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		return nil, err
+	}
+
+	seen := map[string]bool{}
+	var out []finding
+	var walk func(node any) error
+	walk = func(node any) error {
+		switch v := node.(type) {
+		case []any:
+			for _, item := range v {
+				if err := walk(item); err != nil {
+					return err
+				}
+			}
+		case map[string]any:
+			rule, isRule := v["ruleId"].(string)
+			title, isTitle := v["title"].(string)
+			if !isRule || !isTitle {
+				// In a fixed order: a map has none, and which of two findings
+				// with one name is kept would change between runs.
+				for _, key := range slices.Sorted(maps.Keys(v)) {
+					if err := walk(v[key]); err != nil {
+						return err
+					}
+				}
+				return nil
+			}
+			key := rule + "\x00" + title
+			if seen[key] || title == policy.BothDeprecatedTitle {
+				return nil
+			}
+			seen[key] = true
+			one, err := json.Marshal(v)
+			if err != nil {
+				return err
+			}
+			var f finding
+			if err := json.Unmarshal(one, &f); err != nil {
+				return err
+			}
+			if f.Verdict == policy.Weak || f.Verdict == policy.Insecure {
+				out = append(out, f)
+			}
+		}
+		return nil
+	}
+	if err := walk(doc); err != nil {
+		return nil, err
+	}
+	slices.SortStableFunc(out, func(a, b finding) int {
+		return cmp.Or(
+			cmp.Compare(level(a.Verdict), level(b.Verdict)), // error before warning
+			cmp.Compare(a.RuleID, b.RuleID),
+			cmp.Compare(a.Title, b.Title),
+		)
+	})
+	return out, nil
 }
 
 // describe is the rule behind a finding: what it is called, how to put it
 // right, and the documents it follows.
-func describe(r Report, f policy.Reported) rule {
+func describe(r Report, f finding) rule {
 	out := rule{
 		ID: f.RuleID, Short: text{f.Title}, Full: text{sentence(f.Title)},
 		Defaults: defaults{level(f.Verdict)},
@@ -267,7 +337,7 @@ func host(target string) string {
 // the list before: the check, the host, the rule and the title. Not the
 // sentence after it, which can hold a date or a count that changes while the
 // finding does not.
-func fingerprint(r Report, f policy.Reported) string {
+func fingerprint(r Report, f finding) string {
 	sum := sha256.Sum256([]byte(strings.Join([]string{r.Check, strings.ToLower(r.Target), f.RuleID, f.Title}, "\x00")))
 	return hex.EncodeToString(sum[:16])
 }
