@@ -632,8 +632,9 @@ function versions(tls) {
     // The suite it was accepted with goes here too, since this is now the
     // only row SSL 3.0 has.
     const grade = ssl3.accepted && ssl3.versionGrade ? ssl3.versionGrade.verdict : "";
-    const suite = ssl3.accepted && ssl3.suite ? "  ·  " + ssl3.suite.name : "";
-    row.appendChild(el("td", markClass(grade), grade ? grade + suite : "—"));
+    const cell = el("td", markClass(grade), grade || "—");
+    if (grade && ssl3.suite) gradedSuite(cell, grade, ssl3.suite.name, "");
+    row.appendChild(cell);
     body.appendChild(row);
   }
 
@@ -679,6 +680,15 @@ function addressSays(a) {
   return a.version + " " + a.suite + ", certificate " + cert;
 }
 
+// gradedSuite sets a grade and the suite it is for in one cell. A suite's name
+// is one word of up to forty-five characters: left whole, it set the width of
+// its column on a phone, and the page scrolled sideways.
+function gradedSuite(cell, verdict, name, rest) {
+  cell.textContent = verdict + "  ·  ";
+  cell.appendChild(el("span", "suite-name", name));
+  if (rest) cell.appendChild(document.createTextNode(rest));
+}
+
 function legacy(tls) {
   const l = tls && tls.legacy;
   if (!l || !l.asked) return document.createDocumentFragment();
@@ -709,7 +719,8 @@ function legacy(tls) {
     row.appendChild(outcomeCell({ supported: a.accepted, refused: a.refused, error: a.reason }));
     const suite = a.accepted && a.suite ? a.suite : null;
     row.appendChild(el("td", markClass(suite ? suite.verdict : ""),
-      suite ? suite.verdict + "  ·  " + suite.name + " at " + a.version : "—"));
+      suite ? null : "—"));
+    if (suite) gradedSuite(row.lastChild, suite.verdict, suite.name, " at " + a.version);
     body.appendChild(row);
   };
   // The same rows the terminal prints, in its words (R16). Named for what
@@ -3165,9 +3176,11 @@ function reportFrame(container, target, names, chosen, opts) {
     row.appendChild(what);
     const policy = el("span", "report-row-policy", "—");
     row.appendChild(policy);
-    const count = el("span", "report-row-count", on ? "running" : "not selected");
+    // A report opened from what was kept left nothing out: there is none of
+    // that check to open.
+    const count = el("span", "report-row-count", on ? "running" : opts.when ? "no report kept" : "not selected");
     row.appendChild(count);
-    const state = el("span", "stamp stamp-small stamp-pending", on ? "running" : "off");
+    const state = el("span", "stamp stamp-small stamp-pending", on ? "running" : opts.when ? "none" : "off");
     row.appendChild(state);
     board.appendChild(row);
     if (!on) return;

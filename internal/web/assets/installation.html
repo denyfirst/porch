@@ -248,7 +248,7 @@
       <div class="state-row">
         <dt>Rule sets</dt>
         <dd>
-          {{range .Checks}}<span class="state-policy">{{.Policy}}</span>{{end}}
+          {{range .Checks}}{{if ne .Policy "informational"}}<span class="state-policy">{{.Policy}}</span>{{end}}{{end}}
         </dd>
       </div>
 

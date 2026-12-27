@@ -37,8 +37,12 @@ func TestALongListIsNotWiderThanAPhone(t *testing.T) {
 	}
 	for _, want := range []string{
 		".history-table:not([hidden]),\n  .history-table tbody { display: block; }",
-		"flex-wrap: wrap;",
-		".history-table td.history-target { order: -1; flex: 0 0 100%;",
+		"grid-template-columns: auto auto minmax(0, 1fr) auto;",
+		".history-table td.history-target { grid-row: 1; grid-column: 1 / 4;",
+		// Every row in one shape: what was found beside the name, and the
+		// buttons on the line under it, whatever the check is called.
+		`.history-table td[class^="mark-"] { grid-row: 1; grid-column: 4;`,
+		".history-table td.history-actions { grid-column: 3 / -1; }",
 	} {
 		if !strings.Contains(cards, want) {
 			t.Errorf("on a narrow page a row of History is not a card: no %q", want)
@@ -61,10 +65,18 @@ func TestLongWordsBreakBeforeThePageDoes(t *testing.T) {
 		".workspace .state-grid dd",
 		".report-body .notes li",
 		".history-changes li",
+		".suite-name",
 	} {
 		if !strings.Contains(cssRule(t, sheet, selector), "overflow-wrap: anywhere;") {
 			t.Errorf("%s does not break a long word, and the page scrolls sideways for it", selector)
 		}
+	}
+	// A suite accepted in a table of one row a family is named in a sentence,
+	// and until v0.50.1 its forty-five characters held the column open.
+	src := script(t)
+	if !strings.Contains(functionBody(t, src, "gradedSuite"), `el("span", "suite-name", name)`) ||
+		strings.Count(functionBody(t, src, "legacy"), "gradedSuite(") != 1 || strings.Count(functionBody(t, src, "versions"), "gradedSuite(") != 1 {
+		t.Error("a suite's name in the obsolete suites or the versions is set where it cannot break")
 	}
 	if !strings.Contains(sheet, ".watch-step-list p code { white-space: normal; overflow-wrap: anywhere; }") {
 		t.Error("a path in Watch's steps does not break on a narrow page")
