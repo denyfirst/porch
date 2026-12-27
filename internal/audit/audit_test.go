@@ -246,7 +246,7 @@ func TestASignedReportClaimsNoMoreThanItShows(t *testing.T) {
 	page, check := html.UnescapeString(string(files["report.html"])), string(files["CHECK.txt"])
 	for _, want := range []string{
 		"This is not a statement that the requirement is not met, and a requirement that is not listed is not one that is met",
-		"The reading is Porch's own, last made against the documents on " + policy.RequirementsRead,
+		"The reading is Porch's own, and the numbers were last checked on " + policy.RequirementsRead + " against published lists of them",
 		"by itself it shows only that the two belong together",
 		"It does not show when, and it does not show that the program there was not altered",
 	} {
