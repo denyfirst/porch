@@ -155,8 +155,10 @@ Served by `internal/httpapi`, `internal/access`, `internal/watch`,
 
 ## porch-scan flags
 
-- `-check` — which check: tls, web, mail, dns or names.
+- `-check` — which check: tls, web, mail, dns, ssh or names.
 - `-json` — the report as JSON.
+- `-sarif` — also write the findings to a file as SARIF 2.1.0, for GitHub's
+  Security tab and other code scanning tools.
 - `-timeout` — the budget for one target.
 - `-allow-private` — permit private, loopback and link-local addresses.
 - `-resolver` — the resolver to ask.
@@ -284,6 +286,12 @@ Each line names a test that holds it.
   `TestTheRenewalRowSaysWhenAndWhetherItHasGoneBy`
   `TestACertificateOverdueForRenewalIsSomethingToLookAt`
   `TestACertificateOverdueForRenewalIsSaid`
+- The command line writes the findings of every check that grades as SARIF, once
+  each, and never for a report that graded nothing: an empty list reads as
+  nothing wrong.
+  `TestEveryFindingIsInTheListOnce` `TestAReportThatGradedNothingHasNoList`
+  `TestAFindingIsTheSameOneInTheNextList` `TestAHostIsWrittenAsARelativeAddress`
+  `TestTheFindingsAreWrittenForWhatWasGraded` `TestEveryCheckThatGradesWritesItsFindings`
 - Watch counts code in the page from a host no kept report has listed there, and
   two Reach reports compared name it.
   `TestNewCodeInThePageIsSomethingToLookAt` `TestCodeThatAppearedInThePageIsSaid`

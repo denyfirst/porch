@@ -266,13 +266,13 @@ func TestEveryCheckAsksForProofWhereItConnects(t *testing.T) {
 
 	runs := map[string]func(*verify.Scope) int{
 		checkWeb: func(s *verify.Scope) int {
-			return runWeb(ctx, s, target, time.Second, false, true)
+			return runWeb(ctx, s, target, time.Second, false, true, "")
 		},
 		checkMail: func(s *verify.Scope) int {
-			return runMail(ctx, s, target, time.Second, "", true, nil, "")
+			return runMail(ctx, s, target, time.Second, "", true, nil, "", "")
 		},
 		checkDNS: func(s *verify.Scope) int {
-			return runDNS(ctx, s, target, time.Second, "", true)
+			return runDNS(ctx, s, target, time.Second, "", true, "")
 		},
 		checkNames: func(s *verify.Scope) int {
 			return runNames(ctx, target, namesOptions{Proof: s, Timeout: time.Second})

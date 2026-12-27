@@ -1585,9 +1585,13 @@ in `internal/scan.checkReceipts`
 
 *Enforced in:* `internal/policy.Ungraded`, `policy.Worst`,
 `policy.GradeVersion` (`version.unknown`), `policy.GradeCipher`
-(`cipher.unrecognised`), `policy.GradeLeaf` (`cert.key-algorithm-unrecognised`)
+(`cipher.unrecognised`), `policy.GradeLeaf` (`cert.key-algorithm-unrecognised`),
+`internal/sarif.Write` (a report that graded nothing is not written, since the
+tools that read the file close what an empty list leaves out)
 
 *Guarded by:* `TestNothingMeasuredIsUngraded`,
+`TestAReportThatGradedNothingHasNoList`,
+`TestTheFindingsAreWrittenForWhatWasGraded`,
 `TestUnreachableTargetIsUngraded`,
 `TestNothingIsLeftOutOfTheCertificateBlockBecauseItIsEmpty`,
 `TestEveryDeclarationIsListedWhetherOrNotItWasThere`,

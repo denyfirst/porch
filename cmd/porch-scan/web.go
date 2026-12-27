@@ -13,6 +13,7 @@ import (
 	"github.com/denyfirst/porch/internal/hstspreload"
 	"github.com/denyfirst/porch/internal/leaks"
 	"github.com/denyfirst/porch/internal/policy"
+	"github.com/denyfirst/porch/internal/sarif"
 	"github.com/denyfirst/porch/internal/verify"
 	"github.com/denyfirst/porch/internal/webprobe"
 	"github.com/denyfirst/porch/internal/webscan"
@@ -121,7 +122,7 @@ func webScanner(timeout time.Duration, allowPrivate bool) *webscan.Scanner {
 }
 
 // runWeb measures how each target is reached over HTTP.
-func runWeb(ctx context.Context, scope *verify.Scope, targets []string, timeout time.Duration, allowPrivate, asJSON bool) int {
+func runWeb(ctx context.Context, scope *verify.Scope, targets []string, timeout time.Duration, allowPrivate, asJSON bool, findings findingsFile) int {
 	scanner := webScanner(timeout, allowPrivate)
 	scanner.Verify = scope
 
@@ -149,7 +150,15 @@ func runWeb(ctx context.Context, scope *verify.Scope, targets []string, timeout 
 		}
 	}
 
-	return exitCode(webOutcomes(reports))
+	graded := make([]sarif.Report, 0, len(reports))
+	for _, r := range reports {
+		one := sarif.Report{Check: checkWeb, Target: r.Host}
+		if r.Result != nil {
+			one.Verdict, one.Body = r.Verdict, r.Result
+		}
+		graded = append(graded, one)
+	}
+	return findings.write(os.Stderr, graded, exitCode(webOutcomes(reports)))
 }
 
 func webOutcomes(results []webResult) []outcome {

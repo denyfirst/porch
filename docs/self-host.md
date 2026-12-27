@@ -1076,11 +1076,20 @@ Its secret is made on the first run under your configuration directory:
 Addresses and single labels are refused, because no record can prove them; a
 host on a private address is checked with `-allow-private` under a proven
 domain. The exit status is the worst verdict: `0` strong, `1` weak, `2`
-insecure, `3` not completed. `-limits` prints what a check cannot establish.
+insecure, `3` not completed, `4` nothing graded. `-limits` prints what a check
+cannot establish.
+
+`-sarif FILE` also writes the findings to a file in SARIF 2.1.0, which GitHub's
+Security tab and other code scanning tools read. Each finding is there once,
+with its fix and the documents it follows: an error where it is insecure and a
+warning where it is weak. A tool that is given a new list closes every alert the
+list leaves out, so nothing is written for a check that did not finish or
+graded nothing. The file names what is weak, and is readable by you alone.
 
 ### Nothing is kept
 
-`porch-scan` writes nothing to disk but its own verification secret. A
+`porch-scan` writes nothing to disk but its own verification secret, and the
+findings to the file you name with `-sarif`. A
 report is printed, or written as JSON with `-json`, and kept only if you keep
 it. `porchd` keeps every report under **History**, sealed under its
 password; nothing this project writes keeps a result in the clear.

@@ -15,6 +15,7 @@ import (
 	"github.com/denyfirst/porch/internal/mailscan"
 	"github.com/denyfirst/porch/internal/mtasts"
 	"github.com/denyfirst/porch/internal/policy"
+	"github.com/denyfirst/porch/internal/sarif"
 	"github.com/denyfirst/porch/internal/verify"
 )
 
@@ -70,7 +71,7 @@ type mailResult struct {
 // private address is not a case an operator is asking about in either: both
 // exist so that senders on the public internet can reach them, so one only this
 // machine can reach is one no sender ever would.
-func runMail(ctx context.Context, scope *verify.Scope, domains []string, timeout time.Duration, resolver string, asJSON bool, selectors []dkim.Selector, heloName string) int {
+func runMail(ctx context.Context, scope *verify.Scope, domains []string, timeout time.Duration, resolver string, asJSON bool, selectors []dkim.Selector, heloName string, findings findingsFile) int {
 	scanner := mailScanner(timeout, selectors, heloName)
 	scanner.Verify = scope
 	if resolver != "" {
@@ -107,7 +108,15 @@ func runMail(ctx context.Context, scope *verify.Scope, domains []string, timeout
 		}
 	}
 
-	return exitCode(mailOutcomes(reports))
+	graded := make([]sarif.Report, 0, len(reports))
+	for _, r := range reports {
+		one := sarif.Report{Check: checkMail, Target: r.Domain}
+		if r.Result != nil {
+			one.Verdict, one.Body = r.Verdict, r.Result
+		}
+		graded = append(graded, one)
+	}
+	return findings.write(os.Stderr, graded, exitCode(mailOutcomes(reports)))
 }
 
 // printMail writes one domain's report.

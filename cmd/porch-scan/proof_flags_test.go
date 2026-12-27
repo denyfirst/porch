@@ -22,6 +22,7 @@ import (
 // the same reader as cmd/porchd's list.
 var everyCommandLineFlag = map[string]string{
 	"json":                     "the report as JSON",
+	"sarif":                    "also writes the findings of a finished check to a file",
 	"timeout":                  "the budget for one target",
 	"allow-private":            "permits private addresses; a name still has to be proven",
 	"check":                    "which check runs",
