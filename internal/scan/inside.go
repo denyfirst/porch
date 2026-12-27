@@ -39,7 +39,8 @@ type Inside struct {
 // in.Address on the port the prober asks, through in.Dial, and the prober
 // learns no other address for the name: nothing is asked of the machine's
 // resolver. Nothing is asked of anybody else either. The certificate
-// transparency logs, the revocation lists and responders, and public DNS
+// transparency logs, the revocation lists and responders, the certificate's
+// authority about renewing it, and public DNS
 // (which authorities may issue, the HTTPS record) would each learn a name on
 // the operator's network, so none is asked; nor are the services that should
 // not face the internet, which would be other ports on the host. The sources
@@ -83,6 +84,7 @@ func (s *Scanner) ScanInside(ctx context.Context, host, port string, in Inside) 
 	inner.Prober = &prober
 	inner.Logs = nil
 	inner.Responder = nil
+	inner.Renewal = nil
 	inner.Exposure = nil
 	inner.inside = &insideScan{}
 	if in.CA != nil {
@@ -103,8 +105,9 @@ func (s *Scanner) ScanInside(ctx context.Context, host, port string, in Inside) 
 		out.TLS.Notes = append(out.TLS.Notes,
 			policy.Observed(fmt.Sprintf("Checked from your network, at %s, inside %s.", address, in.Range)),
 			policy.Unsettled("From your network nothing is asked of anybody but the host: not the certificate "+
-				"transparency logs, the revocation lists or responders, nor public DNS for which authorities "+
-				"may issue or for the HTTPS record, so no name on your network leaves it."))
+				"transparency logs, the revocation lists or responders, the certificate's authority about "+
+				"renewing it, nor public DNS for which authorities may issue or for the HTTPS record, so no "+
+				"name on your network leaves it."))
 	}
 	return out, nil
 }

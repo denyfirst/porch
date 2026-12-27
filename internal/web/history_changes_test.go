@@ -151,12 +151,31 @@ func TestAnotherHostKeyIsSaidWhereTwoReportsAreCompared(t *testing.T) {
 	}
 	overview := body("overviewChanges")
 	for _, want := range []string{
-		`if (!changes.measured && !changes.keyMoved && !codeMoved) {`,
-		`!changes.pqMoved && !changes.keyMoved && !codeMoved) continue;`,
+		`const ungraded = changes.keyMoved || codeMoved || changes.overdue !== "";`,
+		`if (!changes.measured && !ungraded) {`,
+		`!changes.pqMoved && !ungraded) continue;`,
 	} {
 		if !strings.Contains(overview, want) {
 			t.Errorf("the Overview no longer says %s", want)
 		}
+	}
+}
+
+// A certificate that has become overdue for renewal is said where two reports
+// are compared, whether or not either was graded, once for each certificate.
+func TestACertificateOverdueForRenewalIsSaid(t *testing.T) {
+	source := script(t)
+	for _, want := range []string{
+		`if (!r || r.overdue !== true) return null;`,
+		`if (late && late.certificate !== (overdueOf(before) || {}).certificate) changes.overdue = late.by;`,
+		`"The certificate is overdue for renewal: its authority asked for it by " +`,
+	} {
+		if !strings.Contains(source, want) {
+			t.Errorf("the comparison no longer says %s", want)
+		}
+	}
+	if said, ret := strings.Index(source, "changes.overdue = late.by;"), strings.Index(source, "if (!changes.measured) return changes;"); said < 0 || ret < said {
+		t.Error("a certificate overdue for renewal is said only where both reports were graded")
 	}
 }
 

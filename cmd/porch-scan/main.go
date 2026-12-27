@@ -49,6 +49,7 @@ import (
 	"github.com/denyfirst/porch/internal/exposure"
 	"github.com/denyfirst/porch/internal/ocspquery"
 	"github.com/denyfirst/porch/internal/policy"
+	"github.com/denyfirst/porch/internal/renewal"
 	"github.com/denyfirst/porch/internal/scan"
 	"github.com/denyfirst/porch/internal/smtptls"
 	"github.com/denyfirst/porch/internal/tlsprobe"
@@ -129,6 +130,7 @@ func tlsScanner(timeout time.Duration, allowPrivate bool, resolver string) *scan
 	// every time; until 2026-10-10 each waited for a flag (N12, R3a).
 	scanner.Logs = certSpotter(timeout)
 	scanner.Responder = &ocspquery.Fetcher{Timeout: timeout}
+	scanner.Renewal = &renewal.Fetcher{}
 
 	// And whether the host answers on the ports of services that should
 	// never face the internet: a fixed list, one connection each, nothing
@@ -872,6 +874,7 @@ func printCertificate(w io.Writer, r result) {
 	}
 	for _, line := range []struct{ label, value, absent string }{
 		{"Revocation", r.RevocationLine, "not checked"},
+		{"Renewal", r.RenewalLine, "not asked"},
 		{"Issuance", issuance, "not read"},
 		{"Transparency", r.TransparencyLine, "not read"},
 		{"Logged", r.LoggedLine, "not searched: the public logs were not asked what else exists for this name"},

@@ -52,6 +52,7 @@ import (
 	"github.com/denyfirst/porch/internal/passivedns"
 	"github.com/denyfirst/porch/internal/policy"
 	"github.com/denyfirst/porch/internal/rdap"
+	"github.com/denyfirst/porch/internal/renewal"
 	"github.com/denyfirst/porch/internal/rpki"
 	"github.com/denyfirst/porch/internal/scan"
 	"github.com/denyfirst/porch/internal/smtptls"
@@ -1224,16 +1225,21 @@ func serviceScanner(roots *x509.CertPool, scope *verify.Scope, resolver string, 
 	// authority that issued a certificate from learning that its owner was
 	// looking at it, and left a revoked certificate reported as unknown.
 	//
+	// The same authority is asked when it wants the certificate renewed, where
+	// it is one that answers (internal/renewal).
+	//
 	// Whether the report names the addresses a certificate gives for checking
 	// its own revocation is decided elsewhere, in httpapi's operatorView.
 	if scope != nil {
 		scanner.Logs = certSpotter(timeout)
 		scanner.Responder = &ocspquery.Fetcher{Timeout: timeout}
+		scanner.Renewal = &renewal.Fetcher{}
 		scanner.Exposure = &exposure.Prober{}
 	}
 	if demo.Enabled {
 		scanner.Logs = demoMonitor(timeout)
 		scanner.Responder = &ocspquery.Fetcher{Timeout: timeout}
+		scanner.Renewal = &renewal.Fetcher{}
 		scanner.Exposure = &exposure.Prober{}
 	}
 

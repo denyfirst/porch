@@ -204,7 +204,9 @@
       <li><strong>The certificate authority</strong> of a certificate is
         asked for its revocation list, which covers thousands of certificates.
         Where the certificate names a responder, the authority is also asked
-        whether this certificate has been revoked.</li>
+        whether this certificate has been revoked. Let's Encrypt and Google
+        Trust Services are also asked when they want a certificate of theirs
+        renewed.</li>
       <li><strong>The domain's own name servers</strong> are
         asked for its proof record, reached from the root. The root and
         top-level servers learn only the domain, and all of them see this

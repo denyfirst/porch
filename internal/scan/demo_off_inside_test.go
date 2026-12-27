@@ -123,7 +123,7 @@ func (l askedLogs) Search(context.Context, string) ctsearch.Result {
 // is still being dialled is a data race, and CI's race detector found one
 // (2026-12-20).
 func outsideScanner(asked map[string]*atomic.Bool) *Scanner {
-	for _, name := range []string{"logs", "lists", "responders", "services", "dns", "prober's own dialer", "prober's own lookup"} {
+	for _, name := range []string{"logs", "lists", "responders", "renewal", "services", "dns", "prober's own dialer", "prober's own lookup"} {
 		asked[name] = &atomic.Bool{}
 	}
 	refuse := func(name string) func(context.Context, string, string) (net.Conn, error) {
@@ -144,6 +144,7 @@ func outsideScanner(asked map[string]*atomic.Bool) *Scanner {
 		Logs:       askedLogs{asked["logs"]},
 		Revocation: watchingFetcher(asked["lists"]),
 		Responder:  &ocspquery.Fetcher{Dial: refuse("responders"), Timeout: 2 * time.Second},
+		Renewal:    askedRenewal{asked: asked["renewal"]},
 		Exposure:   &exposure.Prober{Dial: refuse("services")},
 		Resolver:   &dnsclient.Client{Server: "192.0.2.53:53", Dial: refuse("dns")},
 		Verify:     &verify.Scope{},
@@ -219,6 +220,9 @@ func TestATLSCheckFromYourNetworkConnectsOnlyToTheAddressGiven(t *testing.T) {
 	}
 	if !strings.Contains(string(body), notAskedInside) {
 		t.Error("the report does not say why the revocation list was not asked")
+	}
+	if out.RenewalLine != notAskedInside || out.Renewal != nil {
+		t.Errorf("when to renew reads %q, %+v", out.RenewalLine, out.Renewal)
 	}
 }
 

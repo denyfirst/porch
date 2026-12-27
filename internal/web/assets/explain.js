@@ -116,6 +116,12 @@ const EXPLAIN = Object.freeze({
     "good": "A CRL address, or a stapled OCSP answer where the issuer still runs OCSP.",
     "src": ["RFC 6960", "https://www.rfc-editor.org/rfc/rfc6960"]
   },
+  "Renewal": {
+    "about": "When its authority asks for the next one",
+    "what": "The days in which the authority that issued the certificate asks for it to be renewed, read from its ACME service. An authority that has to revoke certificates moves this into the past first.",
+    "good": "A window that is still ahead, and a certificate replaced inside it.",
+    "src": ["RFC 9773", "https://www.rfc-editor.org/rfc/rfc9773"]
+  },
   "Issuance": {
     "about": "Who may issue certificates for this name",
     "what": "CAA records in DNS name the certificate authorities allowed to issue for the domain. Without them, any public authority may.",

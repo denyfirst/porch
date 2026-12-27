@@ -51,7 +51,8 @@ and the operator's own resolver, since each other question would name the
 host outside: SSH asks for a named host's fingerprints that resolver alone,
 the one already asked for its address, reached through `safedial.Inside` on
 port 53 over TCP, and asks nothing for a host given by its address; TLS asks neither the certificate transparency logs,
-the revocation lists and responders, nor public DNS for which authorities
+the revocation lists and responders, the certificate's authority about
+renewing it, nor public DNS for which authorities
 may issue or for the HTTPS record, nor this machine's resolver, nor does it
 connect to any other port on the host; Reach follows a redirect only on the
 same name, and asks neither the other form of the name, its IPv6
@@ -992,7 +993,8 @@ name a report of its SSH server is kept about and off until it is turned on,
 since each check of it is lines in that server's log. A host key no kept
 report about the server has shown is counted as one thing to look at, though
 no rule grades it, and so is each host with code in the page that no kept
-report has listed there. The page links to the guide, which says each message word for word. A Telegram bot is reached at
+report has listed there, and a certificate its authority asked to have renewed
+by a time that has gone by, once for each. The page links to the guide, which says each message word for word. A Telegram bot is reached at
 api.telegram.org on 443, through safedial, with no redirect followed and no
 error passed on, since the bot's token is part of the address. A mail server
 is reached on 465 with TLS, or on 587 with STARTTLS, whose certificate is
@@ -1469,9 +1471,18 @@ installation keeps no days and counts no visits.
 
 ### R3a — The authority is asked about a certificate only for a name the scan may reach, and the claim about revocation is made where the answer is known
 
-*Enforced in:* `policy.GradeStapling`, in the notes
+*Enforced in:* `policy.GradeStapling`, in the notes;
+`internal/scan.Scanner.askRenewal`, which asks when to renew only about a
+certificate a public root vouches for, and `internal/renewal`, which asks a
+fixed list of authorities and nobody an answer names
 
 *Guarded by:* `TestNoAuthorityIsAskedOnAnyStapleOutcome`,
+`TestTheAuthorityIsAskedWhenToRenewWhatItVouchesFor`,
+`TestTheAuthorityIsAskedWhereItSaysItAnswers`,
+`TestAnAnswerThatIsNoWindowIsNotOne`,
+`TestNobodyIsAskedWhereThereIsNothingToAsk`,
+`TestTheServicesAreReachedThroughTheGuard`,
+`TestACertificateOverdueForRenewalIsSomethingToLookAt`,
 `TestThisPackageClaimsNothingAboutRevocation`,
 `TestEveryScanAsksTheMonitorAndTheAuthority`,
 `TestWhatAServiceAsksBeyondTheHandshake`,

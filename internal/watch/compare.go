@@ -43,13 +43,20 @@ type reading struct {
 	// that a script of the page names.
 	pageRead bool
 	code     []string
+
+	// overdue is a certificate its authority asked to have renewed by a time
+	// that has gone by: which certificate, and where the authority says why.
+	overdue string
 }
 
 // shown is what a report shows that Watch asks every kept report about, and
-// whether it was in a position to show it: an SSH server's key, and the hosts
-// with code in the page. A thing not looked for has not been absent (R4).
+// whether it was in a position to show it: an SSH server's key, the hosts with
+// code in the page, and a certificate overdue for renewal. A thing not looked
+// for has not been absent (R4).
 func (r reading) shown(check string) ([]string, bool) {
 	switch check {
+	case "tls":
+		return []string{r.overdue}, r.overdue != ""
 	case SSH:
 		return []string{r.hostKey}, r.hostKey != ""
 	case "web":
@@ -89,6 +96,7 @@ func read(report []byte) reading {
 		}
 		r.logsRead, r.logged, r.unseen = logs(top)
 		r.pageRead, r.code = codeInPage(top)
+		r.overdue = overdue(top)
 	}
 	walk(doc, 0, r.keys)
 	return r
@@ -124,6 +132,29 @@ func codeInPage(top map[string]any) (bool, []string) {
 		}
 	}
 	return true, out
+}
+
+// overdue is the certificate of a Transport report whose authority asked for
+// it to be renewed by a time that has gone by, and empty for any other.
+//
+// The certificate and the authority's reason, and not the date: an authority
+// about to revoke moves the date to an hour before each question, so the date
+// is another one every day and the matter is not. A reason given where there
+// was none is news about the same certificate.
+func overdue(top map[string]any) string {
+	renewal, _ := top["renewal"].(map[string]any)
+	if late, _ := renewal["overdue"].(bool); !late {
+		return ""
+	}
+	why, _ := renewal["explanation"].(string)
+	certificate, _ := top["certificate"].(map[string]any)
+	chain, _ := certificate["chain"].([]any)
+	if len(chain) == 0 {
+		return ""
+	}
+	leaf, _ := chain[0].(map[string]any)
+	fingerprint, _ := leaf["fingerprintSha256"].(string)
+	return fingerprint + " " + why
 }
 
 // hostKey is the key an SSH report read, as "type fingerprint".
@@ -266,8 +297,9 @@ func walk(node any, depth int, keys map[string]bool) {
 //     that stops offering it says nothing either, and the recordings made
 //     from then on are the ones a quantum computer can open.
 //
-// An SSH server's host key and the hosts with code in a page are compared
-// apart, with every report kept about the name and not the last one alone
+// An SSH server's host key, the hosts with code in a page and a certificate
+// overdue for renewal are compared apart, with every report kept about the
+// name and not the last one alone
 // (Service.newToHistory).
 //
 // A finding that went away is not something to look at, and nor is a key
