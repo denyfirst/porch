@@ -203,8 +203,29 @@ func printMail(w io.Writer, r mailResult) {
 
 		printMailPath(w, f)
 	}
+	printMailLock(w, r.Lock, r.Domain)
 
 	printNotes(w, r.Notes, mailMethodPage)
+}
+
+// printMailLock writes the three records of a domain that sends no mail, and
+// which of them are there, where the report has them. The words are
+// internal/policy's, as the page's are (R16).
+func printMailLock(w io.Writer, lock *policy.MailLock, domain string) {
+	if lock == nil {
+		return
+	}
+	fmt.Fprintf(w, "\n  %s\n    %s\n", policy.MailLockLabel, wrap(lock.Line, 72, "    "))
+	for _, r := range lock.Records {
+		state := "missing"
+		if r.Published {
+			state = "there"
+		}
+		fmt.Fprintf(w, "    %-8s %-8s %s\n", r.Kind, state, r.Says)
+		if !r.Published {
+			fmt.Fprintf(w, "      %s\n", strings.ReplaceAll(r.Example.Text, "{domain}", domain))
+		}
+	}
 }
 
 // printRecord prints a record as the zone publishes it, under the row this

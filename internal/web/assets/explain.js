@@ -264,6 +264,12 @@ const EXPLAIN = Object.freeze({
     "good": "Secure; HttpOnly; SameSite=Lax or Strict",
     "src": ["RFC 6265", "https://www.rfc-editor.org/rfc/rfc6265"]
   },
+  "If this domain sends no mail": {
+    "about": "Three records that close it to impostors",
+    "what": "A name nobody sends mail from can still be put on somebody else's mail. Three records say it takes none (null MX), nobody sends for it (SPF) and the rest is to be refused (DMARC). Shown only where nothing published says the domain uses mail.",
+    "good": "All three published, on a domain that uses no mail. A name that is an alias (CNAME) can hold none of them; the name it points at can.",
+    "src": ["RFC 7505", "https://www.rfc-editor.org/rfc/rfc7505"]
+  },
   "Who else is on the page": {
     "about": "Whose code and files the page loads",
     "what": "Every host other than the page's own that its markup loads from, and each known service its own scripts name. Whose a host is comes from a list Porch carries; nobody is asked. Each one learns the address of every visitor, and one whose script runs here can do whatever the page can.",

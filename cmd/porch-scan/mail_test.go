@@ -678,3 +678,49 @@ func TestDiscardedDuplicatesAreSaidOnTheRow(t *testing.T) {
 		}
 	}
 }
+
+// The lock of a domain that sends no mail is drawn in both faces from the
+// same words: which records are there, and the ones that are not, whole, with
+// the domain in them. A report without a lock draws none.
+func TestTheMailLockIsDrawnInBothFaces(t *testing.T) {
+	r := mailSample()
+	facts := policy.MailFacts{MXRead: true, NullMX: true}
+	r.Lock = policy.LockForNoMail(facts)
+	text := mailReport(t, r)
+	for _, want := range []string{
+		policy.MailLockLabel,
+		"Null MX  there    No server takes mail for it.",
+		"SPF      missing  No server sends mail for it.",
+		`example.test.  3600  IN  TXT  "v=spf1 -all"`,
+		`_dmarc.example.test.  3600  IN  TXT  "v=DMARC1; p=reject"`,
+		"If it does send mail, do not",
+	} {
+		if !strings.Contains(strings.Join(strings.Fields(text), " "), strings.Join(strings.Fields(want), " ")) {
+			t.Errorf("the terminal does not say %q:\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "MX  0 .") {
+		t.Error("a record that is there is offered again")
+	}
+	if strings.Contains(mailReport(t, mailSample()), policy.MailLockLabel) {
+		t.Error("a domain that uses mail is offered the lock")
+	}
+
+	page, err := os.ReadFile("../../internal/web/assets/app.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`frag.appendChild(mailLock(data.lock, data.domain));`,
+		`sectionTitle("` + policy.MailLockLabel + `")`,
+		`el("p", "section-note", lock.line)`,
+		`el("span", "mail-lock-kind", r.kind)`,
+		`r.published === true ? "Published" : "Missing"`,
+		`el("p", "mail-lock-says", r.says)`,
+		`if (r.published !== true) item.appendChild(fixExample(r.example, domain));`,
+	} {
+		if !strings.Contains(string(page), want) {
+			t.Errorf("the page does not carry %s, so the two faces disagree", want)
+		}
+	}
+}

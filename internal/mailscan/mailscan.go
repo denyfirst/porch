@@ -318,6 +318,10 @@ type Result struct {
 	// verdict against the evidence rather than taking it on trust.
 	Observed *policy.MailFacts `json:"observed,omitempty"`
 
+	// Lock is the three records of a domain that sends no mail, where nothing
+	// published says this one does. Nil otherwise.
+	Lock *policy.MailLock `json:"lock,omitempty"`
+
 	Duration time.Duration `json:"duration"`
 }
 
@@ -388,6 +392,7 @@ func (s *Scanner) Scan(ctx context.Context, domain string) (*Result, error) {
 		Withheld:   graded.Withheld,
 		Unanswered: graded.Unanswered,
 		Observed:   &facts,
+		Lock:       policy.LockForNoMail(facts),
 		Duration:   s.now().Sub(started),
 	}, nil
 }
@@ -405,6 +410,7 @@ func (s *Scanner) readSPF(ctx context.Context, r Resolver, domain string, facts 
 	facts.SPFUnreadIncludes = got.Unread
 	facts.SPFVoidLimit = got.VoidLimit
 	facts.SPFUsesPTR = got.UsesPTR
+	facts.SPFNobody = got.Nobody
 	facts.SPFIncludes = got.Includes
 	facts.SPFVoidNames = got.VoidNames
 	facts.SPFUnreadNames = got.UnreadNames

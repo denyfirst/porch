@@ -1934,7 +1934,34 @@ function buildMail(data) {
 
   const frag = document.createDocumentFragment();
   frag.appendChild(zone(data.observed));
+  frag.appendChild(mailLock(data.lock, data.domain));
   frag.appendChild(notes(data.notes, verdict, CHECKS.mail.methodPage));
+  return frag;
+}
+
+// mailLock draws the three records of a domain that sends no mail, where
+// nothing published says this one does: which are there, and the ones that are
+// not, ready to publish. The words are the server's (internal/policy.
+// LockForNoMail), so the terminal says the same (R16). A report without them
+// draws nothing: the domain uses mail, or that was not established.
+function mailLock(lock, domain) {
+  const frag = document.createDocumentFragment();
+  if (!lock || typeof lock.line !== "string" || !Array.isArray(lock.records)) return frag;
+  frag.appendChild(sectionTitle("If this domain sends no mail"));
+  frag.appendChild(el("p", "section-note", lock.line));
+  const list = el("ul", "mail-lock");
+  for (const r of lock.records) {
+    if (!r || !r.example) continue;
+    const item = el("li", "mail-lock-record");
+    const head = el("p", "mail-lock-head");
+    head.appendChild(el("span", "mail-lock-kind", r.kind));
+    head.appendChild(el("span", "mail-lock-state", r.published === true ? "Published" : "Missing"));
+    item.appendChild(head);
+    item.appendChild(el("p", "mail-lock-says", r.says));
+    if (r.published !== true) item.appendChild(fixExample(r.example, domain));
+    list.appendChild(item);
+  }
+  frag.appendChild(list);
   return frag;
 }
 
@@ -2902,29 +2929,35 @@ function reportFix(fix, target) {
   box.appendChild(el("summary", "report-fix-title", "How to fix"));
   box.appendChild(el("p", "report-fix-steps", fixFill(fix.steps, target)));
   for (const example of Array.isArray(fix.examples) ? fix.examples : []) {
-    const wrap = el("div", "report-fix-example");
-    const head = el("div", "report-fix-head");
-    head.appendChild(el("span", "report-fix-for", example.for || ""));
-    const select = el("button", "report-fix-select", "Select");
-    select.type = "button";
-    head.appendChild(select);
-    wrap.appendChild(head);
-    const pre = el("pre", "report-fix-text");
-    const code = el("code", null, fixFill(example.text, target));
-    pre.appendChild(code);
-    wrap.appendChild(pre);
-    select.addEventListener("click", () => {
-      const range = document.createRange();
-      range.selectNodeContents(code);
-      const selection = window.getSelection();
-      selection.removeAllRanges();
-      selection.addRange(range);
-      select.textContent = "Selected";
-      setTimeout(() => { select.textContent = "Select"; }, 1500);
-    });
-    box.appendChild(wrap);
+    box.appendChild(fixExample(example, target));
   }
   return box;
+}
+
+// fixExample is one piece of configuration or one record, with the domain
+// filled in, and a button that selects all of it.
+function fixExample(example, target) {
+  const wrap = el("div", "report-fix-example");
+  const head = el("div", "report-fix-head");
+  head.appendChild(el("span", "report-fix-for", example.for || ""));
+  const select = el("button", "report-fix-select", "Select");
+  select.type = "button";
+  head.appendChild(select);
+  wrap.appendChild(head);
+  const pre = el("pre", "report-fix-text");
+  const code = el("code", null, fixFill(example.text, target));
+  pre.appendChild(code);
+  wrap.appendChild(pre);
+  select.addEventListener("click", () => {
+    const range = document.createRange();
+    range.selectNodeContents(code);
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    select.textContent = "Selected";
+    setTimeout(() => { select.textContent = "Select"; }, 1500);
+  });
+  return wrap;
 }
 
 function reportFrame(container, target, names, chosen, opts) {

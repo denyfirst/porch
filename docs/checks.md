@@ -260,6 +260,16 @@ choice of MTA-STS or DANE are observed, not graded, and so are the other
 mechanisms a server offers before encryption, such as CRAM-MD5 or SCRAM, which
 send no password as written.
 
+**Offers, for a domain that sends no mail,** the three records that say so: a
+null MX (RFC 7505), an SPF record that lets nobody send and a DMARC policy of
+`p=reject`, each marked as there or missing, and the missing ones ready to
+publish. Without them a name nobody uses can be put on anybody's mail. They
+refuse all mail in the domain's name, so they are offered only where nothing
+published says it uses any: no mail server, no server SPF lets send, no signing
+key at the selectors asked, and an answer to each of those questions. Whether the
+domain sends mail is not something DNS says, and the report says so. Not graded:
+what is missing is graded by the rules above.
+
 Many mail servers refuse an address with no reverse DNS name. Give yours one
 and pass it with `-helo`. A blocked outbound port 25 is reported as such.
 

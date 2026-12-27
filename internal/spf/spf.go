@@ -128,6 +128,10 @@ type Facts struct {
 	// outcome as publishing nothing.
 	All Qualifier
 
+	// Nobody is true when the record lets no server send: it ends in -all and
+	// holds nothing that could match one.
+	Nobody bool
+
 	// Lookups is how many DNS-resolving terms a receiver would evaluate,
 	// counted across every include and redirect the policy pulls in.
 	Lookups int
@@ -210,6 +214,7 @@ func Check(ctx context.Context, r Resolver, domain string) Facts {
 	// this package returns can act on a display whoever reads it next. The
 	// walk below reads the record itself, not this copy.
 	facts.Raw = display.Mark(record)
+	facts.Nobody = nobody(record)
 	w.evaluate(ctx, domain, record, 0, &facts)
 
 	facts.LookupLimit = facts.Lookups > maxLookups
@@ -264,6 +269,23 @@ func (w *walk) recordFor(ctx context.Context, domain string) (string, Facts) {
 		// A caller grades that; this says what is there.
 		return "", out
 	}
+}
+
+// nobody reports whether a record lets no server send: the first mechanism in
+// it is -all, which matches every sender and refuses it, so a receiver reads
+// nothing after it (RFC 7208, 5.1). A modifier such as exp= is no mechanism
+// and lets nobody in.
+func nobody(record string) bool {
+	for i, term := range strings.Fields(record) {
+		if i == 0 {
+			continue
+		}
+		if name, _, ok := strings.Cut(term, "="); ok && !strings.ContainsAny(name, ":/") {
+			continue
+		}
+		return strings.EqualFold(term, "-all")
+	}
+	return false
 }
 
 // evaluate walks one record, counting what a receiver would have to resolve.
