@@ -106,3 +106,117 @@ func TestTheFindingForBothRetiredVersionsIsNotCompared(t *testing.T) {
 		t.Error("the finding is passed over only after it was counted")
 	}
 }
+
+// An SSH server's host key is its identity, and no rule grades it changing,
+// so the comparison says it: the key of each report, wherever both read one,
+// before the findings and whether or not either was graded. A key one of the
+// two did not read is no key, and not another one (R4). The Overview lists a
+// name whose key changed though nothing else did.
+func TestAnotherHostKeyIsSaidWhereTwoReportsAreCompared(t *testing.T) {
+	source := script(t)
+	body := func(name string) string {
+		i := strings.Index(source, "function "+name+"(")
+		if i < 0 {
+			t.Fatalf("app.js has no %s", name)
+		}
+		rest := source[i:]
+		return rest[:strings.Index(rest, "\n}\n")]
+	}
+	key := body("hostKeyOf")
+	for _, want := range []string{
+		`startsWith("porch-ssh-")) return "";`,
+		`return key && key.type && key.fingerprint ? key.type + " " + key.fingerprint : "";`,
+	} {
+		if !strings.Contains(key, want) {
+			t.Errorf("hostKeyOf no longer says %s", want)
+		}
+	}
+	changes := body("reportChanges")
+	moved := strings.Index(changes, `changes.keyMoved = changes.keyNow !== "" && changes.keyBefore !== "" && changes.keyNow !== changes.keyBefore;`)
+	if ret := strings.Index(changes, "if (!changes.measured) return changes;"); moved < 0 || ret < moved {
+		t.Error("the host keys are compared only where both reports were graded, or are not compared")
+	}
+	block := body("changesBlock")
+	said := strings.Index(block, `if (changes.keyMoved) {`)
+	if ret := strings.Index(block, "if (!changes.measured) {"); said < 0 || ret < said {
+		t.Error("another host key is said only where both reports were graded, or is not said")
+	}
+	for _, want := range []string{
+		`"The host key is another one: " + changes.keyBefore + " then, " +`,
+		`"that only claims to be yours. If nobody changed it, find out why before anybody signs in over SSH."`,
+	} {
+		if !strings.Contains(block, want) {
+			t.Errorf("the comparison no longer says %s", want)
+		}
+	}
+	overview := body("overviewChanges")
+	for _, want := range []string{
+		`const ungraded = changes.keyMoved || codeMoved || changes.overdue !== "";`,
+		`if (!changes.measured && !ungraded) {`,
+		`!changes.pqMoved && !ungraded) continue;`,
+	} {
+		if !strings.Contains(overview, want) {
+			t.Errorf("the Overview no longer says %s", want)
+		}
+	}
+}
+
+// A certificate that has become overdue for renewal is said where two reports
+// are compared, whether or not either was graded, once for each certificate.
+func TestACertificateOverdueForRenewalIsSaid(t *testing.T) {
+	source := script(t)
+	for _, want := range []string{
+		`if (!r || r.overdue !== true) return null;`,
+		`if (late && late.certificate !== (overdueOf(before) || {}).certificate) changes.overdue = late.by;`,
+		`"The certificate is overdue for renewal: its authority asked for it by " +`,
+	} {
+		if !strings.Contains(source, want) {
+			t.Errorf("the comparison no longer says %s", want)
+		}
+	}
+	if said, ret := strings.Index(source, "changes.overdue = late.by;"), strings.Index(source, "if (!changes.measured) return changes;"); said < 0 || ret < said {
+		t.Error("a certificate overdue for renewal is said only where both reports were graded")
+	}
+}
+
+// Code that appeared in the page since the report before is said by the host
+// it is from, and so is code that went, though no rule grades either: only
+// where both reports list who else is on the page whole, since a page read in
+// part does not say what is not on it (R4).
+func TestCodeThatAppearedInThePageIsSaid(t *testing.T) {
+	source := script(t)
+	body := func(name string) string {
+		i := strings.Index(source, "function "+name+"(")
+		if i < 0 {
+			t.Fatalf("app.js has no %s", name)
+		}
+		rest := source[i:]
+		return rest[:strings.Index(rest, "\n}\n")]
+	}
+	for name, wants := range map[string][]string{
+		"codeInPage": {
+			`if (!e || e.read !== true || e.partial === true) return null;`,
+			`.filter((h) => h && h.code === true)`,
+		},
+		"reportChanges": {
+			`if (codeNow && codeBefore) {`,
+			`changes.codeAppeared = codeNow.filter((h) => !codeBefore.includes(h));`,
+			`changes.codeGone = codeBefore.filter((h) => !codeNow.includes(h));`,
+		},
+		"changesBlock": {
+			`"Code from " + changes.codeAppeared.join(", ") + " is in the page now, and was not then. " +`,
+			`"If nobody put it there, somebody else can change the page."`,
+			`"Code from " + changes.codeGone.join(", ") + " was in the page then, and is not now."`,
+		},
+		"overviewChanges": {
+			`const codeMoved = changes.codeAppeared.length > 0 || changes.codeGone.length > 0;`,
+		},
+	} {
+		text := body(name)
+		for _, want := range wants {
+			if !strings.Contains(text, want) {
+				t.Errorf("%s no longer says %s", name, want)
+			}
+		}
+	}
+}

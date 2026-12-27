@@ -18,11 +18,12 @@ privacy team. Try it on our own domain at
 | Check | What it reads |
 |---|---|
 | TLS | every protocol version, the cipher suites actually accepted, the certificate chain, revocation, certificate transparency, CAA |
-| Web | HTTPS redirects, HSTS, cookies, security headers, mixed content |
-| Mail | SPF, DKIM, DMARC, MTA-STS, TLS-RPT, DANE, STARTTLS on the mail servers |
+| Web | HTTPS redirects, HSTS, cookies, security headers, mixed content, whose code runs in the page |
+| Mail | SPF, DKIM, DMARC, MTA-STS, TLS-RPT, DANE, STARTTLS on the mail servers, the ports mail programs use |
 | DNS | name servers, delegation, DNSSEC, zone transfers |
 | SSH | key exchanges, host key, ciphers and MACs, SSHFP, before any login |
 | Names | the names under a domain, from certificate logs and DNS |
+| Lookalikes | names that pass for yours, who holds them, and which can take mail |
 
 Every finding links the RFC or guideline it rests on, and every report says
 what it could not measure. [`docs/checks.md`](docs/checks.md) lists every

@@ -29,6 +29,7 @@ import (
 	"github.com/denyfirst/porch/internal/leaks"
 	"github.com/denyfirst/porch/internal/markup"
 	"github.com/denyfirst/porch/internal/policy"
+	"github.com/denyfirst/porch/internal/services"
 	"github.com/denyfirst/porch/internal/verify"
 	"github.com/denyfirst/porch/internal/webprobe"
 )
@@ -150,6 +151,12 @@ type Result struct {
 	// set and what the page pulls in. None of it is graded — no document
 	// requires most of it (R21) — and all of it is measured on every scan.
 	Declared []policy.Declaration `json:"declared,omitempty"`
+
+	// Elsewhere is who else is on the page a visitor lands on: every host
+	// that is not the page's own and gives it something, whose it is where
+	// that is known, and what that lets it do. Nil where no page answered
+	// over TLS, and in a report from before it was read.
+	Elsewhere *policy.Elsewhere `json:"elsewhere,omitempty"`
 
 	// Observed is what the probe saw, kept so that a reader can check a
 	// verdict against the evidence rather than taking it on trust.
@@ -459,6 +466,9 @@ func GradeAt(observed *webprobe.Report, now time.Time) *Result {
 	// report of one that declares nothing.
 	out.Declared = policy.Declarations(headerSet, contentSet, cookieSet, securityTxtFacts(observed),
 		ipv6Facts(observed), counterpartFacts(observed), now)
+	if headerSet.Answered {
+		out.Elsewhere = policy.WhoElse(contentSet)
+	}
 
 	// Worst case across the checks, for the reason it is worst case within
 	// one: a site reached in the clear is reached in the clear however sound
@@ -771,6 +781,7 @@ func contentFacts(c *webprobe.Chain) policy.ContentFacts {
 		out.Truncated = h.Markup.Truncated
 		out.Incomplete = h.Markup.Incomplete
 		out.MoreThanListed = h.Markup.MoreThanListed
+		out.Others = others(h.Markup)
 
 		for _, r := range h.Markup.References {
 			// Plaintext first, in every case. A form posting to another origin
@@ -805,6 +816,26 @@ func contentFacts(c *webprobe.Chain) policy.ContentFacts {
 		return out
 	}
 
+	return out
+}
+
+// others is every thing the page gets from a host that is not its own, with
+// who is behind the host where that is known. What a browser refuses to load
+// is left out: the mixed-content finding names it, and it is not on the page.
+func others(m *markup.Facts) []policy.OtherHost {
+	var out []policy.OtherHost
+	add := func(host, kind string, integrity bool) {
+		s, _ := services.Of(host)
+		out = append(out, policy.OtherHost{Host: host, Service: s.Name, Purpose: s.Purpose, Kind: kind, Integrity: integrity})
+	}
+	for _, r := range m.References {
+		if r.ThirdParty && !r.Blocking {
+			add(r.Host, string(r.Kind), r.Integrity)
+		}
+	}
+	for _, host := range m.Named {
+		add(host, policy.NamedInScript, false)
+	}
 	return out
 }
 

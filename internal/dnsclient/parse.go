@@ -22,7 +22,7 @@ import (
 // A reply that fails them was written by something that did not see the query,
 // and reading its contents at all would be reading an attacker's answer.
 func parseReply(raw []byte, id uint16, question []byte, qtype uint16) (reply, error) {
-	return parseReplyWith(raw, id, question, qtype, false)
+	return parseReplyWith(classIN, raw, id, question, qtype, false)
 }
 
 // parseReferral reads a reply and, beyond the answer section, the NS records
@@ -40,10 +40,10 @@ func parseReply(raw []byte, id uint16, question []byte, qtype uint16) (reply, er
 // everywhere else: a stray record there would otherwise cost a caller the
 // answer it did get.
 func parseReferral(raw []byte, id uint16, question []byte, qtype uint16) (reply, error) {
-	return parseReplyWith(raw, id, question, qtype, true)
+	return parseReplyWith(classIN, raw, id, question, qtype, true)
 }
 
-func parseReplyWith(raw []byte, id uint16, question []byte, qtype uint16, authority bool) (reply, error) {
+func parseReplyWith(class uint16, raw []byte, id uint16, question []byte, qtype uint16, authority bool) (reply, error) {
 	if len(raw) < headerLen {
 		return reply{}, errors.New("dnsclient: the reply is shorter than a header")
 	}
@@ -80,7 +80,7 @@ func parseReplyWith(raw []byte, id uint16, question []byte, qtype uint16, author
 	wantQuestion := make([]byte, 0, len(question)+4)
 	wantQuestion = append(wantQuestion, question...)
 	wantQuestion = binary.BigEndian.AppendUint16(wantQuestion, qtype)
-	wantQuestion = binary.BigEndian.AppendUint16(wantQuestion, classIN)
+	wantQuestion = binary.BigEndian.AppendUint16(wantQuestion, class)
 
 	end := headerLen + len(wantQuestion)
 	if len(raw) < end || !bytes.Equal(raw[headerLen:end], wantQuestion) {
@@ -126,6 +126,7 @@ func parseReplyWith(raw []byte, id uint16, question []byte, qtype uint16, author
 	out.mx = found.mx
 	out.tlsa = found.tlsa
 	out.sshfp = found.sshfp
+	out.srv = found.srv
 	out.https = found.https
 	out.addresses = found.addresses
 	out.ns = found.ns
@@ -305,6 +306,12 @@ func parseAnswers(raw []byte, offset, count int, qtype uint16, wantName []byte) 
 				return answerSet{}, 0, err
 			}
 			out.tlsa = append(out.tlsa, record)
+		case TypeSRV:
+			record, err := parseSRV(raw, rdata, rdataAt)
+			if err != nil {
+				return answerSet{}, 0, err
+			}
+			out.srv = append(out.srv, record)
 		case TypeSSHFP:
 			record, err := parseSSHFP(rdata)
 			if err != nil {
@@ -400,6 +407,7 @@ type answerSet struct {
 	mx    []MX
 	tlsa  []TLSA
 	sshfp []SSHFP
+	srv   []SRV
 	https []HTTPS
 
 	// What a zone publishes about itself: the addresses a name resolves to,
@@ -627,6 +635,25 @@ func parseMX(raw, rdata []byte, rdataAt int) (MX, error) {
 	return MX{
 		Preference: binary.BigEndian.Uint16(rdata[0:2]),
 		Host:       nameText(host),
+	}, nil
+}
+
+// parseSRV reads one service record: three numbers and a name. RFC 2782 says
+// the name is not compressed, and it is read as one that may be, since a
+// server that compressed it all the same has still said where the service is.
+func parseSRV(raw, rdata []byte, rdataAt int) (SRV, error) {
+	if len(rdata) < 7 {
+		return SRV{}, errors.New("dnsclient: an SRV record is shorter than its own header")
+	}
+	host, _, err := readName(raw, rdataAt+6)
+	if err != nil {
+		return SRV{}, err
+	}
+	return SRV{
+		Priority: binary.BigEndian.Uint16(rdata[0:2]),
+		Weight:   binary.BigEndian.Uint16(rdata[2:4]),
+		Port:     binary.BigEndian.Uint16(rdata[4:6]),
+		Host:     nameText(host),
 	}, nil
 }
 

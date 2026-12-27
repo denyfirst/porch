@@ -81,65 +81,7 @@ func (s *Server) handleNames(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), s.limits.RequestTimeout)
 	defer cancel()
 
-	// What decides this is whether anybody else can reach this installation,
-	// not whether verification happens to be configured.
-	//
-	// The first version asked the second question and refused wherever the
-	// answer was no, which put the same operator in two places at once: the
-	// command line produced an inventory of their own estate immediately, and
-	// a copy of porchd on the same laptop, reachable by nobody, refused until
-	// they published a DNS record to prove to themselves that they owned their
-	// own domain. That is friction bought with no safety, and friction bought
-	// with no safety is how a rule gets turned off entirely.
-	//
-	// So a service nobody else can reach was the command line with a browser in
-	// front of it, and the command line did not ask for proof (A30, N12). Since
-	// 2026-09-29 both do: porchd does not start without a scope, and the
-	// command line proves every target before it checks one, so the last case
-	// below is reached only by a Server built with no Verify — a test, or a
-	// program that embeds this package — and it refuses everybody. Loopback
-	// stopped counting as the operator on 2026-10-11.
-	// A service anybody else can reach is the case the rule is for: what this
-	// produces is the shape of an estate, the scanned party cannot see it
-	// happen, and answering it for strangers would make this an anonymous
-	// reconnaissance endpoint with the project's name on it.
-	scope := s.scanner.Verify
-	switch {
-	case demo.Enabled:
-		// A boundary compiled into the binary is a stronger answer to the same
-		// question than proof of control is, and it has already been applied
-		// above: the target is a host this project owns, whoever asked. Asking
-		// a visitor to prove control of our domain would be asking them to
-		// prove something that is not theirs and is not in question.
-
-	case scope != nil:
-		// Verification configured is an operator opting into enforcement, and
-		// it is then enforced wherever the service listens — exactly as it is
-		// for every check.
-		switch _, err := scope.CoversSigned(ctx, t.host, verify.AnyPort); {
-		case err == nil:
-		case errors.Is(err, verify.ErrNotVerified):
-			s.refuse(w, http.StatusForbidden, "proof_required",
-				"Publish the proof record for this domain first. An inventory is only "+
-					"produced for domains this installation has been shown control of.")
-			return
-		case errors.Is(err, dnsclient.ErrNoRootReached):
-			s.refuse(w, http.StatusBadGateway, "no_network", noRootReached)
-			return
-		default:
-			// The lookup failed, which is not the domain being unverified.
-			// Telling somebody to publish a record they have already published
-			// would send them to the wrong place.
-			s.refuse(w, http.StatusBadGateway, "scan_failed",
-				"The proof record could not be looked up. If this lasts, this installation may not reach the internet: see Network in docs/self-host.md.")
-			return
-		}
-
-	default:
-		s.refuse(w, http.StatusForbidden, "proof_required",
-			"An inventory of a domain's names is only produced for domains this "+
-				"installation has been shown control of, and this installation has no "+
-				"verification configured. Add -verification-secret-file.")
+	if !s.proven(ctx, w, t.host, "An inventory is only produced") {
 		return
 	}
 
@@ -245,6 +187,74 @@ func (s *Server) handleNames(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusOK, found)
+}
+
+// proven says whether this installation has been shown control of a domain, and
+// refuses the request where it has not. only is what is done for such a domain
+// alone, as the refusal begins it.
+func (s *Server) proven(ctx context.Context, w http.ResponseWriter, host, only string) bool {
+	// What decides this is whether anybody else can reach this installation,
+	// not whether verification happens to be configured.
+	//
+	// The first version asked the second question and refused wherever the
+	// answer was no, which put the same operator in two places at once: the
+	// command line produced an inventory of their own estate immediately, and
+	// a copy of porchd on the same laptop, reachable by nobody, refused until
+	// they published a DNS record to prove to themselves that they owned their
+	// own domain. That is friction bought with no safety, and friction bought
+	// with no safety is how a rule gets turned off entirely.
+	//
+	// So a service nobody else can reach was the command line with a browser in
+	// front of it, and the command line did not ask for proof (A30, N12). Since
+	// 2026-09-29 both do: porchd does not start without a scope, and the
+	// command line proves every target before it checks one, so the last case
+	// below is reached only by a Server built with no Verify — a test, or a
+	// program that embeds this package — and it refuses everybody. Loopback
+	// stopped counting as the operator on 2026-10-11.
+	// A service anybody else can reach is the case the rule is for: what this
+	// produces is the shape of an estate, the scanned party cannot see it
+	// happen, and answering it for strangers would make this an anonymous
+	// reconnaissance endpoint with the project's name on it.
+	scope := s.scanner.Verify
+	switch {
+	case demo.Enabled:
+		// A boundary compiled into the binary is a stronger answer to the same
+		// question than proof of control is, and it has already been applied
+		// above: the target is a host this project owns, whoever asked. Asking
+		// a visitor to prove control of our domain would be asking them to
+		// prove something that is not theirs and is not in question.
+
+	case scope != nil:
+		// Verification configured is an operator opting into enforcement, and
+		// it is then enforced wherever the service listens — exactly as it is
+		// for every check.
+		switch _, err := scope.CoversSigned(ctx, host, verify.AnyPort); {
+		case err == nil:
+		case errors.Is(err, verify.ErrNotVerified):
+			s.refuse(w, http.StatusForbidden, "proof_required",
+				"Publish the proof record for this domain first. "+only+
+					" for domains this installation has been shown control of.")
+			return false
+		case errors.Is(err, dnsclient.ErrNoRootReached):
+			s.refuse(w, http.StatusBadGateway, "no_network", noRootReached)
+			return false
+		default:
+			// The lookup failed, which is not the domain being unverified.
+			// Telling somebody to publish a record they have already published
+			// would send them to the wrong place.
+			s.refuse(w, http.StatusBadGateway, "scan_failed",
+				"The proof record could not be looked up. If this lasts, this installation may not reach the internet: see Network in docs/self-host.md.")
+			return false
+		}
+
+	default:
+		s.refuse(w, http.StatusForbidden, "proof_required",
+			only+" for domains this installation has been shown control of, and "+
+				"this installation has no verification configured. Add "+
+				"-verification-secret-file.")
+		return false
+	}
+	return true
 }
 
 // inventory reads every source this installation has and merges them.

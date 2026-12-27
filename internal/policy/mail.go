@@ -64,7 +64,13 @@ import (
 // 2 and 6), to the top-level domain and from no more than seven labels, so a
 // name with duplicates under a parent at p=reject is graded under p=reject;
 // mail.dmarc-duplicate still says the duplicates are there.
-const MailVersion = "porch-mail-v8"
+//
+// v9, 2026-12-27. The ports people's mail programs use, at the domain's own
+// mail servers, read against RFC 8314: no encryption and nothing newer than
+// TLS 1.1 are insecure, a certificate that does not verify and a password
+// taken before encryption are weak. A server that answers one of them and
+// does not settle what it offers is not strong, as an exchanger is not.
+const MailVersion = "porch-mail-v9"
 
 var (
 	rfc7208 = Reference{
@@ -107,6 +113,18 @@ var (
 		"RFC 3207 — SMTP Service Extension for Secure SMTP over Transport Layer Security",
 		"https://www.rfc-editor.org/rfc/rfc3207",
 	}
+	rfc8314 = Reference{
+		"RFC 8314 — Cleartext Considered Obsolete: Use of TLS for Email Submission and Access",
+		"https://www.rfc-editor.org/rfc/rfc8314",
+	}
+	rfc7817 = Reference{
+		"RFC 7817 — Updated TLS Server Identity Check Procedure for Email-Related Protocols",
+		"https://www.rfc-editor.org/rfc/rfc7817",
+	}
+	rfc9051 = Reference{
+		"RFC 9051 — Internet Message Access Protocol (IMAP) - Version 4rev2",
+		"https://www.rfc-editor.org/rfc/rfc9051",
+	}
 	rfc7505 = Reference{
 		"RFC 7505 — A \"Null MX\" No Service Resource Record for Domains That Accept No Mail",
 		"https://www.rfc-editor.org/rfc/rfc7505",
@@ -148,6 +166,10 @@ type MailFacts struct {
 	// read. They are not void lookups, and while any is unread the counts
 	// above are lower bounds.
 	SPFUnreadIncludes int `json:"spfUnreadIncludes,omitempty"`
+
+	// SPFNobody is a record that lets no server send: "v=spf1 -all" and
+	// nothing else but what does not match a server.
+	SPFNobody bool `json:"spfNobody,omitempty"`
 
 	// SPFUsesPTR is true when any record in the chain uses ptr.
 	SPFUsesPTR bool `json:"spfUsesPTR"`
@@ -405,6 +427,20 @@ type MailFacts struct {
 	PostQuantumMeasured int    `json:"postQuantumMeasured,omitempty"`
 	PostQuantumChosen   int    `json:"postQuantumChosen,omitempty"`
 	PostQuantumLine     string `json:"postQuantumLine,omitempty"`
+
+	// ClientHosts are the domain's own mail servers that were asked on the
+	// ports people's mail programs use, ClientPorts what each port answered,
+	// and ClientPortsReason why none was asked, where none was.
+	// ClientElsewhere are servers the domain names for them that are outside
+	// it or behind an alias, and were not asked: they are somebody else's.
+	ClientHosts       []string     `json:"clientHosts,omitempty"`
+	ClientPorts       []ClientPort `json:"clientPorts,omitempty"`
+	ClientPortsReason string       `json:"clientPortsReason,omitempty"`
+	ClientElsewhere   []string     `json:"clientElsewhere,omitempty"`
+
+	// ClientPortsLine says which were asked and which were not, in the line
+	// both faces print; empty in a report from before this was read.
+	ClientPortsLine string `json:"clientPortsLine,omitempty"`
 }
 
 // What an exchanger's DANE records made of what it presented. The first four
@@ -963,6 +999,8 @@ func GradeMail(f MailFacts) MailFinding {
 			refs...)
 	}
 
+	gradeClientPorts(f, add)
+
 	// Exchangers still speaking TLS 1.0 or 1.1, which RFC 8996 retired.
 	//
 	// Two cases, graded apart. One that offered nothing newer to a client
@@ -1026,7 +1064,10 @@ func GradeMail(f MailFacts) MailFinding {
 		withheld = append(withheld, "not every mail exchanger was measured, and the rules about how they "+
 			"take mail read each one")
 	}
-	// Each reason said, where both hold: a reader who fixed one would
+	if clientPortsIncomplete(f) {
+		withheld = append(withheld, "a port mail programs use answered and what it offers was not established")
+	}
+	// Each reason said, where several hold: a reader who fixed one would
 	// otherwise find the grade still withheld for the other.
 	if out.Verdict == Strong && len(withheld) > 0 {
 		out.Verdict = Ungraded
@@ -1037,6 +1078,7 @@ func GradeMail(f MailFacts) MailFinding {
 
 	out.Notes = append(out.Notes, describeMail(f)...)
 	out.Notes = append(out.Notes, describeDKIM(f)...)
+	out.Notes = append(out.Notes, describeClientPorts(f)...)
 	return out
 }
 
@@ -1074,6 +1116,9 @@ func mailUnanswered(f MailFacts) []Concern {
 	}
 	if exchangersIncomplete(f) {
 		silent = append(silent, exchangerRules...)
+	}
+	if clientPortsIncomplete(f) {
+		silent = append(silent, clientRules...)
 	}
 	return concernsOf(silent)
 }

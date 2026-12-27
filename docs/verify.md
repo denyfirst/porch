@@ -276,11 +276,11 @@ or not anyone runs it by hand.
 
 ```
 porch-scan v0.30.0
-policy porch-tls-v12
-policy porch-web-v6
-policy porch-mail-v8
+policy porch-tls-v13
+policy porch-web-v7
+policy porch-mail-v9
 policy porch-dns-v7
-policy porch-ssh-v2
+policy porch-ssh-v3
 scans only domains this user has shown control of, from this machine
 ```
 

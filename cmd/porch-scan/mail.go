@@ -15,6 +15,7 @@ import (
 	"github.com/denyfirst/porch/internal/mailscan"
 	"github.com/denyfirst/porch/internal/mtasts"
 	"github.com/denyfirst/porch/internal/policy"
+	"github.com/denyfirst/porch/internal/sarif"
 	"github.com/denyfirst/porch/internal/verify"
 )
 
@@ -70,7 +71,7 @@ type mailResult struct {
 // private address is not a case an operator is asking about in either: both
 // exist so that senders on the public internet can reach them, so one only this
 // machine can reach is one no sender ever would.
-func runMail(ctx context.Context, scope *verify.Scope, domains []string, timeout time.Duration, resolver string, asJSON bool, selectors []dkim.Selector, heloName string) int {
+func runMail(ctx context.Context, scope *verify.Scope, domains []string, timeout time.Duration, resolver string, asJSON bool, selectors []dkim.Selector, heloName string, findings findingsFile) int {
 	scanner := mailScanner(timeout, selectors, heloName)
 	scanner.Verify = scope
 	if resolver != "" {
@@ -107,7 +108,15 @@ func runMail(ctx context.Context, scope *verify.Scope, domains []string, timeout
 		}
 	}
 
-	return exitCode(mailOutcomes(reports))
+	graded := make([]sarif.Report, 0, len(reports))
+	for _, r := range reports {
+		one := sarif.Report{Check: checkMail, Target: r.Domain}
+		if r.Result != nil {
+			one.Verdict, one.Body = r.Verdict, r.Result
+		}
+		graded = append(graded, one)
+	}
+	return findings.write(os.Stderr, graded, exitCode(mailOutcomes(reports)))
 }
 
 // printMail writes one domain's report.
@@ -203,8 +212,29 @@ func printMail(w io.Writer, r mailResult) {
 
 		printMailPath(w, f)
 	}
+	printMailLock(w, r.Lock, r.Domain)
 
 	printNotes(w, r.Notes, mailMethodPage)
+}
+
+// printMailLock writes the three records of a domain that sends no mail, and
+// which of them are there, where the report has them. The words are
+// internal/policy's, as the page's are (R16).
+func printMailLock(w io.Writer, lock *policy.MailLock, domain string) {
+	if lock == nil {
+		return
+	}
+	fmt.Fprintf(w, "\n  %s\n    %s\n", policy.MailLockLabel, wrap(lock.Line, 72, "    "))
+	for _, r := range lock.Records {
+		state := "missing"
+		if r.Published {
+			state = "there"
+		}
+		fmt.Fprintf(w, "    %-8s %-8s %s\n", r.Kind, state, r.Says)
+		if !r.Published {
+			fmt.Fprintf(w, "      %s\n", strings.ReplaceAll(r.Example.Text, "{domain}", domain))
+		}
+	}
 }
 
 // printRecord prints a record as the zone publishes it, under the row this
@@ -299,6 +329,33 @@ func printMailPath(w io.Writer, f *policy.MailFacts) {
 	}
 
 	printExchangers(w, f)
+	printClientPorts(w, f)
+}
+
+// printClientPorts writes what the domain's own mail servers offer the people
+// who read and send mail through them, a line for each port that answered and
+// one for those that did not. The words are internal/policy's (R16).
+func printClientPorts(w io.Writer, f *policy.MailFacts) {
+	if f.ClientPortsLine == "" {
+		return
+	}
+	fmt.Fprintf(w, "\n  %s\n    %s\n", policy.ClientPortsLabel, wrap(f.ClientPortsLine, 72, "    "))
+	for _, host := range f.ClientHosts {
+		fmt.Fprintf(w, "    %s\n", host)
+		var silent []string
+		for _, p := range f.ClientPorts {
+			switch {
+			case p.Host != host:
+			case !p.Open:
+				silent = append(silent, p.Port)
+			default:
+				fmt.Fprintf(w, "      %-4s %-8s %s\n", p.Port, p.For, wrap(p.Line, 60, "                    "))
+			}
+		}
+		if len(silent) > 0 {
+			fmt.Fprintf(w, "      no answer from here on %s\n", strings.Join(silent, ", "))
+		}
+	}
 }
 
 // maxAge writes an MTA-STS max_age in the unit it was most likely chosen in,

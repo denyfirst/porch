@@ -721,6 +721,10 @@ h1 {
   overflow-wrap: anywhere;
 }
 
+/* A suite's name inside a sentence breaks where it has to, as one in a column
+   of them does, and the words beside it stay whole. */
+.suite-name { overflow-wrap: anywhere; }
+
 .rows td:last-child, .rows th:last-child { padding-right: 0; }
 
 /*
@@ -1062,6 +1066,7 @@ h1 {
 
 @media (max-width: 34rem) {
   .field-row { flex-direction: column; }
+  .field-row-file { align-items: flex-start; }
   .submit { width: 100%; }
   .pairs { grid-template-columns: 1fr; gap: 0.1rem 0; }
   .pairs dd { margin-bottom: 0.6rem; }
@@ -1572,7 +1577,7 @@ a.report-row-title:hover { color: var(--link); }
 .report-questions {
   grid-column: 1 / -1;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(11.5rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(9.75rem, 1fr));
   gap: 0.75rem;
   margin: 0.4rem 0 0.8rem;
   padding: 0;
@@ -2148,39 +2153,47 @@ td.dns-record { font-family: var(--mono); font-size: 0.84rem; overflow-wrap: any
 .report-body .suites .col-kex    { width: 10.6rem; }
 .report-body .suites .col-cipher { width: 10.4rem; }
 
-/* Labelled values as cells, the label over its value: a short value takes a
-   short cell and a long one the whole row (reportFacts). */
+/* Labelled values, one to a row: the names down a tinted band on the left and
+   each value beside its own, as the tables below draw them. Until v0.50.1 the
+   transport check drew its own as cells of two widths, so a certificate read
+   as a wall with holes in it and one report was read in two ways. Every band
+   is one width, so the eye keeps to one line from the first card to the
+   last. */
+.report-body, .report-names { --fact-label: min(18rem, 42%); }
 .report-facts {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(13.5rem, 1fr));
-  gap: 0.55rem;
   margin: 0;
   font-family: var(--sans);
+  font-size: 0.92rem;
 }
 :is(table, .table-scroll) + .report-facts { margin-top: 1.1rem; }
 .report-fact {
+  display: grid;
+  grid-template-columns: var(--fact-label) minmax(0, 1fr);
+  border-bottom: 1px solid var(--rule);
+}
+.report-fact:last-child { border-bottom: 0; }
+.report-fact dt {
+  grid-row: 1 / span 20;
   min-width: 0;
-  padding: 0.7rem 0.9rem 0.75rem;
-  border-radius: 10px;
+  padding: 0.6rem 1rem 0.6rem 0.75rem;
+  font-size: 0.9rem;
+  font-weight: 650;
+  color: var(--ink);
   background: color-mix(in srgb, var(--ink) 4%, var(--card));
 }
-.report-fact-wide { grid-column: 1 / -1; }
-.report-fact dt {
-  margin: 0 0 0.2rem;
-  font-size: 0.72rem;
-  font-weight: 650;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--ink-faint);
-}
+/* A row the builder left without a name goes on with the one above it. */
 .report-fact dt:empty { display: none; }
+.report-fact:first-child dt { border-top-left-radius: 8px; }
+.report-fact:last-child dt { border-bottom-left-radius: 8px; }
 .report-fact dd {
+  grid-column: 2;
+  min-width: 0;
   margin: 0;
-  font-size: 0.94rem;
-  color: var(--ink);
+  padding: 0.6rem 0 0.6rem 1rem;
+  color: var(--ink-soft);
   overflow-wrap: anywhere;
 }
-.report-fact dd + dd { margin-top: 0.35rem; color: var(--ink-soft); font-size: 0.88rem; }
+.report-fact dd + dd { padding-top: 0; font-size: 0.88rem; }
 
 /* A table of names and what each says, such as the headers a site sends:
    the names in a tinted band down the left, so the eye can run down them and
@@ -2204,6 +2217,11 @@ td.dns-record { font-family: var(--mono); font-size: 0.84rem; overflow-wrap: any
 .report-body .grid tr:last-child :is(th, td) { border-bottom: 0; }
 .report-body .grid td { padding-left: 1rem; }
 .report-body .grid td { color: var(--ink-soft); }
+/* A row of column names is one band across, and each name starts where the
+   text under it does. The rules above are for names down the side. */
+.report-body .grid thead tr:first-child th { padding-left: 1rem; border-radius: 0; }
+.report-body .grid thead tr:first-child th:first-child { border-radius: 8px 0 0 8px; }
+.report-body .grid thead tr:first-child th:last-child { border-radius: 0 8px 8px 0; }
 
 /*
   What a label means, under it, and a button beside it that opens the rest.
@@ -2228,6 +2246,7 @@ td.dns-record { font-family: var(--mono); font-size: 0.84rem; overflow-wrap: any
   color: var(--ink-faint);
 }
 :is(.report-body, .result) .grid-labelled th { min-width: 9rem; }
+.report-body .grid-labelled th { width: var(--fact-label); white-space: normal; }
 
 .explain-open {
   display: inline-grid;
@@ -2558,7 +2577,11 @@ td.dns-record { font-family: var(--mono); font-size: 0.84rem; overflow-wrap: any
   .report-check-name { font-size: 1.08rem; }
   .report-check-head { gap: 0.65rem; }
   .report-item { grid-template-columns: minmax(0, 1fr); }
-  .report-facts { grid-template-columns: minmax(0, 1fr); }
+  /* The name across the card and its value under it, as the labelled tables
+     are set at this width. */
+  .report-fact { grid-template-columns: minmax(0, 1fr); }
+  .report-fact dt { grid-row: auto; border-radius: 0; }
+  .report-fact dd { grid-column: 1; padding-left: 0.75rem; }
 }
 
 /*
@@ -2578,7 +2601,6 @@ td.dns-record { font-family: var(--mono); font-size: 0.84rem; overflow-wrap: any
   /* The link is the screen's; the limits are part of the report. */
   .report-check-foot { border-top: 0; padding-block: 0.4rem 0; }
   .report-check-foot > a { display: none; }
-  .report-fact { border: 1px solid var(--rule); }
   .report-body .rows th { border-bottom: 1px solid var(--rule); }
   .report-body .suites { min-width: 0; }
   .report-body .suites .col-grade  { width: 15%; }
@@ -2729,6 +2751,49 @@ td.dns-record { font-family: var(--mono); font-size: 0.84rem; overflow-wrap: any
 @media (max-width: 34rem) {
   .grid th { white-space: normal; }
   .grid th, .grid td:not(:last-child) { padding-right: 0.8rem; }
+}
+
+/* The question the SSH check asks only when it is chosen. */
+.ask-sign-in { width: fit-content; font-weight: 600; }
+
+/* What a domain's own mail servers offer the people who use them: a table a
+   server, under its name. */
+.client-ports-host { margin: 0.75rem 0 0.375rem; font-weight: 650; overflow-wrap: anywhere; }
+
+/* The three records of a domain that sends no mail: what each says, whether it
+   is there, and the record itself where it is not. */
+.mail-lock { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--rule); }
+.mail-lock-record { padding: 0.75rem 0; border-bottom: 1px solid var(--rule); }
+.mail-lock-head { display: flex; justify-content: space-between; gap: 1rem; margin: 0; }
+.mail-lock-kind { font-weight: 650; }
+.mail-lock-state { font-size: 0.875rem; color: var(--ink-soft); }
+.mail-lock-says { margin: 0.125rem 0 0; font-size: 0.92rem; color: var(--ink-soft); }
+.mail-lock .report-fix-example { margin-top: 0.5rem; }
+
+/* Who else is on the page: a host and whose it is, beside what the page gets
+   from it and what that lets it do. A host's half is held to a share of the
+   width, since nothing here chose how long a name is; on a phone the two stack
+   as every labelled row does. */
+.elsewhere { table-layout: fixed; }
+.report-body .elsewhere th { width: 42%; white-space: normal; }
+.elsewhere-host { display: block; overflow-wrap: anywhere; }
+.elsewhere-service { display: block; font-size: 0.8125rem; font-weight: 400; color: var(--ink-soft); }
+.elsewhere-gets { display: block; color: var(--ink); }
+.elsewhere-gets::first-letter { text-transform: uppercase; }
+.elsewhere-means { display: block; font-size: 0.8125rem; }
+
+/* What a name in another alphabet reads as, under what DNS calls it. */
+.lookalikes td { vertical-align: top; }
+.lookalikes code { overflow-wrap: anywhere; color: var(--ink); }
+.lookalike-shown { display: block; font-size: 0.8125rem; }
+@media (max-width: 34rem) {
+  .report-body .elsewhere th { width: auto; }
+
+  /* Three columns of a phone's width break every name: one under another. */
+  .lookalikes thead { display: none; }
+  .report-body .lookalikes tr { display: block; padding-block: 0.7rem; border-bottom: 1px solid var(--rule); }
+  .report-body .lookalikes tr:last-child { border-bottom: 0; }
+  .report-body .lookalikes td { display: block; padding: 0.1rem 0; border: 0; }
 }
 
 .console-state {
@@ -3773,8 +3838,8 @@ main > .band:last-child { border-bottom: 0; }
 
 .internal-panel .state-grid code { overflow-wrap: anywhere; }
 
-.internal-factor {
-  margin-top: 0.9rem;
+.internal-panel .internal-factor {
+  margin-top: 1rem;
   font-size: 0.88rem;
   color: var(--ink-soft);
 }
@@ -4732,16 +4797,15 @@ main > .band:last-child { border-bottom: 0; }
   font-size: 0.8125rem;
 }
 
-/* A check's own page says what it reaches, before the button. */
+/* A check's own page says what it reaches, before the button. Set as text: a
+   dashed edge is what this page draws around something that is not there yet. */
 .check-reaches {
-  max-width: var(--measure);
-  margin: 0 0 1.25rem;
-  padding: 0.7rem 0.9rem;
+  max-width: 48rem;
+  margin: 0 0 1.5rem;
   font-size: 0.875rem;
   line-height: 1.5;
   color: var(--ink-soft);
-  border: 1px dashed var(--line-strong);
-  border-radius: var(--radius);
+  text-wrap: pretty;
 }
 
 .check-reaches strong { color: var(--ink); }
@@ -5168,7 +5232,7 @@ main > .band:last-child { border-bottom: 0; }
 
 .composer-scope {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 0.5rem;
   margin: 0;
   font-size: 0.8125rem;
@@ -5181,6 +5245,7 @@ main > .band:last-child { border-bottom: 0; }
   flex: none;
   width: 0.4375rem;
   height: 0.4375rem;
+  margin-top: calc((1lh - 0.4375rem) / 2);
   border-radius: 50%;
   background: var(--weak);
 }
@@ -5489,6 +5554,7 @@ main > .band:last-child { border-bottom: 0; }
 
 /* What the script hides stays hidden: each of these draws itself as a grid or
    a row, which would otherwise outrank the attribute. */
+.domain-grid ~ .domain-status { margin-top: 0.75rem; }
 .domain-grid[hidden], .domain-empty[hidden], .domain-status[hidden], [data-needs-domain][hidden] { display: none; }
 
 /* Names: its form is a card, as New check's are. */
@@ -6181,7 +6247,7 @@ main > .band:last-child { border-bottom: 0; }
   /* Its own width: every button is the screen's width below 34rem, and here
      that pressed the line beside it to nothing. */
   .workspace .composer-run .submit { width: auto; min-height: 2.75rem; padding: 0.5rem 1rem; }
-  .settings-head, .settings-row, .settings-split, .factor-setup, .factor-codes { padding-right: 1rem; padding-left: 1rem; }
+  .settings-head, .settings-row, .panel.settings-split, .factor-setup, .factor-codes { padding-right: 1rem; padding-left: 1rem; }
   .settings-status:not(:empty) { padding: 0 1rem 1rem; }
   .factor-setup { grid-template-columns: 1fr; }
   .workspace .field { min-height: 2.75rem; font-size: 1rem; }
@@ -6414,7 +6480,17 @@ main > .band:last-child { border-bottom: 0; }
 
 /* History: the list, and a report opened under it. */
 .history-table { width: 100%; }
-.history-table th { text-align: left; font-weight: 600; color: var(--ink-faint); font-size: 0.78rem; }
+/* Headed as the Overview's tables are: the workspace's tables are one kind of
+   thing, and a report's are another. */
+.history-table th {
+  padding-bottom: 0.625rem;
+  font-family: var(--sans);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink-soft);
+}
 .history-table td { font-family: var(--sans); white-space: nowrap; vertical-align: middle; }
 /* A long name breaks before it pushes the row's buttons off the page.
    Proportional figures in the words, because tabular ones give a full stop
@@ -6424,6 +6500,7 @@ main > .band:last-child { border-bottom: 0; }
 .history-table td[class^="mark-"],
 .overview-domain { font-variant-numeric: normal; }
 .history-actions { text-align: right; white-space: nowrap; }
+.panel .history-status { margin: 0 0 1rem; font-size: 0.875rem; color: var(--ink-soft); }
 .history-status:empty, .history-status[hidden] { display: none; }
 .history-empty { margin: 0; color: var(--ink-soft); }
 .history-note { margin: 0 0 0.8rem; color: var(--ink-soft); }
@@ -6456,20 +6533,24 @@ main > .band:last-child { border-bottom: 0; }
   .history-table:not([hidden]),
   .history-table tbody { display: block; }
   .history-table thead { display: none; }
+  /* The name and what was found on one line, what is known of it and its
+     buttons on the next. In a wrapping row the buttons fitted beside a short
+     check's name and fell under a long one's, so the rows of one list came in
+     two shapes. */
   .history-table tr {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
     align-items: center;
-    gap: 0.15rem 0.55rem;
+    gap: 0.35rem 0.55rem;
     padding: 0.8rem 0;
     border-bottom: 1px solid var(--rule);
   }
   .history-table tbody tr:first-child { padding-top: 0; }
   .history-table tbody tr:last-child { padding-bottom: 0; border-bottom: 0; }
-  .history-table td { padding: 0; border-bottom: 0; }
-  .history-table td.history-target { order: -1; flex: 0 0 100%; font-size: 0.9rem; }
-  .history-table td.history-actions { margin-left: auto; }
-  .history-actions .history-open { margin-left: 0; }
+  .history-table td { grid-row: 2; padding: 0; border-bottom: 0; }
+  .history-table td.history-target { grid-row: 1; grid-column: 1 / 4; font-size: 0.9rem; }
+  .history-table td[class^="mark-"] { grid-row: 1; grid-column: 4; text-align: right; }
+  .history-table td.history-actions { grid-column: 3 / -1; }
 }
 
 /* What changed since the report kept before the one opened. */
@@ -6498,7 +6579,7 @@ main > .band:last-child { border-bottom: 0; }
 .overview-status:empty, .overview-status[hidden] { display: none; }
 .overview,
 .overview-changes { font-size: 0.875rem; }
-.overview-note { margin: 0 0 1rem; color: var(--ink-soft); }
+.panel .overview-note { margin: 1rem 0 0; font-size: 0.8125rem; color: var(--ink-soft); }
 .overview-note[hidden], .overview-empty[hidden], .overview-board[hidden] { display: none; }
 .overview-empty p { margin: 0; color: var(--ink-soft); }
 .overview-board { overflow-x: auto; }
@@ -6688,7 +6769,7 @@ button.overview-name:focus-visible { outline: 2px solid var(--tool); outline-off
   .overview-table thead { display: none; }
   .overview-table tr { padding: 1rem 0; border-bottom: 1px solid var(--rule); }
   .overview-table tbody tr:first-child { padding-top: 0; }
-  .overview-table tbody tr:last-child { padding-bottom: 0; border-bottom: 0; }
+  .overview-table tbody tr:last-child { padding-bottom: 0.25rem; border-bottom: 0; }
   .overview-table tbody th,
   .overview-table td { padding: 0; border-bottom: 0; }
   .overview-table tbody th { padding-bottom: 0.5rem; }
@@ -6736,6 +6817,7 @@ button.overview-name:focus-visible { outline: 2px solid var(--tool); outline-off
   width: 100%;
   font-family: var(--sans);
   font-size: 0.875rem;
+  font-variant-numeric: normal;
 }
 .overview-ready-table thead th {
   padding: 0 0.75rem 0.625rem 0;
@@ -6821,7 +6903,9 @@ button.overview-name:focus-visible { outline: 2px solid var(--tool); outline-off
 .watch-name-list { --tree: color-mix(in srgb, var(--ink-faint) 70%, transparent); margin: 0; padding: 0; list-style: none; }
 .watch-name { position: relative; padding: 0.625rem 0; }
 .watch-name + .watch-name:not(.watch-name-sub) { border-top: 1px solid var(--rule); }
-.watch-name-toggle { align-items: center; min-height: 1.75rem; }
+/* The switch and the state stand on the name's first line, where the line
+   that hangs it from its domain meets it, whether the name wraps or not. */
+.watch-name-toggle { align-items: flex-start; min-height: 1.75rem; padding-top: 0.125rem; line-height: 1.5rem; }
 .watch-name-text { flex: 1 1 auto; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
 .watch-name-sub .watch-name-text { font-weight: 500; }
 /* Its state keeps its width; a long name wraps beside it instead. */
@@ -6851,10 +6935,14 @@ button.overview-name:focus-visible { outline: 2px solid var(--tool); outline-off
 .watch-name-parent::after { height: 0.625rem; }
 .watch-name-parent .update-switch { position: relative; z-index: 1; }
 
+/* The switch for a name's SSH server, under the name's own. */
+.watch-name-ssh { margin-top: 0.375rem; }
+.watch-name-ssh .watch-name-text { font-weight: 500; }
+
 /* On your network: the hosts apart from the domains, each with the checks
    Watch would repeat on it under its name. */
 .watch-network[hidden] { display: none; }
-.watch-host-checks { display: block; margin-top: 0.125rem; font-size: 0.8125rem; font-weight: 400; color: var(--ink-soft); }
+.watch-host-checks { display: block; font-size: 0.8125rem; line-height: 1.25rem; font-weight: 400; color: var(--ink-soft); }
 
 /* A channel: its name in the label column, whether it is set up, and its
    steps folded beneath, opened and shut by the row itself. */

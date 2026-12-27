@@ -138,12 +138,21 @@ over it. Exposed services like these are how small organisations are most
 often broken into, and whoever looks finds them; this is the owner looking
 first. The list is in `internal/exposure`, and no flag widens it.
 
+The mail check asks the domain's own mail servers on the six ports people's mail
+programs use, one connection each: what the port offers, and goodbye. It is not a
+login either: no user name and no password is sent. A provider's servers are not
+asked (`internal/mailports`).
+
 The SSH check is one more connection, to port 22, and it is not a login. It
 sends what every SSH client sends first — an identification line, a list of
 methods, and its half of one key exchange — and leaves once the server has
 answered with its host key. No user name, no authentication request and
 nothing encrypted is sent, so no password and no key is ever tried
-(`internal/sshscan`).
+(`internal/sshscan`). One question goes further, only where the person asking
+chooses it for that check: which ways of signing in the server takes, asked with
+one request that names a user no server has and carries no password and no key.
+It is what every SSH client sends first, and it still tries nothing; it is a
+choice because the server's log shows it.
 
 - A tool that sends broken input is a weapon in whoever's hands it ends up
   in. This one is installed by a company to check itself, and the worst a
@@ -172,6 +181,9 @@ or not anybody asks.
 - **The certificate's own responder** is asked whether this certificate was
   revoked, where the certificate names one. The authority that issued it
   learns its owner looked.
+- **The certificate's authority** is asked when it wants the certificate
+  renewed, where it is one of the two Porch knows to answer (RFC 9773). It
+  learns the same, and nobody else is asked.
 - **Cert Spotter** is asked which certificates are logged for a name, and
   which names under a domain they cover. It learns that somebody looked at a
   domain whose certificates are already public. It was crt.sh until
@@ -181,6 +193,10 @@ or not anybody asks.
   operator names and pays for, and names the operator lists. It invents no
   name. It grades nothing, and says every time that it is not a complete
   inventory.
+- **Lookalikes** does invent names, by fixed rules, and is kept apart from the
+  inventory for that: they are other people's names, not yours. It asks the
+  resolver about them and connects to none. The servers of a name that exists see
+  the resolver ask.
 
 ---
 
@@ -191,5 +207,7 @@ template, and a report is something people paste into issue trackers. So the
 web check reads the page only where it belongs to whoever reads the report:
 the command line, a proven domain, or the demonstration's own pages. It reads
 it once, up to one megabyte, and keeps nothing of it but host names and
-yes-or-no facts. `markup.Facts` has no
+yes-or-no facts. From the page's own scripts it keeps only the host of a service
+on a list Porch carries, where one is named in an address: what else a script
+says can be anything, a key included. `markup.Facts` has no
 field that could hold markup. Nothing in the page is followed or executed.

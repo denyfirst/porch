@@ -51,8 +51,10 @@ and the operator's own resolver, since each other question would name the
 host outside: SSH asks for a named host's fingerprints that resolver alone,
 the one already asked for its address, reached through `safedial.Inside` on
 port 53 over TCP, and asks nothing for a host given by its address; TLS asks neither the certificate transparency logs,
-the revocation lists and responders, nor public DNS for which authorities
-may issue or for the HTTPS record, nor this machine's resolver, nor does it
+the revocation lists and responders, the certificate's authority about
+renewing it, nor public DNS for which authorities
+may issue or for the HTTPS record, nor this machine's resolver, nor is HTTP/3
+tried, nor does it
 connect to any other port on the host; Reach follows a redirect only on the
 same name, and asks neither the other form of the name, its IPv6
 addresses, this machine's resolver nor the HSTS preload list, while the
@@ -127,16 +129,27 @@ same place (N16).
 ### N3 — Only implicit-TLS ports are dialled, and a fixed list of services that should not face the internet
 
 *Enforced in:* `internal/scan`, in `Scanner.Scan`, unless `AllowAnyPort`;
+`internal/quicprobe.Prober`, the one thing here that speaks UDP to a scanned
+host: port 443 alone, one handshake, through `internal/safedial.Dialer.DialUDP`,
+which takes an address and never a name;
 `internal/scan.Scanner.prober`, passed to `internal/safedial.Dialer`;
 `internal/exposure.Services` and `internal/exposure.Prober.Probe`, which dial
 only those ports, through safedial, at two addresses at most, and send nothing;
 `internal/sshscan.Scanner.dialer`, which dials port 22 alone, through safedial,
 and sends nothing past the first half of one key exchange: no user name, no
-authentication request, nothing encrypted
+authentication request, nothing encrypted; unless `Scanner.AskSignIn` is set,
+which `internal/httpapi.Server.sshFor` sets for one request that chose it and
+the command line for `-ssh-sign-in`, and which then sends one request to sign in
+with neither a password nor a key;
+`internal/mailports.Prober`, which dials the six ports mail programs use, each
+through a dialler that allows that one alone, and sends no sign-in, and
+`internal/mailscan.Scanner.readClientPorts`, which asks it of at most four hosts,
+named by the domain, inside it and not behind an alias
 
 *Lifted by:* the command line only
 
 *Guarded by:* `TestScannerEnforcesPortsByDefault`, `TestCheckPort`,
+`TestAUDPSocketIsRefusedAsAConnectionIs`, `TestTheHandshakeGoesThroughTheGuard`,
 `TestAllowedPortsAreImplicitTLS`, `TestThePortAllowListReachesTheDialer`,
 `TestTheAllowListReachesTheDialer`,
 `TestTheDefaultDiallerReachesOnlyPort25OnPublicAddresses`,
@@ -163,7 +176,14 @@ authentication request, nothing encrypted
 `TestTheExposureLineNamesWhatAnswered`,
 `TestTheDefaultDiallerReachesOnlyPort22OnPublicAddresses`,
 `TestAServerIsReadWholeAndNothingIsSentPastTheExchange`,
-`TestNoListIsSentThatTheServerCannotMatch`
+`TestNoListIsSentThatTheServerCannotMatch`,
+`TestTheQuestionAboutSigningInCarriesNothingToSignInWith`,
+`TestTheQuestionAboutSigningInIsPutOnlyWhereItWasChosen`,
+`TestSigningInIsAskedOnlyWhereARequestChoseIt`,
+`TestMailProgramsPortsAreAskedOnlyAtTheDomainsOwnServers`,
+`TestTheDefaultDiallerAllowsTheOnePortAlone`,
+`TestAServerSetUpAsTheStandardHasIt`, `TestWhatIsOfferedBeforeEncryption`,
+`TestWhatAServerSendsIsBounded`
 
 ### N4 — Every network operation is bounded
 
@@ -325,7 +345,9 @@ name, never derived from anything the site said, and nothing they hold kept.
 `TestAThreeHundredWithNowhereToGoIsAPage`, `TestALongPageIsBoundedAndSaysSo`,
 `TestTheDemonstrationShowsItsOwnEstateWhole`,
 `TestTheScannerDecidesWhetherThePageIsRead`, `TestNoMarkupReachesTheResult`,
-`TestNothingButTheHostSurvives`, `TestOnlyAnExplicitPlaintextAddressCounts`,
+`TestNothingButTheHostSurvives`, `TestAServiceAPagesScriptNamesIsRead`,
+`TestWhoElseIsOnThePageReachesTheReport`,
+`TestOnlyAnExplicitPlaintextAddressCounts`,
 `TestACommentedOutReferenceIsNotOne`, `TestWhatIsInsideAScriptIsNotMarkup`,
 `TestAClosingTagInCapitalsStillCloses`, `TestALongPageIsTruncatedAndSaysSo`,
 `TestTheZeroValueIsNotACleanPage`,
@@ -938,13 +960,14 @@ its address may be another container's next.
 
 ### N16 — Watch checks only through the API, only while unlocked, and says nothing about what it found
 
-Once a day, at the hour its operator chose, Watch runs the four checks, Transport, Reach, Mail and DNS, on
-the names its operator chose through the API the pages use, in the same process, as a
-request from the installation's own page: proof of control, the exclusion
-list, the budgets, the scan slots and the keeper all apply, and its requests
-spend from a budget key of their own. It runs only while somebody has signed
-in since the service started, because the key that seals what is kept is in
-memory only (P6); after a restart it sends one message saying so.
+Once a day, at the hour its operator chose, Watch runs the four checks,
+Transport, Reach, Mail and DNS, on the names its operator chose, and SSH on
+those where that was chosen apart, through the API the pages use, in the same
+process, as a request from the installation's own page: proof of control, the
+exclusion list, the budgets, the scan slots and the keeper all apply, and its
+requests spend from a budget key of their own. It runs only while somebody has
+signed in since the service started, because the key that seals what is kept is
+in memory only (P6); after a restart it sends one message saying so.
 
 Where internal mode is on it also checks each host on the operator's network
 that the operator chose, host by host and off until chosen, from the network,
@@ -970,7 +993,13 @@ What it checks is chosen name by name, from what the page is offered: each
 proven domain, and the names under it that a check is kept about. The choice
 is kept in the sealed domain list, a domain proven from v0.41.0 on and every
 name under one start off, and a name nothing here has checked cannot be
-chosen. The page links to the guide, which says each message word for word. A Telegram bot is reached at
+chosen. SSH is chosen on a switch and a path of its own, offered only for a
+name a report of its SSH server is kept about and off until it is turned on,
+since each check of it is lines in that server's log. A host key no kept
+report about the server has shown is counted as one thing to look at, though
+no rule grades it, and so is each host with code in the page that no kept
+report has listed there, and a certificate its authority asked to have renewed
+by a time that has gone by, once for each. The page links to the guide, which says each message word for word. A Telegram bot is reached at
 api.telegram.org on 443, through safedial, with no redirect followed and no
 error passed on, since the bot's token is part of the address. A mail server
 is reached on 465 with TLS, or on 587 with STARTTLS, whose certificate is
@@ -978,7 +1007,8 @@ checked against its name; one that offers neither is sent nothing. Not on the
 demonstration (N6).
 
 *Enforced in:* `internal/watch` (`Service.Run`, `Service.run`,
-`Service.check`, `Service.watchedHosts`, `Service.WatchHost`, `newThings`,
+`Service.check`, `Service.watchedHosts`, `Service.WatchHost`,
+`Service.watchedNames`, `Service.WatchSSH`, `Service.newToHistory`, `newThings`,
 `MessageFound`, `MessageQuiet`,
 `Telegram.Send`, `Mail.Send`, `LoadChannels`, `readChannelFile`,
 `Service.Handler`), `internal/inside` (`Settings.SetWatch`,
@@ -1013,7 +1043,14 @@ demonstration (N6).
 `TestARestartRemembersHowManyHostsWereCheckedAndNotWhich`,
 `TestAHostOnYourNetworkIsChosenOnlyFromThisPage`,
 `TestTheHostsWatchChecksAreKeptSealedAndBounded`,
-`TestWatchOffersHostsOnYourNetworkApart`
+`TestWatchOffersHostsOnYourNetworkApart`,
+`TestSSHIsWatchedOnlyWhereItWasChosenApart`,
+`TestAHostKeyNoReportHasShownIsSomethingToLookAt`,
+`TestTheReportsReadForAHostKeyAreBounded`,
+`TestASilentResolverIsNotAnSSHServerThatStopped`,
+`TestSSHIsChosenOnAPathOfItsOwn`, `TestNewCodeInThePageIsSomethingToLookAt`,
+`TestTheNamesWhoseSSHIsWatchedAreKeptApart`,
+`TestSSHHasASwitchOfItsOwnOnThePage`
 
 ### N17 — The never list is fixed in the binary and no setting reaches it
 
@@ -1102,6 +1139,26 @@ prober the located address as the only one the name has, and
 `TestANameIsAskedOfTheOperatorsResolverAlone`
 
 ## Input
+
+### N21 — A name made up to pass for a domain is asked of the resolver alone, and is never taken for the operator's
+
+`internal/lookalike` makes names by fixed rules from a domain this copy was shown
+control of, bounded at 600, and asks the resolver which are delegated and which
+can take mail. Nothing connects to one. None goes into the inventory, which
+invents no name; none is graded, kept, or watched; and a name the resolver did not
+answer for is said to be that and never to be free (R4).
+
+*Enforced in:* `internal/lookalike`, `internal/httpapi.Server.handleLookalikes`,
+`internal/httpapi.Server.proven`, `cmd/porch-scan.runLookalikes`
+
+*Guarded by:* `TestTheNamesAreMadeByTheRules`,
+`TestALabelIsEncodedAsTheStandardEncodesIt`, `TestTheDomainANameIsUnder`,
+`TestWhoHoldsANameAndWhetherItTakesMail`,
+`TestANameTheResolverDidNotAnswerForIsNotFree`,
+`TestNothingButTheResolverIsAsked`,
+`TestLookalikesAreOnlyLookedForForAProvenDomain`,
+`TestTheInstallationsResolverIsTheOneAsked`,
+`TestLookalikesAreDrawnInBothFaces`
 
 ### N14 — The organisation promises once, and a product may only promise more narrowly
 
@@ -1387,6 +1444,58 @@ installation keeps no days and counts no visits.
 `TestThePrivacyPageSaysTheDaysAreNotPublished`,
 `TestThePrivacyPageDescribesEveryPublishedFigure`
 
+### P8 — A signed report is made from what was kept, says what its signature shows, and claims no standard is met
+
+A page asks for one by the names of kept reports and sends nothing else, so
+nothing is signed that did not come out of a check here. One document is about
+one name, checked from one place, with one report of each graded check. The key
+is the installation's own, made with the first signed report, sealed under the
+data key, and handed out in no form but its public half; a file that is there
+and does not open is refused and never replaced, since a new key in its place
+would make every earlier report look like another installation's, with nothing
+said. It signs in a namespace of its own, so no signature on a report can be
+shown as one on a release. A request from another site makes nothing.
+
+The document says what the signature shows, and that it shows neither when the
+report was made nor that the program was not altered. Each finding names the
+requirements it touches, from one table, and the document says that this is
+neither a statement that one is not met nor, where one is not listed, that it
+is. What a kept report holds is written as text, marked as it is anywhere else
+(R10), and the file asks nobody for anything when it is opened.
+
+*Enforced in:* `internal/audit`, `internal/vault.Signing`,
+`internal/sshsig.Sign`, `internal/policy/requirements.go`, `cmd/porchd.run`,
+`cmd/porchd.retireSealed`, `internal/web/assets/app.js` (`reportKept`,
+`signedLink`)
+
+*Guarded by:* `TestEachFileOfASignedReportIsSignedOnItsOwn`,
+`TestTheDataNumbersFindingsAndNamesWhatTheyTouch`,
+`TestThePageSaysWhatWasFoundAndWhatWasNot`,
+`TestASignedReportClaimsNoMoreThanItShows`,
+`TestNothingFromAReportActsOnThePage`, `TestThePageAsksNobodyForAnything`,
+`TestOneDocumentIsAboutOneSubject`,
+`TestAReportFromBeforeNotesHadAKindIsRead`,
+`TestARuleFromAnotherBuildTouchesNothing`,
+`TestAFindingOnAPortIsPutRightByName`,
+`TestADocumentHoldsEveryGradedCheckUnderItsName`,
+`TestASignedReportIsMadeFromWhatWasKept`,
+`TestTheKeyIsShownAndNotMadeByLooking`,
+`TestARequestThatComesToNothingMakesNoKey`,
+`TestWhyNothingWasSignedIsSaidInWordsOfOurOwn`,
+`TestMoreReportsThanChecksOpensNone`,
+`TestTheSigningKeyIsMadeOnceAndKept`, `TestTheSigningKeyIsSealedOnDisk`,
+`TestWithoutTheDataKeyNothingSigns`,
+`TestASigningKeyThatDoesNotOpenIsNeverReplaced`,
+`TestASigningKeyThatCannotBeReadIsNotMissing`,
+`TestAKeyThatCannotBeKeptSignsNothing`,
+`TestASignatureMadeHereVerifiesAndNothingElseDoes`,
+`TestOnlyAWholeKeyAndANamedPurposeSign`, `TestOpenSSHAcceptsWhatIsSignedHere`,
+`TestEveryRuleSaysWhichRequirementsItTouches`,
+`TestRequirementsAreNamedOnceAndInOrder`,
+`TestARequirementIsNumberedAsItsDocumentNumbersIt`,
+`TestASignedReportExistsOnlyBehindThePasswordAndNotOnTheDemonstration`,
+`TestASignedReportIsOfferedForWhatIsKeptAndSendsNothing`
+
 ## Correctness of the report
 
 ### R1 — Verdicts come from the policy package and name their version
@@ -1439,9 +1548,18 @@ installation keeps no days and counts no visits.
 
 ### R3a — The authority is asked about a certificate only for a name the scan may reach, and the claim about revocation is made where the answer is known
 
-*Enforced in:* `policy.GradeStapling`, in the notes
+*Enforced in:* `policy.GradeStapling`, in the notes;
+`internal/scan.Scanner.askRenewal`, which asks when to renew only about a
+certificate a public root vouches for, and `internal/renewal`, which asks a
+fixed list of authorities and nobody an answer names
 
 *Guarded by:* `TestNoAuthorityIsAskedOnAnyStapleOutcome`,
+`TestTheAuthorityIsAskedWhenToRenewWhatItVouchesFor`,
+`TestTheAuthorityIsAskedWhereItSaysItAnswers`,
+`TestAnAnswerThatIsNoWindowIsNotOne`,
+`TestNobodyIsAskedWhereThereIsNothingToAsk`,
+`TestTheServicesAreReachedThroughTheGuard`,
+`TestACertificateOverdueForRenewalIsSomethingToLookAt`,
 `TestThisPackageClaimsNothingAboutRevocation`,
 `TestEveryScanAsksTheMonitorAndTheAuthority`,
 `TestWhatAServiceAsksBeyondTheHandshake`,
@@ -1544,9 +1662,13 @@ in `internal/scan.checkReceipts`
 
 *Enforced in:* `internal/policy.Ungraded`, `policy.Worst`,
 `policy.GradeVersion` (`version.unknown`), `policy.GradeCipher`
-(`cipher.unrecognised`), `policy.GradeLeaf` (`cert.key-algorithm-unrecognised`)
+(`cipher.unrecognised`), `policy.GradeLeaf` (`cert.key-algorithm-unrecognised`),
+`internal/sarif.Write` (a report that graded nothing is not written, since the
+tools that read the file close what an empty list leaves out)
 
 *Guarded by:* `TestNothingMeasuredIsUngraded`,
+`TestAReportThatGradedNothingHasNoList`,
+`TestTheFindingsAreWrittenForWhatWasGraded`,
 `TestUnreachableTargetIsUngraded`,
 `TestNothingIsLeftOutOfTheCertificateBlockBecauseItIsEmpty`,
 `TestEveryDeclarationIsListedWhetherOrNotItWasThere`,
@@ -1816,6 +1938,8 @@ here", never closed.
 Each check is a card whose head, held in view while the card is read, has
 the check's verdict stamped beside its name, above the evidence; a check with
 no verdict is marked in a dashed stamp that no verdict is drawn in.
+Every labelled value on a card is drawn one way, its name in a band down the
+left and the value beside it, and the band is one width in every card.
 A finding says where it was seen in the same words on both faces: the rows
 its rule names in `internal/policy`, which the page links to and the terminal
 prints.
@@ -1850,7 +1974,8 @@ prints.
 `TestThePostQuantumBandSaysTheServersSentences`,
 `TestThePageReadsThePostQuantumFieldsTheAPISends`,
 `TestTheTerminalSaysWhereAFindingWasSeen`,
-`TestEveryRowAFindingNamesIsOneItsCheckDraws`
+`TestEveryRowAFindingNamesIsOneItsCheckDraws`,
+`TestEveryLabelledValueIsDrawnInOneBand`
 
 ### R17 — A finding claims what was measured, not what it implies
 
@@ -1945,6 +2070,7 @@ graded, at that document's number),
 `TestSoftwareNamedIsReportedAndNeverGraded`,
 `TestWhatEachGreetingNamedIsOneRowAndOneSentence`,
 `TestTheNameIsKeptAndTheVersionIsNot`,
+`TestANameServersAnswerKeepsTheNameAndNotTheVersion`,
 `TestTheGreetingNamesTheServerAndIsNotKept`,
 `TestTheSoftwareNamedIsKeptWithoutItsVersion`,
 `TestWhatAGreetingNamedReachesTheReport`,
@@ -2050,6 +2176,10 @@ graded, at that document's number),
 `TestWhatTheZoneAboveHandsOutIsDrawnInBothFaces`,
 `TestWhetherTheServersHoldTheSameCopyIsReadAndNotGraded`,
 `TestWhetherTheZoneCanBeReadWholeIsAskedAndReported`,
+`TestOnlyTheDomainsOwnServersAreAskedWhichSoftwareTheyRun`,
+`TestAServerIsAskedWhichSoftwareItRuns`,
+`TestTheQuestionAboutSoftwareGoesThroughTheGuard`,
+`TestWhatAServerSaysItRunsIsDrawnInBothFaces`,
 `TestWhenTheSignaturesRunOutIsReadAndOnlyExpiryIsGraded`,
 `TestWhenASignatureRunsOutIsReadFromTheAnswer`,
 `TestASignatureIsReadOnlyWhereTheRecordsAre`,

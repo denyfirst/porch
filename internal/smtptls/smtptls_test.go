@@ -788,3 +788,58 @@ func TestOpeningAConnectionIsBoundedApartFromTheConversation(t *testing.T) {
 		t.Errorf("a 3s prober dials with %v per address and %v in all", short.Timeout, short.TotalTimeout)
 	}
 }
+
+// addressed is a connection between the two addresses given.
+type addressed struct {
+	net.Conn
+	local, remote net.Addr
+}
+
+func (a addressed) LocalAddr() net.Addr  { return a.local }
+func (a addressed) RemoteAddr() net.Addr { return a.remote }
+
+// A connection from a machine to itself is known by its two addresses being
+// one, and there the relay question is not asked: a mail server forwards what
+// it is handed from its own address, and would read as an open relay.
+func TestAServerIsNotAskedWhatItAllowsItself(t *testing.T) {
+	tcp := func(ip string, port int) net.Addr { return &net.TCPAddr{IP: net.ParseIP(ip), Port: port} }
+	for _, c := range []struct {
+		local, remote net.Addr
+		want          bool
+	}{
+		{tcp("203.0.113.5", 40000), tcp("203.0.113.5", 25), true},
+		{&net.TCPAddr{IP: net.ParseIP("203.0.113.5").To4(), Port: 40000}, tcp("203.0.113.5", 25), true},
+		{tcp("2001:db8::1", 40000), tcp("2001:db8::1", 25), true},
+		{tcp("203.0.113.6", 40000), tcp("203.0.113.5", 25), false},
+		{&net.UnixAddr{}, &net.UnixAddr{}, false},
+		{nil, nil, false},
+	} {
+		if got := SameMachine(addressed{local: c.local, remote: c.remote}); got != c.want {
+			t.Errorf("%v to %v: %t, want %t", c.local, c.remote, got, c.want)
+		}
+	}
+
+	ask := func(local string) (Result, []string) {
+		s := &script{greeting: "220 mx\r\n", ehlo: "250 mx\r\n", rcpt: "250 ok\r\n"}
+		p := &Prober{HeloName: "scan.example.test", CheckRelay: true, Dial: func(context.Context, string, string) (net.Conn, error) {
+			client, server := net.Pipe()
+			s.talking.Add(1)
+			go func() { defer s.talking.Done(); s.serve(server) }()
+			return addressed{client, tcp(local, 40000), tcp("203.0.113.5", 25)}, nil
+		}}
+		got := p.Probe(context.Background(), exchanger)
+		return got, s.commands()
+	}
+	got, heard := ask("203.0.113.5")
+	if got.RelayAsked || got.RelayAccepted || !got.OnThisMachine || !strings.Contains(got.RelayReason, "ran on the mail server itself") {
+		t.Errorf("from the server itself: %+v", got)
+	}
+	for _, line := range heard {
+		if strings.HasPrefix(line, "RCPT") || strings.HasPrefix(line, "MAIL") {
+			t.Errorf("the server was sent %q", line)
+		}
+	}
+	if got, _ := ask("198.51.100.7"); !got.RelayAsked || !got.RelayAccepted || got.OnThisMachine {
+		t.Errorf("from elsewhere: %+v", got)
+	}
+}

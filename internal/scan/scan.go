@@ -32,6 +32,8 @@ import (
 	"github.com/denyfirst/porch/internal/ocsp"
 	"github.com/denyfirst/porch/internal/ocspquery"
 	"github.com/denyfirst/porch/internal/policy"
+	"github.com/denyfirst/porch/internal/quicprobe"
+	"github.com/denyfirst/porch/internal/renewal"
 	"github.com/denyfirst/porch/internal/tlsprobe"
 	"github.com/denyfirst/porch/internal/verify"
 )
@@ -143,7 +145,14 @@ type Result struct {
 	// They were composed in app.js and nowhere else, which put them out of
 	// reach of the terminal report — it showed neither — and out of reach of
 	// anything that could execute them. R16.
-	RevocationLine   string `json:"revocationLine,omitempty"`
+	RevocationLine string `json:"revocationLine,omitempty"`
+
+	// Renewal is when the certificate's authority asks for it to be renewed,
+	// and RenewalLine the row both faces print of it. Absent where nobody was
+	// asked, as from the operator's own network.
+	Renewal     *policy.RenewalFacts `json:"renewal,omitempty"`
+	RenewalLine string               `json:"renewalLine,omitempty"`
+
 	TransparencyLine string `json:"transparencyLine,omitempty"`
 
 	// transparencyVerified is whether every receipt counted was also checked
@@ -198,6 +207,12 @@ type Result struct {
 	ECH       *policy.ECHFacts         `json:"ech,omitempty"`
 	HTTPSLine string                   `json:"httpsLine,omitempty"`
 	ECHLine   string                   `json:"echLine,omitempty"`
+
+	// HTTP3 is what one QUIC handshake on UDP port 443 established, and
+	// HTTP3Line that in the words both faces print. Absent where none was
+	// tried: another port, the operator's network, or no prober.
+	HTTP3     *policy.HTTP3Facts `json:"http3,omitempty"`
+	HTTP3Line string             `json:"http3Line,omitempty"`
 
 	// Exposure is which services that should not face the internet answered
 	// at the host's addresses, and ExposureLine says it in the sentence both
@@ -360,10 +375,19 @@ type Scanner struct {
 	Logs      ctsearch.Searcher
 	Responder *ocspquery.Fetcher
 
+	// Renewal asks the authority that issued the certificate when it wants it
+	// renewed (internal/renewal). Nil means not asked; set where Responder is,
+	// and for the same reason.
+	Renewal RenewalAsker
+
 	// Exposure asks whether the host answers on the ports of services that
 	// should never face the internet (internal/exposure). Nil asks nothing.
 	// Set wherever a scan may reach the host.
 	Exposure *exposure.Prober
+
+	// HTTP3 makes one QUIC handshake with the host (internal/quicprobe). Nil
+	// makes none. Set where Exposure is.
+	HTTP3 HTTP3Prober
 
 	// Now supplies the current time, so certificate arithmetic is
 	// reproducible in tests. Nil means time.Now.
@@ -604,6 +628,8 @@ func (s *Scanner) scan(ctx context.Context, host, port string) (*Result, error) 
 			facts.QueryReason = answer.Reason
 		}
 
+		s.askRenewal(ctx, out, certReport, tlsReport.Certificates)
+
 		stapling := policy.GradeStapling(facts)
 		out.Stapling = &stapling
 		out.RevocationLine = policy.RevocationLine(facts)
@@ -661,9 +687,13 @@ func (s *Scanner) scan(ctx context.Context, host, port string) (*Result, error) 
 	// The HTTPS record, and the ECH key where it carries one: a property of
 	// how a browser reaches the name, so asked only where a browser does,
 	// on port 443, and only where a handshake there completed.
+	var http3 <-chan quicprobe.Result
 	if s.inside == nil && tlsReport != nil && port == DefaultPort && slices.ContainsFunc(tlsReport.Versions, func(v tlsprobe.VersionResult) bool {
 		return v.Supported && v.Version == tls.VersionTLS13
 	}) {
+		// Beside the questions after it: where nothing answers UDP, which is
+		// most of the web, the handshake waits three seconds to say so.
+		http3 = s.startHTTP3(ctx, tlsReport, host)
 		out.HTTPS, out.ECH = s.readECH(ctx, prober, host, port)
 		out.HTTPSLine = policy.HTTPSRecordLine(*out.HTTPS)
 		out.ECHLine = policy.ECHLine(*out.HTTPS, *out.ECH)
@@ -712,6 +742,9 @@ func (s *Scanner) scan(ctx context.Context, host, port string) (*Result, error) 
 		out.Issuance = &unchecked
 	} else {
 		out.Issuance = s.checkIssuance(ctx, host)
+	}
+	if http3 != nil {
+		s.readHTTP3(out, tlsReport, host, <-http3)
 	}
 
 	// A transport measurement that did not finish cannot end strong, whatever
@@ -825,6 +858,116 @@ func coverageFacts(r *Result) policy.CoverageFacts {
 	}
 
 	return f
+}
+
+// HTTP3Prober makes a QUIC handshake with a host at an address.
+type HTTP3Prober interface {
+	Probe(ctx context.Context, host string, address netip.Addr) quicprobe.Result
+}
+
+// startHTTP3 makes the handshake a browser makes that has been told of HTTP/3,
+// at the first address a handshake over TCP reached. Nil where none is made.
+func (s *Scanner) startHTTP3(ctx context.Context, report *tlsprobe.Report, host string) <-chan quicprobe.Result {
+	if s.HTTP3 == nil || len(report.AddressesReached) == 0 {
+		return nil
+	}
+	// With the port it was reached on, which over UDP is the same.
+	reached, err := netip.ParseAddrPort(report.AddressesReached[0])
+	if err != nil {
+		return nil
+	}
+	got := make(chan quicprobe.Result, 1)
+	go func() { got <- s.HTTP3.Probe(ctx, host, reached.Addr().Unmap()) }()
+	return got
+}
+
+// readHTTP3 says what it found.
+//
+// A certificate met only there is read and graded as one met at an older
+// version of TLS is, and for the same reason (R5): a browser is given it.
+func (s *Scanner) readHTTP3(out *Result, report *tlsprobe.Report, host string, got quicprobe.Result) {
+	facts := policy.HTTP3Facts{
+		Asked: true, Address: report.AddressesReached[0], Announced: policy.AnnouncesHTTP3(*out.HTTPS),
+		Answered: got.Answered, Complete: got.Complete, OtherVersions: got.OtherVersions, NotHTTP3: got.NotHTTP3,
+		Reason: got.Reason,
+	}
+	if got.Complete && len(got.Certificates) > 0 {
+		facts.Group = got.Group.String()
+		facts.SameCertificate = presentedOverTCP(got.Certificates[0], report)
+		if !facts.SameCertificate {
+			s.readOverHTTP3(out, got.Certificates, host)
+		}
+	}
+	out.HTTP3, out.HTTP3Line = &facts, policy.HTTP3Line(facts)
+	report.Notes = append(report.Notes, policy.DescribeHTTP3(facts, policy.PostQuantumFacts{
+		Measured: report.PostQuantum.Measured, Offered: report.PostQuantum.Offered,
+	})...)
+}
+
+// presentedOverTCP says whether a certificate is one the host presented in a
+// handshake over TCP, at any version.
+func presentedOverTCP(leaf *x509.Certificate, report *tlsprobe.Report) bool {
+	if len(report.Certificates) > 0 && report.Certificates[0].Equal(leaf) {
+		return true
+	}
+	return slices.ContainsFunc(report.AlternateChains, func(a tlsprobe.AlternateChain) bool {
+		return len(a.Certificates) > 0 && a.Certificates[0].Equal(leaf)
+	})
+}
+
+// readOverHTTP3 grades a chain met only over HTTP/3.
+func (s *Scanner) readOverHTTP3(out *Result, chain []*x509.Certificate, host string) {
+	report, err := s.readChain(chain, host)
+	if err != nil {
+		out.TLS.Notes = append(out.TLS.Notes, policy.Unsettled("The certificate served over HTTP/3 is another one than "+
+			"TLS over TCP presents and could not be read, so it was not graded."))
+		return
+	}
+	if len(report.Chain) > 0 {
+		leaf := report.Chain[0]
+		report.Notes = append(report.Notes, policy.Observed(fmt.Sprintf(
+			"The certificate served over HTTP/3 is %s, signed with %s, SHA-256 %s. Its findings are in the list "+
+				"above; the certificate section describes the one served over TCP.",
+			leaf.Subject, leaf.SignatureAlgorithm, leaf.FingerprintSHA256)))
+	}
+	out.AlternateCertificates = append(out.AlternateCertificates, report)
+	out.Verdict = policy.Worst(out.Verdict, report.Verdict)
+}
+
+// RenewalAsker asks a certificate's authority when to renew it.
+type RenewalAsker interface {
+	Check(ctx context.Context, leaf *x509.Certificate, now time.Time) renewal.Answer
+}
+
+// askRenewal asks the authority that issued the certificate served when it
+// wants it renewed, and only where the chain reaches a public root: a
+// certificate somebody signed for themselves can name any issuer, and a
+// stranger's service would be asked about it. Not from the operator's network,
+// where nobody but the host is asked anything.
+func (s *Scanner) askRenewal(ctx context.Context, out *Result, cert *certinfo.Report, served []*x509.Certificate) {
+	if s.inside != nil {
+		out.RenewalLine = notAskedInside
+		return
+	}
+	if s.Renewal == nil || len(served) == 0 {
+		return
+	}
+	facts := policy.RenewalFacts{Reason: "the chain is not one a public root vouches for"}
+	now := s.now()
+	if cert.Trusted {
+		answer := s.Renewal.Check(ctx, served[0], now)
+		facts = policy.RenewalFacts{
+			Authority:   answer.Authority,
+			Start:       answer.Start,
+			End:         answer.End,
+			Overdue:     answer.Reason == "" && now.After(answer.End),
+			Explanation: answer.Explanation,
+			Reason:      answer.Reason,
+		}
+	}
+	out.Renewal = &facts
+	out.RenewalLine = policy.RenewalLine(facts, now)
+	cert.Notes = append(cert.Notes, policy.DescribeRenewal(facts)...)
 }
 
 // issuerOf finds the certificate in the chain that signed the leaf.

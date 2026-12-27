@@ -82,3 +82,49 @@ func TestWhatTheSiteDeclaresIsDrawnInBothFaces(t *testing.T) {
 		}
 	}
 }
+
+// Who else is on the page is drawn in both faces from the same words: each
+// host, whose it is where that is known, what the page gets from it and what
+// that lets it do. A report from before it was read draws nothing.
+func TestWhoElseIsOnThePageIsDrawnInBothFaces(t *testing.T) {
+	var buf bytes.Buffer
+	list := policy.WhoElse(policy.ContentFacts{Read: true, Others: []policy.OtherHost{
+		{Host: "www.googletagmanager.com", Service: "Google Tag Manager", Purpose: "loads other tags", Kind: "script"},
+		{Host: "images.example", Kind: "image"},
+	}})
+	printWebReport(&buf, webResult{Host: "example.com", Result: &webscan.Result{Host: "example.com", Policy: policy.WebVersion, Elsewhere: list}})
+	text := strings.Join(strings.Fields(buf.String()), " ")
+	for _, want := range []string{
+		"Who else is on the page 2 other hosts: one runs code in the page.",
+		"www.googletagmanager.com (Google Tag Manager, loads other tags) a script. Runs code in this page:",
+		"images.example an image. Learns each visitor's IP address.",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("the terminal does not say %q:\n%s", want, buf.String())
+		}
+	}
+	buf.Reset()
+	printWebReport(&buf, webResult{Host: "example.com", Result: &webscan.Result{Host: "example.com", Policy: policy.WebVersion}})
+	if strings.Contains(buf.String(), policy.ElsewhereLabel) {
+		t.Error("a report without the list is drawn as though it had one")
+	}
+
+	page, err := os.ReadFile("../../internal/web/assets/app.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`frag.appendChild(elsewhere(data.elsewhere));`,
+		`if (!e || typeof e.line !== "string" || !e.line) return frag;`,
+		`sectionTitle("` + policy.ElsewhereLabel + `")`,
+		`el("p", "section-note", e.line)`,
+		`el("span", "elsewhere-host", h.host)`,
+		`h.service + ", " + h.purpose`,
+		`el("span", "elsewhere-gets", h.gets)`,
+		`el("span", "elsewhere-means", h.means)`,
+	} {
+		if !strings.Contains(string(page), want) {
+			t.Errorf("the page does not carry %s, so the two faces disagree", want)
+		}
+	}
+}

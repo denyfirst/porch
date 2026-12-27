@@ -539,9 +539,11 @@ There is one password, for whoever runs the installation.
   Domains hold: nothing is checked from it, and nothing is kept for it.
 - **Domains** are kept in `porch-data/domains.sealed`: the names and the date
   each was added. Whether each is proven is asked again every time.
+- **The key that signs reports** is kept in `porch-data/signing.sealed`, once
+  there is one: see [below](#a-signed-report-for-an-auditor).
 - **A lost password cannot be recovered**, by anyone. Move
   `porch-data/access` aside and restart: a new setup code is printed, and the
-  old history, domain list and second factor are moved to
+  old history, domain list, second factor and signing key are moved to
   `porch-data/retired-<date>/`, never deleted. They open only with the old
   access file and its password.
 - **A session** is a cookie no script can read and no other site can send. It
@@ -612,6 +614,61 @@ beside it; turning the switch off and on again lists it under `denyfirst`.
   can already read everything the service holds, so it opens nothing new.
 - **Moving the access file aside** for a new password moves this file with the
   history, since it opens only with the old key.
+
+### A signed report for an auditor
+
+Under a report opened from **History**, a name opened from the **Overview**, and
+a check that has just run, **Signed, for an auditor** saves a ZIP. From the
+Overview it covers the newest report of every check on that name; elsewhere, the
+report on the page. In it:
+
+| File | What it is |
+| --- | --- |
+| `report.html` | to read and to print: what was checked and when, each broken rule with its reason, its document and how to put it right, what could not be established, and the requirements the findings touch |
+| `report.json` | the same findings as data, with each check's whole report |
+| `report.html.sig`, `report.json.sig` | a signature on each, so either can be passed on alone |
+| `signers` | the key they are checked with |
+| `CHECK.txt` | how to check them |
+
+Checking takes OpenSSH and nothing of ours, in the folder the files were
+unpacked in:
+
+```sh
+ssh-keygen -Y verify -f signers -I porch -n porch-report@denyfirst.dev -s report.html.sig < report.html
+```
+
+On Windows run it in Command Prompt: PowerShell does not take the `<`.
+
+- **What the signature shows.** That the file is as this installation wrote it.
+  The key comes in the ZIP, so by itself it shows only that the files belong
+  together: the auditor compares its fingerprint with the one **This
+  installation** shows beside **Signs reports with**, which you read out to
+  them another way than you sent the ZIP.
+- **What it does not.** When the report was made: the dates are from this
+  server's clock, and nobody else vouches for them. And that this installation
+  runs the program we released: whoever runs a server runs what is on it.
+- **What is signed.** Only what this installation kept. The page sends the names
+  of the reports, never their contents.
+- **The requirements.** Each finding names the requirements of PCI DSS v4.0.1,
+  ISO/IEC 27001:2022 Annex A and NIS2's Implementing Regulation (EU) 2024/2690
+  it touches. The reading is ours, checked against published lists of the
+  requirements and not against the standards themselves, so look each number up
+  before you rest anything on it. It says what an assessor of that requirement
+  would want to know. It does not say that a requirement is met, or
+  that one is not.
+- **The key** is an Ed25519 key of this installation's own, made with the first
+  signed report and kept in `porch-data/signing.sealed`, sealed like the
+  history. Changing the password keeps it. It is not the key denyfirst signs
+  releases with, and it signs for reports alone.
+- **If it does not open.** Porch says so and makes no other in its place, since
+  every report signed before would then look like another installation's. Put
+  the file back from a backup. Without one, move `signing.sealed` aside; the
+  next signed report makes a new key, and whoever holds an earlier report has to
+  be told that the fingerprint changed.
+- **What the ZIP gives away.** The name checked, what was found and how to put it
+  right, which is what somebody attacking it would want as well. Send it as you
+  would a list of your open problems. It names no address of this installation;
+  two reports signed by one installation can be seen to be, by the key.
 
 ---
 
@@ -750,7 +807,8 @@ program holds it, and no setting reaches it.
 - **It connects to that host and to nothing else**, on the check's own ports:
   22 for SSH, 443 for Transport, 443 and 80 for Reach. So it asks nobody what
   a public check asks others: no certificate transparency log, no revocation
-  list or responder, no public DNS, no HSTS preload list. Reach follows a
+  list or responder, no certificate authority, no public DNS, no HSTS preload
+  list. Reach follows a
   redirect only on the same name.
 - **A name is asked of your resolver alone**: for its address, and by SSH
   for its SSHFP records, which are compared with the host key. A host given
@@ -788,9 +846,8 @@ program holds it, and no setting reaches it.
 Under **Watch**, turn on **Every day** and choose the hour, in UTC. Once a
 day, a few minutes past it, the installation runs Transport, Reach, Mail and
 DNS on what is turned on under **What it checks**, and sends a message when
-something new needs looking at. SSH is not among them for a domain: it runs
-only when you ask, from its own page. A host turned on under
-**On your network** is checked from your network, as below.
+something new needs looking at. SSH has a switch of its own there. A host
+turned on under **On your network** is checked from your network, as below.
 
 - **What it checks** is chosen name by name: each proven domain, and under
   it each name a check of which is kept in History. A domain proven before
@@ -799,6 +856,11 @@ only when you ask, from its own page. A host turned on under
   somebody chose. The choice is kept in the sealed domain list, never in the
   clear, and at most 20 names under one domain are watched. The Overview
   marks each name Watch checks with **Watched daily**.
+- **SSH** is chosen apart, on the same list: a name's SSH server is offered
+  once you have checked it on the **SSH** page, and starts off, with the name's
+  other checks on or off. It has a switch of its own because a server's log
+  shows it, a few lines a day ([checks.md](checks.md#ssh)). At most 20 under one
+  domain are watched.
 - **On your network**, where internal mode is on, is chosen host by host:
   each host a check of which from your network is kept in History. Watch
   repeats on it, from your network, the checks kept about it from there:
@@ -824,12 +886,33 @@ only when you ask, from its own page. A host turned on under
 - **What counts as new**: a finding no report before it had, a verdict that
   got worse under the same rule set, a domain that stopped answering, a
   domain whose proof has gone, a key exchange that resists a quantum
-  computer less than it did ([post-quantum.md](post-quantum.md)), and a
-  certificate the public logs list for the name that the report before did not:
-  valid, and not the one the server presents. A renewal that was put in place
+  computer less than it did ([post-quantum.md](post-quantum.md)), an SSH host
+  key no earlier report about the server showed, code in the page from a host
+  no earlier report listed there, a certificate that is overdue for
+  renewal, and a certificate the public
+  logs list for the name that the report before did not: valid, and not the one
+  the server presents. A renewal that was put in place
   sends nothing, nor does the certificate it replaced, which the logs listed
   already; a search of the logs that did not answer, either time, compares
   nothing. A finding that went away is in History, and sends nothing.
+- **Another host key** is what a reinstalled server shows, and what a server
+  that only claims to be yours shows. The report in History has both keys, as
+  `ssh` prints them. If nobody changed it, find out why before anybody signs in
+  over SSH. A name with several servers behind it shows each one's key in
+  turn: each is new once.
+- **New code in the page** is what a tag somebody added looks like, and what a
+  page changed to send out what is typed into it looks like. The Reach report
+  names the host, whose it is where that is known, and what it can do
+  ([checks.md](checks.md#web)). If nobody put it there, somebody else can change
+  the page. Only a page read whole is compared.
+- **A certificate overdue for renewal** is one whose authority asked for the
+  next one by a day that has gone by, and that is still served. Usually the
+  ACME client has stopped: read what it last logged. If it has not, the
+  authority may want the certificate replaced early, which is what it does
+  before it revokes one: the report says why where the authority does. Renew
+  now either way. Counted once for each certificate.
+- For all three, Watch reads the newest 100 reports kept about the name. A report
+  deleted from History is one it no longer knows.
 - **Run now** and **Send a test message** are on the page.
 - **What it keeps on disk**, in `porch-data/watch.json`: whether it is on, its
   hour, the days it ran and last sent a message, and how many domains, hosts
@@ -1050,11 +1133,20 @@ Its secret is made on the first run under your configuration directory:
 Addresses and single labels are refused, because no record can prove them; a
 host on a private address is checked with `-allow-private` under a proven
 domain. The exit status is the worst verdict: `0` strong, `1` weak, `2`
-insecure, `3` not completed. `-limits` prints what a check cannot establish.
+insecure, `3` not completed, `4` nothing graded. `-limits` prints what a check
+cannot establish.
+
+`-sarif FILE` also writes the findings to a file in SARIF 2.1.0, which GitHub's
+Security tab and other code scanning tools read. Each finding is there once,
+with its fix and the documents it follows: an error where it is insecure and a
+warning where it is weak. A tool that is given a new list closes every alert the
+list leaves out, so nothing is written for a check that did not finish or
+graded nothing. The file names what is weak, and is readable by you alone.
 
 ### Nothing is kept
 
-`porch-scan` writes nothing to disk but its own verification secret. A
+`porch-scan` writes nothing to disk but its own verification secret, and the
+findings to the file you name with `-sarif`. A
 report is printed, or written as JSON with `-json`, and kept only if you keep
 it. `porchd` keeps every report under **History**, sealed under its
 password; nothing this project writes keeps a result in the clear.

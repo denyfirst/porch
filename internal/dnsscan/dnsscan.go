@@ -17,11 +17,12 @@
 // alias, the digest the parent holds and the keys the zone publishes. All of
 // those go to the same recursive resolver every other check uses.
 //
-// Three more are put to the servers the zone names, where the caller allows
+// Four more are put to the servers the zone names, where the caller allows
 // it, because a resolver cannot answer them: whether each server answers for
 // the zone as its own, whether it will hand the whole zone to anybody who asks
 // for it, and — for a server inside the domain being checked only — whether it
-// answers questions about domains it has nothing to do with. Those go over TCP
+// answers questions about domains it has nothing to do with, and whether it
+// says which software it runs. Those go over TCP
 // on port 53, through the guard that refuses private, loopback and reserved
 // destinations, because the addresses come out of the zone being measured.
 // One of those servers is asked for the keys and the record at the top as
@@ -57,6 +58,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/denyfirst/porch/internal/announce"
 	"github.com/denyfirst/porch/internal/demo"
 	"github.com/denyfirst/porch/internal/display"
 	"github.com/denyfirst/porch/internal/dnsclient"
@@ -870,6 +872,10 @@ type ServerAsker interface {
 	// deliberately returns a boolean rather than the zone: the caller has no
 	// way to hold what it was told not to take.
 	AskTransfer(ctx context.Context, address, zone string) (bool, error)
+
+	// AskVersion answers with what the server says it runs, and with nothing
+	// where it does not say.
+	AskVersion(ctx context.Context, address string) (string, error)
 }
 
 // recursionProbe is the name a server is asked about to see whether it answers
@@ -881,7 +887,7 @@ type ServerAsker interface {
 // answers without recursion, has said what it is.
 const recursionProbe = "recursion-probe.porch.invalid"
 
-// askServers puts two questions to the servers the zone names, where the
+// askServers puts four questions to the servers the zone names, where the
 // caller allows it.
 //
 // The first is asked of every one of them: does this server answer for this
@@ -889,11 +895,13 @@ const recursionProbe = "recursion-probe.porch.invalid"
 // resolver that reached one working server reports a working zone and says
 // nothing about the rest.
 //
-// The second is asked only of a server inside the domain being checked: will
-// it answer a question about a domain it has nothing to do with? That one is
-// about the server's behaviour rather than about this zone, and a server run
-// by a provider is somebody else's to ask about — the same rule the mail
-// check's relay question follows.
+// So is the second: does it hand the whole zone to anybody?
+//
+// The other two are asked only of a server inside the domain being checked:
+// will it answer a question about a domain it has nothing to do with, and does
+// it say which software it runs? Those are about the server's behaviour rather
+// than about this zone, and a server run by a provider is somebody else's to
+// ask about — the same rule the mail check's relay question follows.
 func (s *Scanner) askServers(ctx context.Context, domain string, facts *policy.DNSFacts) {
 	if !s.AskServers {
 		return
@@ -959,6 +967,21 @@ func (s *Scanner) askServers(ctx context.Context, domain string, facts *policy.D
 		if !within(server.Name, domain) {
 			continue
 		}
+
+		// Its own word for what it runs. A server that did not answer the
+		// first question is not asked this one: the report already says so.
+		if server.Asked {
+			if said, err := asker.AskVersion(ctx, address); err == nil {
+				server.SoftwareAsked = true
+				server.SoftwareSaid = said != ""
+				for _, sw := range announce.FromVersionAnswer(said) {
+					server.Software = append(server.Software,
+						policy.Software{Name: sw.Name, Where: sw.Where, Versioned: sw.Versioned})
+				}
+				server.SoftwareLine = policy.NameServerSoftwareLine(*server)
+			}
+		}
+
 		server.RecursionAsked = true
 		probe, err := asker.AskServer(ctx, address, recursionProbe, dnsclient.TypeA, true)
 		if err != nil {

@@ -8,9 +8,11 @@ import (
 	"crypto/sha1"
 	"crypto/sha256"
 	"encoding/binary"
+	"encoding/json"
 	"errors"
 	"net/netip"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -859,6 +861,12 @@ type servers struct {
 	// no keys and answers with a top nobody signed.
 	zones map[string]*zone
 
+	// saying is what each address answers about its own software, and
+	// failVersion the ones that send no reply to that question. A server in
+	// neither does not say.
+	saying      map[string]string
+	failVersion map[string]error
+
 	// asked records what was put to whom, so a test can say which servers
 	// were asked the second question and which were not.
 	asked []string
@@ -1064,6 +1072,89 @@ func TestOnlyTheDomainsOwnServersAreAskedAboutOtherDomains(t *testing.T) {
 	}
 	if !strings.HasSuffix(recursionProbe, ".invalid") {
 		t.Errorf("the probe %q is not a name that cannot exist", recursionProbe)
+	}
+}
+
+// Which software a server runs is asked of the domain's own servers and of no
+// provider's, reported without its version, and not graded.
+func TestOnlyTheDomainsOwnServersAreAskedWhichSoftwareTheyRun(t *testing.T) {
+	scan := func(t *testing.T, s *servers) (*Result, []string) {
+		t.Helper()
+		z := served(t)
+		z.ns = []string{"ns1.example.com", "ns2.example.com", "ns3.provider.net"}
+		z.addresses["ns1.example.com"] = []string{"192.0.2.53"}
+		z.addresses["ns2.example.com"] = []string{"198.51.100.53"}
+		z.addresses["ns3.provider.net"] = []string{"203.0.113.53"}
+		s.authoritative = map[string]bool{"192.0.2.53": true, "198.51.100.53": true, "203.0.113.53": true}
+		got := asking(t, z, s)
+		var asked []string
+		for _, q := range s.asked {
+			if address, ok := strings.CutSuffix(q, " version"); ok {
+				asked = append(asked, address)
+			}
+		}
+		return got, asked
+	}
+
+	quiet, _ := scan(t, &servers{})
+	got, asked := scan(t, &servers{saying: map[string]string{
+		"192.0.2.53": "9.18.39-Ubuntu", "198.51.100.53": "NSD 4.8.0", "203.0.113.53": "PowerDNS 4.8.3",
+	}})
+	if !slices.Equal(asked, []string{"192.0.2.53", "198.51.100.53"}) {
+		t.Errorf("the question went to %v", asked)
+	}
+	if got.Verdict != quiet.Verdict || !slices.Equal(ruleIDs(got), ruleIDs(quiet)) {
+		t.Errorf("a server that names its software was graded: %q %v", got.Verdict, ruleIDs(got))
+	}
+	ns := got.Observed.NameServers
+	if ns[0].SoftwareLine != "asked which software it runs, names BIND, with its version" ||
+		ns[1].SoftwareLine != "asked which software it runs, names NSD, with its version" {
+		t.Errorf("the rows read %q and %q", ns[0].SoftwareLine, ns[1].SoftwareLine)
+	}
+	if ns[2].SoftwareAsked || ns[2].SoftwareLine != "" {
+		t.Errorf("the provider's server reads %+v", ns[2])
+	}
+	if !noteSaying(got, "the name servers give the version of BIND (ns1.example.com), NSD (ns2.example.com).") ||
+		!noteSaying(got, "version none in BIND's options; hide-version: yes in NSD") {
+		t.Errorf("the notes read %v", noteTexts(got))
+	}
+	kept, err := json.Marshal(got)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, version := range []string{"9.18", "4.8"} {
+		if strings.Contains(string(kept), version) {
+			t.Errorf("the report holds the version %s", version)
+		}
+	}
+
+	// One that does not say, and one whose operator wrote something else.
+	got, _ = scan(t, &servers{saying: map[string]string{"198.51.100.53": "go away"}})
+	ns = got.Observed.NameServers
+	if ns[0].SoftwareLine != "asked which software it runs, does not say" ||
+		ns[1].SoftwareLine != "asked which software it runs, names none this check knows" {
+		t.Errorf("the rows read %q and %q", ns[0].SoftwareLine, ns[1].SoftwareLine)
+	}
+	if noteSaying(got, "version of") {
+		t.Errorf("no version was named and the notes read %v", noteTexts(got))
+	}
+	if kept, _ := json.Marshal(got); strings.Contains(string(kept), "go away") {
+		t.Error("the report holds the operator's own words")
+	}
+
+	// One that answered the first question and not this one says nothing about
+	// itself, and one that did not answer the first is not asked.
+	got, asked = scan(t, &servers{
+		failVersion: map[string]error{"192.0.2.53": errors.New("dnsclient: reading the reply: EOF")},
+		fail:        map[string]error{"198.51.100.53": errors.New("dnsclient: reaching the name server: connection refused")},
+	})
+	if !slices.Equal(asked, []string{"192.0.2.53"}) {
+		t.Errorf("the question went to %v", asked)
+	}
+	for _, server := range got.Observed.NameServers {
+		if server.SoftwareAsked || server.SoftwareLine != "" {
+			t.Errorf("%s reads %q", server.Name, server.SoftwareLine)
+		}
 	}
 }
 
@@ -1450,6 +1541,12 @@ func (s *servers) AskTransfer(_ context.Context, address, _ string) (bool, error
 		return true, nil
 	}
 	return false, dnsclient.ErrNoTransfer
+}
+
+// AskVersion answers with what this address says it runs.
+func (s *servers) AskVersion(_ context.Context, address string) (string, error) {
+	s.asked = append(s.asked, address+" version")
+	return s.saying[address], s.failVersion[address]
 }
 
 // Whether the zone can be read whole is asked of every server the zone names,

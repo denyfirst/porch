@@ -13,6 +13,7 @@ import (
 	"github.com/denyfirst/porch/internal/hstspreload"
 	"github.com/denyfirst/porch/internal/leaks"
 	"github.com/denyfirst/porch/internal/policy"
+	"github.com/denyfirst/porch/internal/sarif"
 	"github.com/denyfirst/porch/internal/verify"
 	"github.com/denyfirst/porch/internal/webprobe"
 	"github.com/denyfirst/porch/internal/webscan"
@@ -31,6 +32,10 @@ const (
 	// after -check, and this list is the one place a reader looks to find out
 	// what they may type.
 	checkNames = "names"
+
+	// checkLookalikes looks for names that pass for a domain. It grades
+	// nothing either.
+	checkLookalikes = "lookalikes"
 )
 
 // checkKnown refuses a check nobody wrote.
@@ -40,11 +45,11 @@ const (
 // believes it is testing something it has never tested.
 func checkKnown(name string) error {
 	switch name {
-	case checkTLS, checkWeb, checkMail, checkDNS, checkSSH, checkNames:
+	case checkTLS, checkWeb, checkMail, checkDNS, checkSSH, checkNames, checkLookalikes:
 		return nil
 	}
-	return fmt.Errorf("unknown check %q: it is %s, %s, %s, %s, %s or %s",
-		name, checkTLS, checkWeb, checkMail, checkDNS, checkSSH, checkNames)
+	return fmt.Errorf("unknown check %q: it is %s, %s, %s, %s, %s, %s or %s",
+		name, checkTLS, checkWeb, checkMail, checkDNS, checkSSH, checkNames, checkLookalikes)
 }
 
 // limitsFor selects the limits of the check being run, and the page that
@@ -121,7 +126,7 @@ func webScanner(timeout time.Duration, allowPrivate bool) *webscan.Scanner {
 }
 
 // runWeb measures how each target is reached over HTTP.
-func runWeb(ctx context.Context, scope *verify.Scope, targets []string, timeout time.Duration, allowPrivate, asJSON bool) int {
+func runWeb(ctx context.Context, scope *verify.Scope, targets []string, timeout time.Duration, allowPrivate, asJSON bool, findings findingsFile) int {
 	scanner := webScanner(timeout, allowPrivate)
 	scanner.Verify = scope
 
@@ -149,7 +154,15 @@ func runWeb(ctx context.Context, scope *verify.Scope, targets []string, timeout 
 		}
 	}
 
-	return exitCode(webOutcomes(reports))
+	graded := make([]sarif.Report, 0, len(reports))
+	for _, r := range reports {
+		one := sarif.Report{Check: checkWeb, Target: r.Host}
+		if r.Result != nil {
+			one.Verdict, one.Body = r.Verdict, r.Result
+		}
+		graded = append(graded, one)
+	}
+	return findings.write(os.Stderr, graded, exitCode(webOutcomes(reports)))
 }
 
 func webOutcomes(results []webResult) []outcome {
@@ -199,6 +212,7 @@ func printWebReport(w io.Writer, r webResult) {
 	printFindings(w, r.Findings, r.Host)
 
 	printDeclared(w, r)
+	printElsewhere(w, r)
 	printChains(w, r)
 	printNotes(w, r.Notes, webMethodPage)
 
@@ -278,6 +292,23 @@ func printDeclared(w io.Writer, r webResult) {
 	for _, d := range r.Declared {
 		fmt.Fprintf(w, "    %-*s  %s\n", width, d.Label, d.Says)
 		printChecked(w, "      ", d.Checked, false)
+	}
+}
+
+// printElsewhere writes who else is on the page, a host each: whose it is
+// where that is known, what the page gets from it and what that lets it do.
+// The words are internal/policy's, as the page's are (R16).
+func printElsewhere(w io.Writer, r webResult) {
+	if r.Result == nil || r.Elsewhere == nil {
+		return
+	}
+	fmt.Fprintf(w, "\n  %s\n    %s\n", policy.ElsewhereLabel, wrap(r.Elsewhere.Line, 72, "    "))
+	for _, h := range r.Elsewhere.Hosts {
+		name := h.Host
+		if h.Service != "" {
+			name += "  (" + h.Service + ", " + h.Purpose + ")"
+		}
+		fmt.Fprintf(w, "    %s\n      %s\n", name, wrap(h.Gets+". "+h.Means, 70, "      "))
 	}
 }
 

@@ -11,6 +11,13 @@
 // page's path and not on this one would be a guard the schedule walks around.
 // The reports go to History, as every check's does.
 //
+// Transport, Reach, Mail and DNS on each domain and name chosen, and SSH
+// where that was chosen apart: a check of an SSH server is a line in its log,
+// so it is offered only for a name somebody checked with it, and starts off.
+// A server whose host key is not one any kept report about it has shown is
+// something to look at, whatever its verdict; so is a host with code in the
+// page that no kept report has listed.
+//
 // # When
 //
 // Once a day, a few minutes past the hour the operator chose, in UTC; at
@@ -45,6 +52,7 @@ package watch
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/rand"
 	"encoding/json"
@@ -61,17 +69,21 @@ import (
 	"github.com/denyfirst/porch/internal/vault"
 )
 
-// Checks are the checks a scheduled run makes on each domain, in the order a
-// report draws them.
+// Checks are the checks a scheduled run makes on each domain and name chosen,
+// in the order a report draws them.
 var Checks = []string{"tls", "web", "mail", "dns"}
+
+// SSH is the check a run makes beside them, or alone, on a name where it was
+// chosen apart.
+const SSH = "ssh"
 
 // NetworkChecks are the checks a scheduled run may repeat on a host on the
 // operator's network, in the order a report draws them: of these, the ones a
 // report from the network is kept about for the host. Each is one the
 // service answers from the network (httpapi.FromNetwork); a test holds the
-// two equal. SSH is among them, as it is not for a domain: a host is chosen
-// here after SSH existed, and only where somebody checked it with SSH.
-var NetworkChecks = []string{"tls", "web", "ssh"}
+// two equal. SSH is among them, and has no switch of its own as it has for a
+// domain: it is repeated only where somebody checked the host with it.
+var NetworkChecks = []string{"tls", "web", SSH}
 
 // NetworkHosts is internal mode's choice of the hosts on the operator's
 // network Watch checks (internal/inside.Settings), kept sealed beside the
@@ -91,6 +103,7 @@ type DomainLister interface {
 // as the domains themselves.
 type DomainChooser interface {
 	SetWatch(name string, on bool) error
+	SetWatchSSH(name string, on bool) error
 }
 
 // HistoryReader is the history (internal/vault.Vault).
@@ -101,6 +114,9 @@ type HistoryReader interface {
 
 // ErrNotOffered is a name the Watch page does not offer.
 var ErrNotOffered = errors.New("that name is not one Watch offers: a proven domain, or a name under one that a report is kept about")
+
+// ErrSSHNotOffered is a name whose SSH server the page does not offer.
+var ErrSSHNotOffered = errors.New("the SSH server of that name is not one Watch offers: a report of it is kept first")
 
 // ErrHostNotOffered is a host on the operator's network the page does not
 // offer, and ErrInternalOff one turned on while internal mode is off, when
@@ -130,7 +146,11 @@ const (
 	catchUp = 5 * time.Minute
 	// maxBody bounds a report read back from the API.
 	maxBody = 8 << 20
-	date    = "2006-01-02"
+	// maxAsked bounds the kept reports of one name a run reads to say whether
+	// a host key, or a host with code in the page, was seen before. The newest
+	// answers where nothing changed, so only what did is asked further back.
+	maxAsked = 100
+	date     = "2006-01-02"
 )
 
 // Result is what one run found, as numbers. Hosts are those on the
@@ -194,6 +214,11 @@ type Name struct {
 
 	// Under is the domain on the list it is under; empty for a domain.
 	Under string `json:"under,omitempty"`
+
+	// SSH is whether the page offers its SSH server, which it does once a
+	// report of it is kept, and SSHOn whether Watch checks that server.
+	SSH   bool `json:"ssh,omitempty"`
+	SSHOn bool `json:"sshOn,omitempty"`
 }
 
 // Service runs the schedule.
@@ -457,8 +482,8 @@ func (s *Service) run(ctx context.Context) Result {
 		entries = list
 	}
 	var passes []pass
-	for _, domain := range s.watched() {
-		passes = append(passes, pass{target: domain, checks: Checks})
+	for _, name := range s.watchedNames() {
+		passes = append(passes, name)
 		res.Domains++
 	}
 	for _, host := range s.watchedHosts(entries) {
@@ -501,7 +526,9 @@ func (s *Service) run(ctx context.Context) Result {
 			res.Checks++
 			switch {
 			case status == http.StatusOK:
-				things += newThings(prior, read(body))
+				now := read(body)
+				things += newThings(prior, now)
+				things += s.newToHistory(entries, p, check, now)
 			case refusedForGood(body):
 				// The name is no longer one this installation may check:
 				// its proof is gone. That is something to look at.
@@ -535,6 +562,65 @@ func (s *Service) run(ctx context.Context) Result {
 	s.last = &res
 	s.mu.Unlock()
 	return res
+}
+
+// newToHistory counts what a report just made shows that no report kept
+// before this run has shown for that name, by the same check and from the
+// same place: an SSH server's host key, each host whose code is in the page,
+// and a certificate overdue for renewal.
+//
+// The first two are nothing where no kept report was in a position to show
+// them, since what is there is then not known to be new. A certificate
+// overdue is something to look at either way.
+//
+// Every kept report is asked and not the newest alone, for two reasons. A
+// server that did not answer yesterday and answers today with another key is
+// the case that matters most. And a name with several servers behind it, or a
+// page whose advertisements change, shows each thing in turn, which is new
+// the first time and never again.
+func (s *Service) newToHistory(entries []vault.Entry, p pass, check string, now reading) int {
+	seen, looked := now.shown(check)
+	if !looked || len(seen) == 0 {
+		return 0
+	}
+	left := map[string]bool{}
+	for _, x := range seen {
+		left[x] = true
+	}
+	var kept []vault.Entry
+	for _, e := range entries {
+		if e.From == p.from && e.Check == check && strings.EqualFold(e.Target, p.target) {
+			kept = append(kept, e)
+		}
+	}
+	slices.SortFunc(kept, func(a, b vault.Entry) int {
+		return cmp.Or(cmp.Compare(b.Date, a.Date), cmp.Compare(b.Seq, a.Seq))
+	})
+	if len(kept) > maxAsked {
+		kept = kept[:maxAsked]
+	}
+	compared := false
+	for _, e := range kept {
+		rec, err := s.History.Get(e.ID)
+		if err != nil {
+			continue
+		}
+		before, looked := read(rec.Report).shown(check)
+		if !looked {
+			continue
+		}
+		compared = true
+		for _, x := range before {
+			delete(left, x)
+		}
+		if len(left) == 0 {
+			return 0
+		}
+	}
+	if !compared && check != "tls" {
+		return 0
+	}
+	return len(left)
 }
 
 // pass is one name a run checks: what it is, where from (empty for the
@@ -687,9 +773,55 @@ func (s *Service) watched() []string {
 	return out
 }
 
+// watchedSSH are the names whose SSH server Watch checks, by the same rule.
+func (s *Service) watchedSSH() []string {
+	list, err := s.Domains.List()
+	if err != nil {
+		return nil
+	}
+	var out []string
+	for _, d := range list {
+		if d.Proven != nil && !*d.Proven {
+			continue
+		}
+		for _, n := range d.WatchSSH {
+			out = append(out, strings.ToLower(n))
+		}
+	}
+	return out
+}
+
+// watchedNames are the passes a run makes from the internet: one for each
+// name, however many of its checks were chosen, so that a name counts once.
+func (s *Service) watchedNames() []pass {
+	var out []pass
+	at := map[string]int{}
+	add := func(name string, checks ...string) {
+		i, ok := at[name]
+		if !ok {
+			i = len(out)
+			at[name] = i
+			out = append(out, pass{target: name})
+		}
+		for _, c := range checks {
+			if !slices.Contains(out[i].checks, c) {
+				out[i].checks = append(out[i].checks, c)
+			}
+		}
+	}
+	for _, name := range s.watched() {
+		add(name, Checks...)
+	}
+	for _, name := range s.watchedSSH() {
+		add(name, SSH)
+	}
+	return out
+}
+
 // names are what the page offers to check every day, a domain followed by
 // the names under it: those a report of one of Watch's checks is kept about,
-// and those chosen already, so that one can always be turned off. A domain
+// and those chosen already, so that one can always be turned off. A name's
+// SSH server is offered beside it once a report of that is kept. A domain
 // known to be unproven is not offered; nothing could check it.
 func (s *Service) names() []Name {
 	list, err := s.Domains.List()
@@ -714,14 +846,18 @@ func (s *Service) names() []Name {
 		}
 		return best
 	}
+	ssh := map[string]bool{}
 	if entries, _, err := s.History.List(); err == nil {
 		for _, e := range entries {
 			// A name is offered from what was kept about it from the
 			// internet, which is where Watch checks it from.
-			if !slices.Contains(Checks, e.Check) || e.From != "" {
+			if e.From != "" || (e.Check != SSH && !slices.Contains(Checks, e.Check)) {
 				continue
 			}
 			name := strings.ToLower(e.Target)
+			if e.Check == SSH {
+				ssh[name] = true
+			}
 			if o := owner(name); o != "" {
 				if under[o] == nil {
 					under[o] = map[string]bool{}
@@ -732,7 +868,17 @@ func (s *Service) names() []Name {
 	}
 	out := []Name{}
 	for _, d := range proven {
-		out = append(out, Name{Name: d.Name, On: d.Watched()})
+		sshOn := map[string]bool{}
+		for _, n := range d.WatchSSH {
+			sshOn[n] = true
+			if n != d.Name {
+				if under[d.Name] == nil {
+					under[d.Name] = map[string]bool{}
+				}
+				under[d.Name][n] = true
+			}
+		}
+		out = append(out, Name{Name: d.Name, On: d.Watched(), SSH: ssh[d.Name] || sshOn[d.Name], SSHOn: sshOn[d.Name]})
 		chosen := map[string]bool{}
 		for _, n := range d.WatchNames {
 			chosen[n] = true
@@ -750,7 +896,7 @@ func (s *Service) names() []Name {
 		}
 		slices.Sort(sorted)
 		for _, n := range sorted {
-			out = append(out, Name{Name: n, On: chosen[n], Under: d.Name})
+			out = append(out, Name{Name: n, On: chosen[n], Under: d.Name, SSH: ssh[n] || sshOn[n], SSHOn: sshOn[n]})
 		}
 	}
 	return out
@@ -770,6 +916,21 @@ func (s *Service) Watch(name string, on bool) error {
 		}
 	}
 	return ErrNotOffered
+}
+
+// WatchSSH turns the daily check of one offered name's SSH server on or off.
+// One the page does not offer is ErrSSHNotOffered, for the reason Watch gives.
+func (s *Service) WatchSSH(name string, on bool) error {
+	if s.Chooser == nil {
+		return ErrSSHNotOffered
+	}
+	name = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(name)), ".")
+	for _, n := range s.names() {
+		if n.Name == name && n.SSH {
+			return s.Chooser.SetWatchSSH(name, on)
+		}
+	}
+	return ErrSSHNotOffered
 }
 
 // check runs one check through the API, as the page would ask it: from the

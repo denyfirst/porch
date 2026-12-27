@@ -86,6 +86,18 @@ const CHECKS = {
     working: "Asking what has been published under this domain, and what each name is doing now.",
     build: (data) => buildNames(data),
   },
+  // An installation's alone, on a page of its own: these names are other
+  // people's, and the inventory above says it invented none.
+  lookalikes: {
+    label: "Lookalikes",
+    says: "names that pass for yours, and who can take mail at them",
+
+    endpoint: "/api/v1/lookalikes/scan",
+    methodPage: CHECKS_DOC + "#lookalikes",
+    working: "Asking the resolver about the names that pass for this one.",
+    build: (data) => buildLookalikes(data),
+    installationOnly: true,
+  },
   mail: {
     label: "Mail",
     says: "SPF, DKIM, DMARC, MTA-STS and the mail servers",
@@ -620,8 +632,9 @@ function versions(tls) {
     // The suite it was accepted with goes here too, since this is now the
     // only row SSL 3.0 has.
     const grade = ssl3.accepted && ssl3.versionGrade ? ssl3.versionGrade.verdict : "";
-    const suite = ssl3.accepted && ssl3.suite ? "  ·  " + ssl3.suite.name : "";
-    row.appendChild(el("td", markClass(grade), grade ? grade + suite : "—"));
+    const cell = el("td", markClass(grade), grade || "—");
+    if (grade && ssl3.suite) gradedSuite(cell, grade, ssl3.suite.name, "");
+    row.appendChild(cell);
     body.appendChild(row);
   }
 
@@ -667,6 +680,15 @@ function addressSays(a) {
   return a.version + " " + a.suite + ", certificate " + cert;
 }
 
+// gradedSuite sets a grade and the suite it is for in one cell. A suite's name
+// is one word of up to forty-five characters: left whole, it set the width of
+// its column on a phone, and the page scrolled sideways.
+function gradedSuite(cell, verdict, name, rest) {
+  cell.textContent = verdict + "  ·  ";
+  cell.appendChild(el("span", "suite-name", name));
+  if (rest) cell.appendChild(document.createTextNode(rest));
+}
+
 function legacy(tls) {
   const l = tls && tls.legacy;
   if (!l || !l.asked) return document.createDocumentFragment();
@@ -697,7 +719,8 @@ function legacy(tls) {
     row.appendChild(outcomeCell({ supported: a.accepted, refused: a.refused, error: a.reason }));
     const suite = a.accepted && a.suite ? a.suite : null;
     row.appendChild(el("td", markClass(suite ? suite.verdict : ""),
-      suite ? suite.verdict + "  ·  " + suite.name + " at " + a.version : "—"));
+      suite ? null : "—"));
+    if (suite) gradedSuite(row.lastChild, suite.verdict, suite.name, " at " + a.version);
     body.appendChild(row);
   };
   // The same rows the terminal prints, in its words (R16). Named for what
@@ -849,6 +872,9 @@ function ciphers(tls, report) {
   if (report && report.echLine) {
     fact("Encrypted hello", report.echLine);
   }
+  if (report && report.http3Line) {
+    fact("HTTP/3", report.http3Line);
+  }
   // Services on the host that should not face the internet. Built by the
   // server, so both faces read the same line (R16).
   if (report && report.exposureLine) {
@@ -980,6 +1006,9 @@ function certificate(cert, tls, issuance, stapling, report) {
   // distinction between a server that could staple and did not and one that
   // has nothing to staple is the whole content of this line.
   pair("Revocation", report && report.revocationLine, "not checked");
+
+  // When the authority that issued it asks for the next one.
+  pair("Renewal", report && report.renewalLine, "not asked");
 
   // Issuance sits above transparency because the two are halves of one
   // question in the order they happen: who may obtain a certificate for this
@@ -1417,6 +1446,7 @@ function buildWeb(data) {
 
   const frag = document.createDocumentFragment();
   frag.appendChild(declared(data.declared));
+  frag.appendChild(elsewhere(data.elsewhere));
   frag.appendChild(chains(data.observed));
   frag.appendChild(notes(data.notes, verdict, CHECKS.web.methodPage));
   return frag;
@@ -1708,6 +1738,43 @@ function declared(rows) {
   return frag;
 }
 
+// elsewhere draws who else is on the page: each host that is not the page's
+// own and gives it something, whose it is where that is known, what the page
+// gets from it and what that lets it do. The words are the server's
+// (internal/policy.WhoElse), so the terminal says the same (R16), and a host
+// is text and never a link: it is somebody else's, chosen by the page.
+//
+// Not marked, because it is not graded: whether one of these belongs on the
+// page is for its owner to say. A report from before it was read has none,
+// and draws nothing rather than an empty list.
+function elsewhere(e) {
+  const frag = document.createDocumentFragment();
+  if (!e || typeof e.line !== "string" || !e.line) return frag;
+  frag.appendChild(sectionTitle("Who else is on the page"));
+  frag.appendChild(el("p", "section-note", e.line));
+  const hosts = Array.isArray(e.hosts) ? e.hosts : [];
+  if (!hosts.length) return frag;
+
+  const table = el("table", "grid elsewhere");
+  const body = el("tbody");
+  for (const h of hosts) {
+    const tr = el("tr");
+    const who = el("th");
+    who.scope = "row";
+    who.appendChild(el("span", "elsewhere-host", h.host));
+    if (h.service) who.appendChild(el("span", "elsewhere-service", h.service + ", " + h.purpose));
+    tr.appendChild(who);
+    const what = el("td");
+    what.appendChild(el("span", "elsewhere-gets", h.gets));
+    what.appendChild(el("span", "elsewhere-means", h.means));
+    tr.appendChild(what);
+    body.appendChild(tr);
+  }
+  table.appendChild(body);
+  frag.appendChild(table);
+  return frag;
+}
+
 // checkedList draws what a line counted, one item each, folded under the line
 // until asked for: the files a site was asked for, the ports a host was asked
 // on. The words are the server's (internal/policy.Checked), so the page and
@@ -1814,6 +1881,12 @@ function delegation(facts) {
           "blocks one operator holds count separately."));
   }
 
+  for (const server of servers) {
+    if (server.softwareLine) {
+      frag.appendChild(el("p", "section-note", server.name + ": " + server.softwareLine + "."));
+    }
+  }
+
   frag.appendChild(el("p", "section-note", parentSays(facts)));
 
   // What the zone above hands out as each server's address, where it hands out
@@ -1896,7 +1969,69 @@ function buildMail(data) {
 
   const frag = document.createDocumentFragment();
   frag.appendChild(zone(data.observed));
+  frag.appendChild(clientPorts(data.observed));
+  frag.appendChild(mailLock(data.lock, data.domain));
   frag.appendChild(notes(data.notes, verdict, CHECKS.mail.methodPage));
+  return frag;
+}
+
+// clientPorts draws what the domain's own mail servers offer the people who
+// read and send mail through them: a table for each server, a row for each
+// port that answered and one for those that did not. The words are the
+// server's (internal/policy.ClientPortLine), so the terminal says the same
+// (R16). A report from before they were asked draws nothing.
+function clientPorts(facts) {
+  const frag = document.createDocumentFragment();
+  if (!facts || !facts.clientPortsLine) return frag;
+  frag.appendChild(sectionTitle("What mail programs connect to"));
+  frag.appendChild(el("p", "section-note", facts.clientPortsLine));
+  const ports = Array.isArray(facts.clientPorts) ? facts.clientPorts : [];
+  for (const host of facts.clientHosts || []) {
+    frag.appendChild(el("p", "client-ports-host", host));
+    const table = el("table", "grid");
+    table.setAttribute("aria-label", host);
+    const body = el("tbody");
+    const line = (name, says) => {
+      const tr = el("tr");
+      const th = el("th", null, name);
+      th.scope = "row";
+      tr.appendChild(th);
+      tr.appendChild(el("td", null, says));
+      body.appendChild(tr);
+    };
+    const own = ports.filter((p) => p.host === host);
+    for (const p of own.filter((p) => p.open === true)) line(p.port + " " + p.for, p.line);
+    const silent = own.filter((p) => p.open !== true).map((p) => p.port);
+    if (silent.length) line("No answer", "from here on " + silent.join(", "));
+    table.appendChild(body);
+    frag.appendChild(table);
+  }
+  return frag;
+}
+
+// mailLock draws the three records of a domain that sends no mail, where
+// nothing published says this one does: which are there, and the ones that are
+// not, ready to publish. The words are the server's (internal/policy.
+// LockForNoMail), so the terminal says the same (R16). A report without them
+// draws nothing: the domain uses mail, or that was not established.
+function mailLock(lock, domain) {
+  const frag = document.createDocumentFragment();
+  if (!lock || typeof lock.line !== "string" || !Array.isArray(lock.records)) return frag;
+  frag.appendChild(sectionTitle("If this domain sends no mail"));
+  frag.appendChild(el("p", "section-note", lock.line));
+  const list = el("ul", "mail-lock");
+  for (const r of lock.records) {
+    if (!r || !r.example) continue;
+    const item = el("li", "mail-lock-record");
+    const head = el("p", "mail-lock-head");
+    head.appendChild(el("span", "mail-lock-kind", r.kind));
+    head.appendChild(el("span", "mail-lock-state", r.published === true ? "Published" : "Missing"));
+    item.appendChild(head);
+    item.appendChild(el("p", "mail-lock-says", r.says));
+    if (r.published !== true) item.appendChild(fixExample(r.example, domain));
+    list.appendChild(item);
+  }
+  frag.appendChild(list);
   return frag;
 }
 
@@ -2305,6 +2440,7 @@ if (form) form.addEventListener("submit", async event => {
   try {
     const data = await check(target, CHECK, asked());
     if (CHECK_NAME === "names") namesFrame(result, domainOnly(target), data);
+    else if (CHECK_NAME === "lookalikes") lookalikesFrame(result, data);
     else {
       show(CHECK.build(data));
       explainReport(result);
@@ -2864,29 +3000,35 @@ function reportFix(fix, target) {
   box.appendChild(el("summary", "report-fix-title", "How to fix"));
   box.appendChild(el("p", "report-fix-steps", fixFill(fix.steps, target)));
   for (const example of Array.isArray(fix.examples) ? fix.examples : []) {
-    const wrap = el("div", "report-fix-example");
-    const head = el("div", "report-fix-head");
-    head.appendChild(el("span", "report-fix-for", example.for || ""));
-    const select = el("button", "report-fix-select", "Select");
-    select.type = "button";
-    head.appendChild(select);
-    wrap.appendChild(head);
-    const pre = el("pre", "report-fix-text");
-    const code = el("code", null, fixFill(example.text, target));
-    pre.appendChild(code);
-    wrap.appendChild(pre);
-    select.addEventListener("click", () => {
-      const range = document.createRange();
-      range.selectNodeContents(code);
-      const selection = window.getSelection();
-      selection.removeAllRanges();
-      selection.addRange(range);
-      select.textContent = "Selected";
-      setTimeout(() => { select.textContent = "Select"; }, 1500);
-    });
-    box.appendChild(wrap);
+    box.appendChild(fixExample(example, target));
   }
   return box;
+}
+
+// fixExample is one piece of configuration or one record, with the domain
+// filled in, and a button that selects all of it.
+function fixExample(example, target) {
+  const wrap = el("div", "report-fix-example");
+  const head = el("div", "report-fix-head");
+  head.appendChild(el("span", "report-fix-for", example.for || ""));
+  const select = el("button", "report-fix-select", "Select");
+  select.type = "button";
+  head.appendChild(select);
+  wrap.appendChild(head);
+  const pre = el("pre", "report-fix-text");
+  const code = el("code", null, fixFill(example.text, target));
+  pre.appendChild(code);
+  wrap.appendChild(pre);
+  select.addEventListener("click", () => {
+    const range = document.createRange();
+    range.selectNodeContents(code);
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    select.textContent = "Selected";
+    setTimeout(() => { select.textContent = "Select"; }, 1500);
+  });
+  return wrap;
 }
 
 function reportFrame(container, target, names, chosen, opts) {
@@ -3034,9 +3176,11 @@ function reportFrame(container, target, names, chosen, opts) {
     row.appendChild(what);
     const policy = el("span", "report-row-policy", "—");
     row.appendChild(policy);
-    const count = el("span", "report-row-count", on ? "running" : "not selected");
+    // A report opened from what was kept left nothing out: there is none of
+    // that check to open.
+    const count = el("span", "report-row-count", on ? "running" : opts.when ? "no report kept" : "not selected");
     row.appendChild(count);
-    const state = el("span", "stamp stamp-small stamp-pending", on ? "running" : "off");
+    const state = el("span", "stamp stamp-small stamp-pending", on ? "running" : opts.when ? "none" : "off");
     row.appendChild(state);
     board.appendChild(row);
     if (!on) return;
@@ -3129,7 +3273,35 @@ function reportKeep(frame) {
   const actions = el("div", "report-keep-actions");
   actions.appendChild(downloadLink(data));
   actions.appendChild(printButton());
+  // The signed one is made by the installation, from its own copies, so it is
+  // offered once every report on the page is known to be kept there.
+  if (answered.every((e) => e.kept)) {
+    actions.appendChild(signedLink(answered.map((e) => e.kept)));
+    say.appendChild(el("p", "report-keep-note",
+      "Signed is a ZIP for an auditor, made by this installation from the copies it keeps: the findings, " +
+      "the requirements of PCI DSS, ISO 27001 and NIS2 they touch, and how to check the signature."));
+  }
   frame.keep.appendChild(actions);
+}
+
+// signedLink asks the installation for the signed report of the reports named,
+// one of each check. It names them and sends nothing of what is on the page:
+// what is signed is what was kept, never what a page says was.
+function signedLink(ids) {
+  const anchor = el("a", "download", "Signed, for an auditor");
+  anchor.href = "/api/v1/signed?" + ids.map((id) => "report=" + encodeURIComponent(id)).join("&");
+  // The name it is saved under comes with the answer.
+  anchor.download = "";
+  return anchor;
+}
+
+// reportKept says which kept report each check of a frame was drawn from, or
+// was kept as, and offers it signed.
+function reportKept(frame, ids) {
+  for (const entry of frame.entries) {
+    if (ids.has(entry.name)) entry.kept = ids.get(entry.name);
+  }
+  reportKeep(frame);
 }
 
 // reportCurrent marks the check whose card is being read, in the bar, and
@@ -3194,12 +3366,12 @@ function reportNavSays(entry) {
   entry.navState.className = entry.state.className.replace("stamp stamp-small", "report-nav-state");
 }
 
-// reportFacts sets a list of labelled values as cells, each label over its
-// value, so a short value takes a short cell and a long one the whole row.
-// Set as one column of label and value, every row of a certificate came out
-// the same length, and a reader could not tell its validity from its
-// fingerprint without reading both. A row with no label of its own continues
-// the one above it, as the logged certificates continue "Logged".
+// reportFacts sets a list of labelled values one to a row, each name in the
+// band down the left and its value beside it, as the tables of what a site
+// sends and what a zone says are set. They were cells of two widths until
+// v0.50.1, in the transport check alone, so one report was read in two ways.
+// A row with no label of its own continues the one above it, as the logged
+// certificates continue "Logged".
 //
 // Only the arrangement changes: every node the builder made is kept, in the
 // order it made them.
@@ -3219,11 +3391,7 @@ function reportFacts(dl) {
   }
   clear(dl);
   dl.className = "report-facts";
-  for (const c of cells) {
-    const values = c.querySelectorAll("dd");
-    if (values.length > 1 || c.textContent.length > 46) c.classList.add("report-fact-wide");
-    dl.appendChild(c);
-  }
+  for (const c of cells) dl.appendChild(c);
 }
 
 // reportProof says what this deployment required before it measured the name,
@@ -3324,6 +3492,9 @@ function reportShow(frame, entry, data) {
   entry.state.textContent = data.verdict ? verdict : "not graded";
   entry.state.className = "stamp stamp-small " + verdictClass("stamp", verdict);
   reportNavSays(entry);
+  // Which kept copy this is, if any, is said after it (reportKept): a check
+  // asked again is not the report the last one was kept as.
+  entry.kept = null;
   reportKeep(frame);
   if (data.policy) entry.policy.textContent = data.policy;
 
@@ -3576,15 +3747,19 @@ async function reportAgain(frame, entry, f) {
   reportTally(frame);
   if (entry.data) {
     await reportSince(entry, frame.target, frame.network);
-    if (frame.remembers && before !== null) await sessionReplace(frame.target, entry.name, before, frame.network);
+    if (frame.remembers && before !== null) {
+      const kept = await sessionReplace(frame.target, entry.name, before, frame.network);
+      if (kept) reportKept(frame, new Map([[entry.name, kept]]));
+    }
   }
 }
 
 // sessionReplace points the run a check's page remembers for this sign-in at the
 // report checking again kept, in place of the one it replaces, and leaves
-// the rest of the run as it was.
+// the rest of the run as it was. It returns that report's name in History, or
+// null where there is none.
 async function sessionReplace(target, check, before, network) {
-  if (DEMO_SITE) return;
+  if (DEMO_SITE) return null;
   try {
     const list = await historyRequest("GET", "/api/v1/history");
     const entries = (list && list.entries) || [];
@@ -3592,14 +3767,16 @@ async function sessionReplace(target, check, before, network) {
       e.check === check && String(e.target).toLowerCase() === String(target).toLowerCase() &&
       sameFrom(e, network))
       .sort((a, b) => b.seq - a.seq)[0];
-    if (!kept) return;
+    if (!kept) return null;
     const last = await historyRequest("GET", "/api/v1/session/last");
     const ids = ((last && last.ids) || []).filter((id) => typeof id === "string");
     const checkOf = new Map(entries.map((e) => [e && e.id, e && e.check]));
     const others = ids.filter((id) => checkOf.get(id) !== check);
     await sessionLast(others.concat(kept.id));
+    return kept.id;
   } catch {
     // Not remembered for the session: the report is still in History.
+    return null;
   }
 }
 
@@ -3725,6 +3902,78 @@ function namesFrame(container, target, data, opts) {
   reportLists(body);
   explainReport(body);
   container.appendChild(body);
+}
+
+/*
+  The names that pass for a domain, in the same frame. Nothing is graded, so
+  nothing is coloured as a verdict: a name that can take mail is a fact about
+  somebody else's name, and which of them matters is the reader's to say.
+*/
+function lookalikesFrame(container, data) {
+  clear(container);
+  container.hidden = false;
+  data = data || {};
+  const names = Array.isArray(data.names) ? data.names : [];
+
+  const cover = el("header", "report-cover");
+  const lead = el("div", "report-lead");
+  lead.appendChild(el("p", "report-eyebrow", "Porch lookalikes"));
+  lead.appendChild(el("h2", "report-domain", data.domain || ""));
+  lead.appendChild(el("p", "report-meta", "Looked " + new Date().toISOString().slice(0, 16).replace("T", " ") + " UTC"));
+  cover.appendChild(lead);
+  const tally = el("div", "report-tally");
+  tally.appendChild(el("p", "report-say", names.length === 1 ? "1 registered." : names.length + " registered."));
+  cover.appendChild(tally);
+  container.appendChild(cover);
+
+  const body = el("div", "report-body report-names");
+  body.appendChild(buildLookalikes(data));
+  explainReport(body);
+  container.appendChild(body);
+}
+
+function buildLookalikes(data) {
+  const frag = document.createDocumentFragment();
+  if (!data) return frag;
+  const names = Array.isArray(data.names) ? data.names : [];
+
+  frag.appendChild(sectionTitle("Names that pass for this one"));
+  frag.appendChild(el("p", "section-note", data.line || ""));
+  if (names.length) {
+    const table = el("table", "grid lookalikes");
+    const head = el("thead");
+    const headRow = el("tr");
+    for (const title of ["Name", "What is different", "Mail"]) headRow.appendChild(el("th", null, title));
+    head.appendChild(headRow);
+    table.appendChild(head);
+    const rows = el("tbody");
+    for (const n of names) {
+      const tr = el("tr");
+      const name = el("td");
+      name.appendChild(el("code", null, n.name));
+      // What a reader sees, beside what DNS calls it: the two together are
+      // the point of a name in another alphabet.
+      if (n.shown) name.appendChild(el("span", "lookalike-shown", "reads as " + n.shown));
+      tr.appendChild(name);
+      tr.appendChild(el("td", null, n.how));
+      tr.appendChild(el("td", n.takes && !n.yours ? null : "mark-faint", n.mail + (n.yours ? "; answered by your own name servers" : "")));
+      rows.appendChild(tr);
+    }
+    table.appendChild(rows);
+    frag.appendChild(table);
+  }
+  if (Array.isArray(data.unread) && data.unread.length) {
+    const details = el("details", "checked-list");
+    details.appendChild(el("summary", null, data.unread.length + " not answered for"));
+    details.appendChild(el("p", "section-note", data.unread.join(", ")));
+    frag.appendChild(details);
+  }
+
+  frag.appendChild(sectionTitle("What this does not show"));
+  const list = el("ul", "notes");
+  for (const text of data.limits || []) list.appendChild(el("li", null, text));
+  frag.appendChild(list);
+  return frag;
 }
 
 // ── The console ─────────────────────────────────────────────────────────
@@ -3861,7 +4110,15 @@ function chosenBoxes() {
 // takes. One place, so a run, its recheck and the last run's recheck ask the
 // same thing.
 function askedFor(name, network) {
-  return network ? { from: "network" } : selectorsAsked(name);
+  return Object.assign({}, network ? { from: "network" } : selectorsAsked(name), signInAsked(name));
+}
+
+// signInAsked is the box that has the SSH check also ask how people may sign
+// in. Read when a check runs and never remembered: the server's log shows the
+// question, so it is chosen each time the page is opened.
+function signInAsked(name) {
+  const box = document.getElementById("ask-sign-in");
+  return name === "ssh" && box && box.checked ? { signIn: true } : null;
 }
 
 // fromOf is where a report says it was checked from: "network" for a check
@@ -4862,11 +5119,13 @@ async function consoleRemember(frame, target, before, others) {
       answered.includes(e.check) && String(e.target).toLowerCase() === target.toLowerCase() &&
       sameFrom(e, frame.network))
     .sort((a, b) => b.seq - a.seq);
-  const ids = [];
+  const kept = new Map();
   for (const name of answered) {
-    const kept = added.find((e) => e.check === name);
-    if (kept) ids.push(kept.id);
+    const one = added.find((e) => e.check === name);
+    if (one) kept.set(name, one.id);
   }
+  reportKept(frame, kept);
+  const ids = [...kept.values()];
   await sessionLast((others || []).concat(ids));
 }
 
@@ -4906,6 +5165,7 @@ async function consoleLast() {
     entry.again = () => check(target, entry.spec, askedFor(entry.name, network));
     if (record) reportShow(frame, entry, record.report);
   }
+  reportKept(frame, new Map(run.map((r) => [r.check, r.id])));
 }
 
 if (consoleForm) consoleLast();
@@ -5060,7 +5320,29 @@ function reportChanges(now, before) {
     pqNow: null,
     pqBefore: null,
     pqMoved: false,
+    keyNow: hostKeyOf(now),
+    keyBefore: hostKeyOf(before),
+    keyMoved: false,
+    codeAppeared: [],
+    codeGone: [],
+    overdue: "",
   };
+  // An SSH server's host key, compared wherever both reports read one: it is
+  // the server's identity, and no rule grades it changing. A key not read is
+  // no key, and not another one (R4).
+  changes.keyMoved = changes.keyNow !== "" && changes.keyBefore !== "" && changes.keyNow !== changes.keyBefore;
+  // The hosts with code in the page, which no rule grades either: compared
+  // where both reports listed them whole, and not where either did not.
+  const codeNow = codeInPage(now);
+  const codeBefore = codeInPage(before);
+  if (codeNow && codeBefore) {
+    changes.codeAppeared = codeNow.filter((h) => !codeBefore.includes(h));
+    changes.codeGone = codeBefore.filter((h) => !codeNow.includes(h));
+  }
+  // A certificate whose authority asked for it to be renewed by a time that
+  // has gone by, where the earlier report did not say so of the same one.
+  const late = overdueOf(now);
+  if (late && late.certificate !== (overdueOf(before) || {}).certificate) changes.overdue = late.by;
   if (!changes.measured) return changes;
   const a = reportFindings(now);
   const b = reportFindings(before);
@@ -5077,6 +5359,31 @@ function reportChanges(now, before) {
     changes.pqMoved = pqNow.tone !== pqBefore.tone;
   }
   return changes;
+}
+
+// codeInPage is every host a Reach report lists whose code is in the page or
+// can be, and null where the list is not whole or the report has none.
+function codeInPage(report) {
+  const e = report && report.elsewhere;
+  if (!e || e.read !== true || e.partial === true) return null;
+  return (Array.isArray(e.hosts) ? e.hosts : []).filter((h) => h && h.code === true).map((h) => String(h.host));
+}
+
+// overdueOf is the certificate of a Transport report that its authority asked
+// to have renewed by a time that has gone by, and that day; null otherwise.
+function overdueOf(report) {
+  const r = report && report.renewal;
+  if (!r || r.overdue !== true) return null;
+  const leaf = report.certificate && (report.certificate.chain || [])[0];
+  return { certificate: String((leaf && leaf.fingerprintSha256) || ""), by: String(r.end || "").slice(0, 10) };
+}
+
+// hostKeyOf is the key an SSH report read, its type and its fingerprint as
+// ssh prints it, and empty where it read none or is of another check.
+function hostKeyOf(report) {
+  if (!report || !String(report.policy || "").startsWith("porch-ssh-")) return "";
+  const key = report.observed && report.observed.hostKey;
+  return key && key.type && key.fingerprint ? key.type + " " + key.fingerprint : "";
 }
 
 // pqOfReport is a kept report's post-quantum answer, from whichever of the
@@ -5109,6 +5416,25 @@ function changesBlock(changes, now, before, beforeDate) {
     box.appendChild(el("p", null, "Graded under " + (before.policy || "no rule set") + " then and " +
       (now.policy || "no rule set") + " now. A verdict from one rule set means nothing under " +
       "another, so the two verdicts are not compared."));
+  }
+
+  // Above the findings, and said whether or not either was graded.
+  if (changes.keyMoved) {
+    box.appendChild(el("p", null, "The host key is another one: " + changes.keyBefore + " then, " +
+      changes.keyNow + " now. A reinstalled server and a renewed key do this, and so does a server " +
+      "that only claims to be yours. If nobody changed it, find out why before anybody signs in over SSH."));
+  }
+  if (changes.codeAppeared.length) {
+    box.appendChild(el("p", null, "Code from " + changes.codeAppeared.join(", ") + " is in the page now, and was not then. " +
+      "If nobody put it there, somebody else can change the page."));
+  }
+  if (changes.codeGone.length) {
+    box.appendChild(el("p", null, "Code from " + changes.codeGone.join(", ") + " was in the page then, and is not now."));
+  }
+
+  if (changes.overdue) {
+    box.appendChild(el("p", null, "The certificate is overdue for renewal: its authority asked for it by " +
+      changes.overdue + ". Either renewal has stopped working, or the authority wants the certificate replaced early."));
   }
 
   if (!changes.measured) {
@@ -5216,6 +5542,7 @@ function historyRow(entry) {
         frame = reportFrame(historyReport, entry.target, [record.check], [record.check],
           { when: record.date, network: entry.from === "network" });
         reportShow(frame, frame.entries[0], record.report);
+        reportKept(frame, new Map([[record.check, entry.id]]));
       }
       // The report kept before this one for the same check and host, set
       // under the cover. Asked for only when this one is opened, through the
@@ -5438,6 +5765,7 @@ function overviewOpen(target, newest) {
     const kept = run.find(({ e }) => e.check === entry.name);
     if (kept) reportShow(frame, entry, kept.r.report);
   }
+  reportKept(frame, new Map(run.map(({ e }) => [e.check, e.id])));
   overviewReport.scrollIntoView({ block: "start" });
 }
 
@@ -5628,7 +5956,7 @@ async function overviewLoad() {
   try {
     const watch = await historyRequest("GET", "/api/v1/watch");
     if (watch && watch.on === true) {
-      for (const n of readWatchNames(watch.names)) if (n.on) watched.add(n.name);
+      for (const n of readWatchNames(watch.names)) if (n.on || n.sshOn) watched.add(n.name);
     }
   } catch {
     // Said by its absence: no row is marked.
@@ -5804,12 +6132,15 @@ function overviewChanges(groups, records) {
         if (!now || !before) continue;
         pairs++;
         const changes = reportChanges(now.report, before.report);
-        if (!changes.measured) {
+        // What is said whether or not either report was graded.
+        const codeMoved = changes.codeAppeared.length > 0 || changes.codeGone.length > 0;
+        const ungraded = changes.keyMoved || codeMoved || changes.overdue !== "";
+        if (!changes.measured && !ungraded) {
           unmeasured++;
           continue;
         }
         const verdictMoved = changes.samePolicy && changes.verdictNow !== changes.verdictBefore;
-        if (!changes.appeared.length && !changes.gone.length && !verdictMoved && !changes.pqMoved) continue;
+        if (!changes.appeared.length && !changes.gone.length && !verdictMoved && !changes.pqMoved && !ungraded) continue;
         changed.push({ name, e: run[0], now: now.report, before: before.report, previous: run[1] });
       }
     }
@@ -6786,6 +7117,28 @@ if (updatesCheck && !DEMO_SITE) {
 }
 
 /*
+  The key this installation signs reports with, under This installation: its
+  fingerprint, which whoever is handed a signed report compares with the one in
+  it. Asked for when the page opens; asking makes no key.
+*/
+const signingKey = document.getElementById("signing-key");
+if (signingKey && !DEMO_SITE) {
+  historyRequest("GET", "/api/v1/signed/key").then((said) => {
+    clear(signingKey);
+    if (said && typeof said.fingerprint === "string" && said.fingerprint) {
+      signingKey.appendChild(el("code", null, said.fingerprint));
+      signingKey.appendChild(el("br"));
+      signingKey.appendChild(document.createTextNode(
+        "A key of this installation's own. Whoever you hand a signed report compares the key in it with this one."));
+    } else {
+      signingKey.textContent = "No key yet. One is made with the first signed report, under History or the Overview.";
+    }
+  }, (err) => {
+    signingKey.textContent = err.message;
+  });
+}
+
+/*
   Checks from your network, under This installation.
 
   What internal mode may reach, as this installation says it, and the form
@@ -6990,6 +7343,8 @@ function readWatchNames(list) {
       name: n.name,
       on: n.on === true,
       under: typeof n.under === "string" && WATCH_NAME.test(n.under) ? n.under : "",
+      ssh: n.ssh === true,
+      sshOn: n.sshOn === true,
     }));
 }
 
@@ -7143,12 +7498,16 @@ function watchLastSays(state) {
 let watchPoll = null;
 
 // showWatchNames draws what Watch checks: each proven domain with a switch,
-// and under it, hanging from it, each name a report is kept about. A switch
-// that had the keyboard keeps it when the list is drawn again.
+// and under it, hanging from it, each name a report is kept about. A name
+// whose SSH server was checked has a second switch for that alone, and says
+// what the first one runs, so the two cannot be taken for each other. A
+// switch that had the keyboard keeps it when the list is drawn again.
 function showWatchNames(names) {
   const list = document.getElementById("watch-names");
   const empty = document.getElementById("watch-names-empty");
-  const had = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.name : "";
+  const active = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset : {};
+  const had = active.name || "";
+  const hadSSH = active.ssh || "";
   clear(list);
   names.forEach((n, i) => {
     const next = names[i + 1];
@@ -7165,16 +7524,42 @@ function showWatchNames(names) {
     const knob = el("span", "update-switch");
     knob.setAttribute("aria-hidden", "true");
     label.appendChild(knob);
-    label.appendChild(el("span", "watch-name-text", n.name));
+    const text = el("span", "watch-name-text", n.name);
+    if (n.ssh) text.appendChild(el("span", "watch-host-checks", "Transport, Reach, Mail, DNS"));
+    label.appendChild(text);
     label.appendChild(el("span", "watch-name-state", n.on ? "Every day" : "Off"));
     item.appendChild(label);
+    const ssh = n.ssh ? watchSSHSwitch(n) : null;
+    if (ssh) item.appendChild(ssh.label);
     list.appendChild(item);
-    box.addEventListener("change", () => watchChooseName(box, n.name));
+    box.addEventListener("change", () => watchChooseName(box, "names", n.name));
     if (had && had === n.name) box.focus();
+    if (ssh && hadSSH && hadSSH === n.name) ssh.box.focus();
   });
   list.hidden = names.length === 0;
   empty.hidden = names.length !== 0;
   empty.textContent = names.length ? "" : "No domain is proven yet. Domains has the record each needs.";
+}
+
+// watchSSHSwitch is the switch for one name's SSH server, under the name's
+// own. It says the name to a screen reader, which hears it apart from the row.
+function watchSSHSwitch(n) {
+  const label = el("label", "update-toggle watch-name-toggle watch-name-ssh");
+  const box = el("input");
+  box.type = "checkbox";
+  box.setAttribute("role", "switch");
+  box.checked = n.sshOn;
+  box.dataset.ssh = n.name;
+  label.appendChild(box);
+  const knob = el("span", "update-switch");
+  knob.setAttribute("aria-hidden", "true");
+  label.appendChild(knob);
+  const text = el("span", "watch-name-text", "SSH");
+  text.appendChild(el("span", "visually-hidden", " on " + n.name));
+  label.appendChild(text);
+  label.appendChild(el("span", "watch-name-state", n.sshOn ? "Every day" : "Off"));
+  box.addEventListener("change", () => watchChooseName(box, "ssh", n.name));
+  return { label, box };
 }
 
 // showWatchHosts draws what Watch checks on your network, apart from the
@@ -7250,16 +7635,17 @@ function watchRefocus(list, key, value, had) {
   }
 }
 
-// watchChooseName turns one name on or off. Not kept is shown as not kept.
-async function watchChooseName(box, name) {
+// watchChooseName turns one name on or off: its checks where what is "names",
+// and its SSH server where it is "ssh". Not kept is shown as not kept.
+async function watchChooseName(box, what, name) {
   const status = document.getElementById("watch-status");
   const want = box.checked;
   const had = document.activeElement === box;
   box.disabled = true;
   try {
-    showWatch(readWatch(await watchRequest("POST", "/api/v1/watch/names", { name: name, on: want })));
+    showWatch(readWatch(await watchRequest("POST", "/api/v1/watch/" + (what === "ssh" ? "ssh" : "names"), { name: name, on: want })));
     status.textContent = "";
-    watchRefocus("watch-names", "name", name, had);
+    watchRefocus("watch-names", what === "ssh" ? "ssh" : "name", name, had);
   } catch (err) {
     box.checked = !want;
     box.disabled = false;

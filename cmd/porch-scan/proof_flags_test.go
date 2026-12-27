@@ -22,6 +22,7 @@ import (
 // the same reader as cmd/porchd's list.
 var everyCommandLineFlag = map[string]string{
 	"json":                     "the report as JSON",
+	"sarif":                    "also writes the findings of a finished check to a file",
 	"timeout":                  "the budget for one target",
 	"allow-private":            "permits private addresses; a name still has to be proven",
 	"check":                    "which check runs",
@@ -35,6 +36,7 @@ var everyCommandLineFlag = map[string]string{
 	"names-file":               "a file of names the operator already has",
 	"resolver":                 "the resolver for CAA records; never the one the proof is read through",
 	"helo":                     "the name the mail check gives with EHLO",
+	"ssh-sign-in":              "has the SSH check of a proven host also ask how it signs people in",
 	"dkim-selector":            "the selectors DKIM keys are looked for under",
 	"dkim-common":              "also looks under the selectors providers document",
 	"verification-secret-file": "the secret every proof record is derived from",

@@ -103,6 +103,11 @@ jobs:
           # choice of them makes it read further than an answer needs.
           - package: ./internal/rawhello
             target: FuzzReadReply
+          # The packets of a QUIC handshake, which anybody can send and only the
+          # scanned server can seal: read both as they arrive and as what a
+          # server put inside one.
+          - package: ./internal/quicprobe
+            target: FuzzHear
           # Receipts inside a certificate: every length in them is chosen by
           # whoever issued the certificate being scanned.
           - package: ./internal/ctlogs

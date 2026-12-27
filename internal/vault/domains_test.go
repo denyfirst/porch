@@ -341,3 +341,70 @@ func TestTheNamesWatchChecksAreBounded(t *testing.T) {
 		t.Errorf("choosing a name already chosen counted it twice: %v", err)
 	}
 }
+
+// The names whose SSH server Watch checks are chosen apart from the names
+// themselves, kept in the same sealed list with the longest domain they are
+// under, bounded by the same number, and touch nothing else that was chosen.
+func TestTheNamesWhoseSSHIsWatchedAreKeptApart(t *testing.T) {
+	d, _ := newDomains(t)
+	for _, name := range []string{"example.org", "shop.example.org"} {
+		if _, err := d.Add(name); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := d.SetWatch("www.example.org", true); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"git.example.org", "Example.Org", "git.example.org", "a.shop.example.org"} {
+		if err := d.SetWatchSSH(name, true); err != nil {
+			t.Fatalf("SSH on %s: %v", name, err)
+		}
+	}
+	domain := func(name string) Domain {
+		list, err := d.List()
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, x := range list {
+			if x.Name == name {
+				return x
+			}
+		}
+		t.Fatalf("%s left the list", name)
+		return Domain{}
+	}
+	org := domain("example.org")
+	if org.Watched() || strings.Join(org.WatchNames, ",") != "www.example.org" || strings.Join(org.WatchSSH, ",") != "example.org,git.example.org" {
+		t.Errorf("example.org is %+v", org)
+	}
+	if got := domain("shop.example.org"); strings.Join(got.WatchSSH, ",") != "a.shop.example.org" {
+		t.Errorf("shop.example.org is %+v, and is the longest domain a.shop.example.org is under", got)
+	}
+	if err := d.SetWatchSSH("example.org", false); err != nil {
+		t.Fatal(err)
+	}
+	if got := domain("example.org"); strings.Join(got.WatchSSH, ",") != "git.example.org" || strings.Join(got.WatchNames, ",") != "www.example.org" {
+		t.Errorf("turning SSH off left %+v", got)
+	}
+	for _, bad := range []string{"example.net", "notexample.org", ""} {
+		if err := d.SetWatchSSH(bad, true); !errors.Is(err, ErrNotFound) {
+			t.Errorf("SSH on %q: %v, want ErrNotFound", bad, err)
+		}
+	}
+	for i := 1; i < MaxWatchNames; i++ {
+		if err := d.SetWatchSSH(fmt.Sprintf("n%d.example.org", i), true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := d.SetWatchSSH("one-more.example.org", true); !errors.Is(err, ErrTooManyNames) {
+		t.Errorf("one name past the bound: %v", err)
+	}
+	body, _ := os.ReadFile(d.Path)
+	if bytes.Contains(body, []byte("git.example")) || bytes.Contains(body, []byte("watchSSH")) {
+		t.Error("whose SSH server is watched is on disk in the clear")
+	}
+	locked := &Domains{Path: d.Path, Key: func() []byte { return nil }}
+	if err := locked.SetWatchSSH("example.org", true); !errors.Is(err, ErrLocked) {
+		t.Errorf("a choice was taken without the key: %v", err)
+	}
+}

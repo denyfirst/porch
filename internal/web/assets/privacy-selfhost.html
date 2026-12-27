@@ -97,6 +97,13 @@
       written.
     </p>
 
+    <p>
+      <strong>A signing key</strong>, once a report has been signed for an
+      auditor: a key of this installation's own, sealed like the history. It
+      signs the reports you ask for and nothing else. A signed report is made
+      when you save it and no copy of it is kept.
+    </p>
+
     <h2 id="scans">What a scan does</h2>
 
     <p>
@@ -113,7 +120,8 @@
         closed when it ends. No application data is sent. On port 443, the
         resolver is asked for the name's HTTPS record, and where it carries
         an Encrypted Client Hello key, one more handshake is made with it, as
-        a browser would. Then
+        a browser would. One handshake is also made over UDP, as HTTP/3 begins,
+        and closed with nothing asked. Then
         one connection to each of twenty-one ports of services that should not
         face the internet, such as Remote Desktop and databases, closed as
         soon as it opens, with nothing sent.</li>
@@ -137,7 +145,10 @@
         or older: one hello, no handshake completed. A mail server inside
         the domain is also asked whether it would relay for a domain it does
         not serve, using an address that cannot exist, and reset before any
-        message. No message is ever composed. The mailboxes DMARC reports are
+        message. No message is ever composed. A mail server inside the domain
+        is also asked on the six ports mail programs use (465, 587, 993, 143,
+        995 and 110) whether they are encrypted, with one connection each and
+        no sign-in. The mailboxes DMARC reports are
         sent to are shown to you, and so are the SPF, DMARC and TLS-RPT records
         as the zone publishes them.
         If a mail address is typed, the part before the <code>@</code> is
@@ -152,14 +163,19 @@
         servers, SOA and DNSSEC chain.
         Each of the zone's own name servers is also asked directly whether it
         answers for the zone and whether it allows a zone transfer, which is
-        stopped before any record is read.</li>
+        stopped before any record is read. One inside the domain, never a
+        provider's, is also asked whether it answers for other domains and
+        which software it runs; the version is not kept.</li>
       <li><strong>SSH</strong>: one connection to port 22 of the name. It
         sends what every SSH client sends first: an identification line that
         names Porch and links to <a href="#stopping">stopping a scan</a>, a
         list of methods, and its half of one key exchange. It leaves once the
         server has answered with its host key. No user name, no
-        authentication request and nothing encrypted is sent. The resolver is
-        asked for the name's SSHFP records. The software the server names is
+        authentication request and nothing encrypted is sent. Only where you
+        turn it on for that check, it also asks which ways of signing in the
+        server takes: one request as the user <code>porch-check</code>, with no
+        password and no key, which the server's log shows as refused. The
+        resolver is asked for the name's SSHFP records. The software the server names is
         kept without its version.</li>
     </ul>
 
@@ -176,7 +192,7 @@
     </p>
 
     <p>
-      No logins, no paths beyond the fixed list above, no exploits, no
+      No credentials are ever tried, no paths beyond the fixed list above, no exploits, no
       malformed packets. Each
       host has its own scan budget, whoever asks.
     </p>
@@ -196,7 +212,9 @@
       <li><strong>The certificate authority</strong> of a certificate is
         asked for its revocation list, which covers thousands of certificates.
         Where the certificate names a responder, the authority is also asked
-        whether this certificate has been revoked.</li>
+        whether this certificate has been revoked. Let's Encrypt and Google
+        Trust Services are also asked when they want a certificate of theirs
+        renewed.</li>
       <li><strong>The domain's own name servers</strong> are
         asked for its proof record, reached from the root. The root and
         top-level servers learn only the domain, and all of them see this
@@ -235,6 +253,10 @@
         this installation restarts. The message says how many things and on
         how many domains or hosts on this machine's network, and nothing else:
         no domain, no name, no address, no finding.</li>
+      <li><strong>Nobody but the resolver, for names that pass for yours.</strong>
+        Lookalikes asks it about a few hundred names made from a domain. The
+        servers of one that exists see the resolver ask, and nothing connects
+        to it.</li>
       <li><strong>Nothing, for an address range you name.</strong>
         Its reverse records are read through the resolver, and not one packet
         is sent to the addresses themselves. Ranges are read only for whoever

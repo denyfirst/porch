@@ -87,6 +87,7 @@ import (
 	"github.com/denyfirst/porch/internal/dmarcreports"
 	"github.com/denyfirst/porch/internal/dnsclient"
 	"github.com/denyfirst/porch/internal/exclusion"
+	"github.com/denyfirst/porch/internal/mailports"
 	"github.com/denyfirst/porch/internal/mtasts"
 	"github.com/denyfirst/porch/internal/policy"
 	"github.com/denyfirst/porch/internal/smtptls"
@@ -181,6 +182,19 @@ type LegacyProber interface {
 	ProbeLegacy(ctx context.Context, host string) smtptls.Legacy
 }
 
+// ClientPortProber asks one host on the ports a mail program connects to.
+// internal/mailports is one.
+type ClientPortProber interface {
+	Probe(ctx context.Context, host string) []mailports.Answer
+}
+
+// SRVResolver also reads where a domain says its services answer. Optional and
+// asked for by type assertion, as RelayProber is: a resolver without it leaves
+// the exchangers as the only servers known.
+type SRVResolver interface {
+	LookupSRV(ctx context.Context, name string) (dnsclient.SRVAnswer, error)
+}
+
 // Scanner measures one domain's mail policy. The zero value is usable.
 type Scanner struct {
 	// Resolver asks the questions. Nil means one reading this machine's own
@@ -243,6 +257,13 @@ type Scanner struct {
 	// The command line sets it; a service sets it where control of the domain
 	// has been proven. See internal/smtptls.
 	ReadExchangers bool
+
+	// ClientPorts asks the domain's own mail servers on the ports people's
+	// mail programs use, on the condition ReadExchangers is asked on. Nil means
+	// internal/mailports, with Roots and HeloName; and nobody is asked where
+	// Exchangers is given and this is not, so that a caller that brought its
+	// own way to one of the two does not reach a network by the other.
+	ClientPorts ClientPortProber
 
 	// Exchangers asks them. Nil means internal/smtptls, judging certificates
 	// against Roots and giving HeloName.
@@ -318,6 +339,10 @@ type Result struct {
 	// verdict against the evidence rather than taking it on trust.
 	Observed *policy.MailFacts `json:"observed,omitempty"`
 
+	// Lock is the three records of a domain that sends no mail, where nothing
+	// published says this one does. Nil otherwise.
+	Lock *policy.MailLock `json:"lock,omitempty"`
+
 	Duration time.Duration `json:"duration"`
 }
 
@@ -375,7 +400,17 @@ func (s *Scanner) Scan(ctx context.Context, domain string) (*Result, error) {
 	// short of the deadline. Asked before the signing keys, it left them the
 	// two seconds it kept back, and a slow resolver then took the report past
 	// the deadline anyway (audit 2026-10-05, F11).
+	// Beside each other, and each into its own place: one waits on a network
+	// that drops port 25, and the other should not wait for that.
+	var clients clientPorts
+	var asking sync.WaitGroup
+	exchangers := facts.MXHosts
+	asking.Go(func() { clients = s.readClientPorts(ctx, resolver, domain, exchangers) })
 	s.readExchangerTLS(ctx, domain, &facts, dane)
+	asking.Wait()
+	facts.ClientHosts, facts.ClientElsewhere = clients.hosts, clients.elsewhere
+	facts.ClientPorts, facts.ClientPortsReason = clients.ports, clients.reason
+	facts.ClientPortsLine = policy.ClientPortsLine(facts)
 
 	graded := policy.GradeMail(facts)
 
@@ -388,6 +423,7 @@ func (s *Scanner) Scan(ctx context.Context, domain string) (*Result, error) {
 		Withheld:   graded.Withheld,
 		Unanswered: graded.Unanswered,
 		Observed:   &facts,
+		Lock:       policy.LockForNoMail(facts),
 		Duration:   s.now().Sub(started),
 	}, nil
 }
@@ -405,6 +441,7 @@ func (s *Scanner) readSPF(ctx context.Context, r Resolver, domain string, facts 
 	facts.SPFUnreadIncludes = got.Unread
 	facts.SPFVoidLimit = got.VoidLimit
 	facts.SPFUsesPTR = got.UsesPTR
+	facts.SPFNobody = got.Nobody
 	facts.SPFIncludes = got.Includes
 	facts.SPFVoidNames = got.VoidNames
 	facts.SPFUnreadNames = got.UnreadNames

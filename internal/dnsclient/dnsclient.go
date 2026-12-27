@@ -61,6 +61,10 @@ const (
 	// certificate to a name.
 	TypeTLSA = 52
 
+	// TypeSRV is the record type from RFC 2782, which names the host and port
+	// of a service. RFC 6186 has mail programs find a domain's servers by it.
+	TypeSRV = 33
+
 	// TypeSSHFP is the record type from RFC 4255, which publishes the
 	// fingerprint of an SSH server's host key in DNS.
 	TypeSSHFP = 44
@@ -129,6 +133,10 @@ const (
 	TypeAXFR = 252
 
 	classIN = 1
+
+	// classCH is the class a server answers for itself in rather than for a
+	// zone (RFC 4892, section 3).
+	classCH = 3
 	typeOPT = 41
 
 	// udpPayload is advertised through EDNS0. Larger than the 512 bytes a
@@ -657,6 +665,7 @@ type reply struct {
 	mx    []MX
 	tlsa  []TLSA
 	sshfp []SSHFP
+	srv   []SRV
 	https []HTTPS
 
 	// What a zone says about itself, filled by the lookups below for the same
@@ -881,6 +890,11 @@ func buildQuery(id uint16, question []byte, qtype uint16) []byte {
 // and asking it to go and find out would measure the internet rather than the
 // server.
 func buildQueryWith(id uint16, question []byte, qtype uint16, recursion bool) []byte {
+	return buildQueryIn(classIN, id, question, qtype, recursion)
+}
+
+// buildQueryIn is buildQueryWith in a class a caller chooses.
+func buildQueryIn(class, id uint16, question []byte, qtype uint16, recursion bool) []byte {
 	const (
 		recursionDesired = 0x0100
 		authenticData    = 0x0020
@@ -902,7 +916,7 @@ func buildQueryWith(id uint16, question []byte, qtype uint16, recursion bool) []
 
 	msg = append(msg, question...)
 	msg = binary.BigEndian.AppendUint16(msg, qtype)
-	msg = binary.BigEndian.AppendUint16(msg, classIN)
+	msg = binary.BigEndian.AppendUint16(msg, class)
 
 	// EDNS0: an OPT pseudo-record on the root name. The class field carries
 	// the payload size, and the TTL field is four fields in one (RFC 6891
@@ -1111,6 +1125,38 @@ func (c *Client) LookupMX(ctx context.Context, name string) (MXAnswer, error) {
 		return MXAnswer{Existed: reply.existed}, err
 	}
 	return MXAnswer{Records: reply.mx, Existed: reply.existed}, nil
+}
+
+// SRV is one service record (RFC 2782): where a service answers.
+type SRV struct {
+	Priority uint16 `json:"priority"`
+	Weight   uint16 `json:"weight"`
+	Port     uint16 `json:"port"`
+
+	// Host is lowercased and without its trailing dot. A single "." says the
+	// service is not offered here, and is kept as ".", as a null MX is.
+	Host string `json:"host"`
+}
+
+// SRVAnswer is what asking where a service answers found.
+type SRVAnswer struct {
+	Records []SRV
+	Existed bool
+}
+
+// LookupSRV reads the servers of one service, at a name such as
+// _imaps._tcp.example.org.
+func (c *Client) LookupSRV(ctx context.Context, name string) (SRVAnswer, error) {
+	servers, err := c.servers()
+	if err != nil {
+		return SRVAnswer{}, err
+	}
+
+	reply, err := c.ask(ctx, &resolverSet{servers: servers}, name, TypeSRV)
+	if err != nil {
+		return SRVAnswer{Existed: reply.existed}, err
+	}
+	return SRVAnswer{Records: reply.srv, Existed: reply.existed}, nil
 }
 
 // SSHFP is one SSH host key fingerprint record (RFC 4255 §3.1): the kind of

@@ -45,7 +45,6 @@
 
   <div class="panel overview" id="overview">
     <p class="overview-status" id="overview-status" role="status">Reading what is kept…</p>
-    <p class="overview-note" id="overview-note" hidden></p>
     <div class="overview-empty" id="overview-empty" hidden>
       <p>No domain is proven yet. <a href="/domains">Domains</a> has the record each needs, and a
       domain shows here once it is proven and checked.</p>
@@ -62,6 +61,8 @@
         <span class="overview-key overview-key-none">Not established, or not checked</span>
       </p>
     </div>
+    <!-- What is not in the table, after it: the answers come first. -->
+    <p class="overview-note" id="overview-note" hidden></p>
   </div>
 
   <section class="overview-ready" id="overview-ready" aria-labelledby="overview-ready-title" hidden>

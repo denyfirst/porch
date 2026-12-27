@@ -49,6 +49,9 @@ import (
 	"github.com/denyfirst/porch/internal/exposure"
 	"github.com/denyfirst/porch/internal/ocspquery"
 	"github.com/denyfirst/porch/internal/policy"
+	"github.com/denyfirst/porch/internal/quicprobe"
+	"github.com/denyfirst/porch/internal/renewal"
+	"github.com/denyfirst/porch/internal/sarif"
 	"github.com/denyfirst/porch/internal/scan"
 	"github.com/denyfirst/porch/internal/smtptls"
 	"github.com/denyfirst/porch/internal/tlsprobe"
@@ -129,12 +132,17 @@ func tlsScanner(timeout time.Duration, allowPrivate bool, resolver string) *scan
 	// every time; until 2026-10-10 each waited for a flag (N12, R3a).
 	scanner.Logs = certSpotter(timeout)
 	scanner.Responder = &ocspquery.Fetcher{Timeout: timeout}
+	scanner.Renewal = &renewal.Fetcher{}
 
 	// And whether the host answers on the ports of services that should
 	// never face the internet: a fixed list, one connection each, nothing
 	// sent (internal/exposure). Through safedial even with -allow-private:
 	// the list is about what the internet can reach.
 	scanner.Exposure = &exposure.Prober{}
+
+	// And one QUIC handshake, the way a browser told of HTTP/3 comes in.
+	// Through safedial too, for the same reason.
+	scanner.HTTP3 = &quicprobe.Prober{}
 
 	if allowPrivate {
 		// Deliberate opt-out of the SSRF guard. Reasonable for a local
@@ -156,7 +164,11 @@ type result struct {
 
 func run() int {
 	var (
-		asJSON       = flag.Bool("json", false, "emit the report as JSON")
+		asJSON  = flag.Bool("json", false, "emit the report as JSON")
+		sarifTo = flag.String("sarif", "",
+			"also write the findings to this `file` as SARIF 2.1.0, which GitHub's Security\n"+
+				"\ttab and other code scanning tools read. Not written where the check did not\n"+
+				"\tfinish or graded nothing: such a list would read as nothing wrong")
 		timeout      = flag.Duration("timeout", 30*time.Second, "budget for one target")
 		allowPrivate = flag.Bool("allow-private", false,
 			"permit private, loopback and link-local addresses; off by default so a\n"+
@@ -176,7 +188,9 @@ func run() int {
 				"\tbefore any login, or names to list the names under a domain that\n"+
 				"\tappear in publicly logged certificates and in the domain's own\n"+
 				"\trecords, each saying which of them named it. names grades\n"+
-				"\tnothing, and asks a monitor this project does not run (N12)")
+				"\tnothing, and asks a monitor this project does not run (N12).\n"+
+				"\tlookalikes asks the resolver which names that pass for the domain\n"+
+				"\tsomebody holds, and grades nothing either")
 
 		// The third source of names, and the only one that sees behind a
 		// wildcard certificate.
@@ -306,6 +320,11 @@ func run() int {
 			"with -check mail: the name given to each mail exchanger with EHLO. Empty means this "+
 				"machine's own fully qualified host name, or its address, as RFC 5321 says")
 
+		sshSignIn = flag.Bool("ssh-sign-in", false,
+			"with -check ssh, also ask which ways of signing in the server takes: a\n"+
+				"password, a key. Its log then shows one refused sign-in, for the user\n"+
+				"porch-check, with no password and no key sent")
+
 		dkimSelectors = flag.String("dkim-selector", "",
 			"comma-separated `selectors` to look for DKIM keys under, such as\n"+
 				"\ts1,google. You know yours; DNS cannot be asked what they are")
@@ -402,6 +421,11 @@ func run() int {
 		flag.Usage()
 		return exitError
 	}
+	if *sarifTo != "" && (*check == checkNames || *check == checkLookalikes) {
+		fmt.Fprintf(os.Stderr, "-sarif: the %s check grades nothing, so it has no findings to write\n", *check)
+		return exitError
+	}
+	findings := findingsFile(*sarifTo)
 
 	// A name that would not be sent is refused rather than replaced by this
 	// machine's own, which is what setting it was meant to avoid.
@@ -436,18 +460,20 @@ func run() int {
 
 	switch *check {
 	case checkWeb:
-		return runWeb(ctx, scope, targets, *timeout, *allowPrivate, *asJSON)
+		return runWeb(ctx, scope, targets, *timeout, *allowPrivate, *asJSON, findings)
 	case checkMail:
 		if err := checkSelectors(*dkimSelectors); err != nil {
 			fmt.Fprintln(os.Stderr, "-dkim-selector: "+err.Error())
 			return 2
 		}
 		return runMail(ctx, scope, targets, *timeout, *resolver, *asJSON,
-			selectorsFrom(*dkimSelectors, *dkimCommon), *heloName)
+			selectorsFrom(*dkimSelectors, *dkimCommon), *heloName, findings)
 	case checkDNS:
-		return runDNS(ctx, scope, targets, *timeout, *resolver, *asJSON)
+		return runDNS(ctx, scope, targets, *timeout, *resolver, *asJSON, findings)
 	case checkSSH:
-		return runSSH(ctx, scope, targets, *timeout, *resolver, *allowPrivate, *asJSON)
+		return runSSH(ctx, scope, targets, *timeout, *resolver, *allowPrivate, *sshSignIn, *asJSON, findings)
+	case checkLookalikes:
+		return runLookalikes(ctx, scope, targets, *timeout, *resolver, *asJSON)
 	case checkNames:
 		// Not stored. The others keep a verdict per target so that a history
 		// can say when a grade moved; this produces no verdict, and filing an
@@ -494,7 +520,7 @@ func run() int {
 	scanner := tlsScanner(*timeout, *allowPrivate, *resolver)
 	scanner.Verify = scope
 
-	return runTLS(ctx, scanner, targets, *timeout, *asJSON)
+	return runTLS(ctx, scanner, targets, *timeout, *asJSON, findings)
 }
 
 // runTLS measures each target's transport and certificates.
@@ -505,7 +531,7 @@ func run() int {
 // did not, and a sabotage that stopped the TLS path filing its results under a
 // name anything could read back escaped every test here on 2026-09-13 because
 // there was no way to call the code that did it.
-func runTLS(ctx context.Context, scanner *scan.Scanner, targets []string, timeout time.Duration, asJSON bool) int {
+func runTLS(ctx context.Context, scanner *scan.Scanner, targets []string, timeout time.Duration, asJSON bool, findings findingsFile) int {
 	reports := make([]result, 0, len(targets))
 
 	for _, target := range targets {
@@ -526,7 +552,16 @@ func runTLS(ctx context.Context, scanner *scan.Scanner, targets []string, timeou
 		}
 	}
 
-	return exitCode(outcomes(reports))
+	graded := make([]sarif.Report, 0, len(reports))
+	for _, r := range reports {
+		// Without the port a report names every time.
+		one := sarif.Report{Check: checkTLS, Target: strings.TrimSuffix(r.Target, ":443")}
+		if r.Error == "" {
+			one.Verdict, one.Body = r.Verdict, r.Result
+		}
+		graded = append(graded, one)
+	}
+	return findings.write(os.Stderr, graded, exitCode(outcomes(reports)))
 }
 
 // outcome is what a status is decided from: a verdict, and whether the scan
@@ -693,6 +728,9 @@ func printReport(w io.Writer, r result) {
 	}
 	if r.ECHLine != "" {
 		fmt.Fprintf(w, "  ECH           %s\n", wrap(r.ECHLine, 60, "                "))
+	}
+	if r.HTTP3Line != "" {
+		fmt.Fprintf(w, "  HTTP/3        %s\n", wrap(r.HTTP3Line, 60, "                "))
 	}
 	if r.ExposureLine != "" {
 		fmt.Fprintf(w, "\n  Exposed       %s\n", wrap(r.ExposureLine, 60, "                "))
@@ -867,6 +905,7 @@ func printCertificate(w io.Writer, r result) {
 	}
 	for _, line := range []struct{ label, value, absent string }{
 		{"Revocation", r.RevocationLine, "not checked"},
+		{"Renewal", r.RenewalLine, "not asked"},
 		{"Issuance", issuance, "not read"},
 		{"Transparency", r.TransparencyLine, "not read"},
 		{"Logged", r.LoggedLine, "not searched: the public logs were not asked what else exists for this name"},

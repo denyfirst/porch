@@ -328,3 +328,28 @@ func TestAnOverlongRecordIsBounded(t *testing.T) {
 		t.Errorf("kept %d characters of a record, and the bound is %d", len(got.Raw), maxRecordLength)
 	}
 }
+
+// A record lets nobody send where the first mechanism in it is -all: a
+// receiver reads nothing after that, and a modifier before it matches nobody.
+func TestARecordThatLetsNobodySend(t *testing.T) {
+	for record, want := range map[string]bool{
+		"v=spf1 -all":                             true,
+		"V=SPF1  -ALL":                            true,
+		"v=spf1 exp=why.example.org -all":         true,
+		"v=spf1 -all include:_spf.example.net":    true,
+		"v=spf1 -all redirect=_spf.example.net":   true,
+		"v=spf1 ~all":                             false,
+		"v=spf1 all":                              false,
+		"v=spf1":                                  false,
+		"v=spf1 ip4:192.0.2.1 -all":               false,
+		"v=spf1 mx -all":                          false,
+		"v=spf1 -ip4:192.0.2.1 -all":              false,
+		"v=spf1 include:_spf.example.net -all":    false,
+		"v=spf1 redirect=_spf.example.net":        false,
+		"v=spf1 exists:%{i}.a=b.example.net -all": false,
+	} {
+		if got := nobody(record); got != want {
+			t.Errorf("%q lets nobody send: %t, want %t", record, got, want)
+		}
+	}
+}

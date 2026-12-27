@@ -1,7 +1,8 @@
 # How the checks work
 
-Porch has five graded checks and one inventory. Each reads what a server already
-shows to anyone. Nothing is guessed, no exploit is sent, no login is tried, and
+Porch has five graded checks, an inventory of your names, and a look for names
+that pass for yours. Each reads what a server already
+shows to anyone. Nothing is guessed, no exploit is sent, no password is tried, and
 private, loopback, link-local and reserved addresses are refused, except a host
 on an installation's own network that internal mode admits
 ([From your network](#from-your-network)). Loopback and link-local addresses
@@ -57,6 +58,18 @@ handshake a browser makes with that key (RFC 9849). Where the server declines
 it, one more again, naming the key's public name, as a browser's outer hello
 does. No HTTP request.
 
+On port 443, also one QUIC handshake over UDP, at the first address TLS over TCP
+answered at: the way a browser that has been told of HTTP/3 comes in (RFC 9114,
+RFC 9001). Up to three copies of the hello are sent where nothing comes back. The
+handshake is finished and the connection closed, with no request and no stream.
+What the server chose as a key exchange, and whether it presented the certificate
+it presents over TCP, is reported. A certificate met only there is graded by every
+rule that grades the others, since a browser is given it. HTTP/3 itself is not
+graded, and no answer is said as no answer from here: a network that drops UDP and
+a server that does not offer HTTP/3 look the same. A server that chooses ChaCha20
+for the handshake is said to answer and not read: Go's standard library keeps that
+cipher to itself.
+
 **Connects to:** twenty-one ports of services that should never face the
 internet — FTP, Telnet, NetBIOS, SMB, rsync, Microsoft SQL Server, Oracle,
 NFS, the Docker API, etcd, MySQL, Remote Desktop, PostgreSQL, VNC, CouchDB,
@@ -75,6 +88,17 @@ believed only where the certificate that issued this one signed it and is
 certified to sign lists (RFC 10007); where it is not, the list is not fetched
 and revocation is not established. Set
 `CERTSPOTTER_TOKEN` to an SSLMate API key for more than the anonymous rate.
+
+**And asks the authority when to renew:** a certificate from Let's Encrypt or
+Google Trust Services is asked about at the authority's own ACME service
+(RFC 9773), by its issuer's key and its serial, as an ACME client asks. The
+answer is a few days: ahead, due now, or gone by. An authority that is about to
+revoke certificates moves theirs into the past first, so this is where that
+shows while the certificate still works; it is also where a renewal that has
+stopped working shows weeks before the certificate runs out. Reported and not
+graded, and Watch counts one that has gone by. The certificates of other
+authorities are reported as not asked about, and an expired one is not asked
+about at all.
 
 **Grades:** protocol versions, cipher suites, the certificate and its chain,
 revocation, and certificate transparency. A server that declines TLS 1.3 is
@@ -163,19 +187,35 @@ that Chrome keeps and other browsers build from. Reported, not graded.
 **Reads the page** only of a domain proven to the copy asking (or for its own
 operator), once, up to one megabyte. From it, only whether a content policy is
 declared in the head, what that policy allows for scripts, and the host names of
-anything loaded over HTTP or from another site are kept; the policy's own text
-is read and not kept. Only graded headers are kept. Cookies are kept by name and
+anything loaded over HTTP or from another host are kept; the policy's own text
+is read and not kept. In the page's own scripts only an address at a service on
+a list Porch carries is looked for (`internal/services`), and only that host is
+kept. Only graded headers are kept. Cookies are kept by name and
 attributes, never by value. From `Server`, `X-Powered-By`, `X-AspNet-Version`
 and `X-AspNetMvc-Version`, only the software's name and whether a version came
 with it are kept, never the version; reported, not graded.
 
 **Grades:** how the site is reached over HTTPS, redirects, HSTS, cookies, mixed
-content, a few headers, a page that trusts any origin with credentials, and any
-of the files above that is served. The HSTS policy graded is the one from the last
+content, a script from polyfill.io, a few headers, a page that trusts any origin
+with credentials, and any of the files above that is served. The HSTS policy graded is the one from the last
 HTTPS hop; one lasting less than six months is weak, the minimum in Mozilla's
 web security guidelines.
 
-**Reports, not graded:** what the Content-Security-Policy leaves open for
+**Reports, not graded: who else is on the page.** Every host other than the
+page's own that its markup loads from, each with what the page gets there, a
+script, a stylesheet, a frame, a font, an image, a form that posts to it or a
+connection opened ahead, and what that lets it do. A script from another host
+runs with the page's own authority, and every one of them learns each visitor's
+IP address. Where the host belongs to a service on Porch's list, the report
+names it and what it is for; the list is in the binary and nobody is asked. A
+service that the page's own script names in an address is listed too, as one
+that can be loaded: most tags are put on a page that way, and only a browser can
+tell whether one is. A script whose `type` keeps a browser from running it, as
+tools that wait for consent write it, is not on the page. A name under the same
+domain is another host. The hosts with code in the page are compared with every
+kept report by [Watch](self-host.md#watch), and between two reports in History.
+
+**Also reported:** what the Content-Security-Policy leaves open for
 scripts, as a browser applies it (CSP Level 3). Every enforced policy counts,
 from each header and each `<meta>` in the page's head, and a script runs only
 where all of them allow it. The report says whether any inline script runs
@@ -223,6 +263,22 @@ whether the server takes one. Reported, not graded
 before encryption, which sign-in mechanisms the server offers at that point:
 nothing more is asked for it, and no sign-in is ever attempted.
 
+**Also connects to** the six ports people's mail programs use, at the domain's
+own mail servers: 465 and 587 to send, 993 and 143 for IMAP, 995 and 110 for
+POP3. One connection each. On 465, 993 and 995 a TLS handshake, the greeting and
+a goodbye. On 587, 143 and 110 the greeting, the question what the server offers
+(EHLO, CAPABILITY, CAPA), encryption where it is offered, and a goodbye. No user
+name, no password and no sign-in is sent. Its own servers are the exchangers and
+the hosts its service records name (RFC 6186; six more lookups), and of those
+only up to four that are inside the domain and not behind an alias: the rest are
+a provider's, are not asked, and are named as not asked. No name is guessed, and
+no other port is tried.
+
+Dovecot logs each as `Aborted login by logging out (no auth attempts)`, and
+Postfix as a connect and a disconnect. fail2ban's `dovecot` filter does not count
+them in its default mode; its `aggressive` mode counts connections with no
+sign-in.
+
 **Grades** what a standard calls an error or a published guide says to do:
 two SPF records, more than ten SPF lookups, `+all`, two DMARC records, no DMARC
 record covering the domain, `p=none` (weak: it asks receivers for nothing; a
@@ -235,7 +291,10 @@ text; insecure where it speaks nothing newer), and a mail server that offers a
 password sign-in before encryption (weak: PLAIN or LOGIN, or XOAUTH2 or
 OAUTHBEARER, which carry a token, offered with AUTH before STARTTLS; RFC 4954
 says a server should not permit a plaintext password mechanism on a connection
-not protected from snooping). A name with no DMARC record of
+not protected from snooping). On the ports mail programs use, by RFC 8314: no
+encryption, or nothing newer than TLS 1.1 (insecure); a certificate that does not
+verify or does not name the server, or a password taken before encryption (weak).
+Which of those ports are open is not graded. A name with no DMARC record of
 its own is read under the nearest one above it, up to the top-level domain, as
 receivers read it; so is a name with more than one, whose records receivers
 discard (RFC 9989), and the duplicates are still graded. A domain
@@ -243,6 +302,21 @@ whose mail servers were not all reached is not graded strong. `~all` and the
 choice of MTA-STS or DANE are observed, not graded, and so are the other
 mechanisms a server offers before encryption, such as CRAM-MD5 or SCRAM, which
 send no password as written.
+
+**Offers, for a domain that sends no mail,** the three records that say so: a
+null MX (RFC 7505), an SPF record that lets nobody send and a DMARC policy of
+`p=reject`, each marked as there or missing, and the missing ones ready to
+publish. Without them a name nobody uses can be put on anybody's mail. They
+refuse all mail in the domain's name, so they are offered only where nothing
+published says it uses any: no mail server, no server SPF lets send, no signing
+key at the selectors asked, and an answer to each of those questions. Whether the
+domain sends mail is not something DNS says, and the report says so. Not graded:
+what is missing is graded by the rules above.
+
+A mail server allows itself what it allows nobody else: Postfix forwards what
+comes from its own address, and Dovecot takes a password there in the clear. So
+where Porch runs on the mail server itself, whether it relays and whether it
+takes a password before encryption are not established, and the report says so.
 
 Many mail servers refuse an address with no reverse DNS name. Give yours one
 and pass it with `-helo`. A blocked outbound port 25 is reported as such.
@@ -265,8 +339,9 @@ top of the zone that does not verify with the zone's own keys or has expired,
 an alias at the top of a zone, an unsigned zone (weak: nothing lets a
 resolver tell its answers from forged ones), and a signing algorithm RFC 9904
 says must not be used (insecure) or does not recommend: RSASHA1,
-RSASHA1-NSEC3-SHA1 and RSASHA512 (weak). Serial, timers and an open zone
-transfer are reported, not graded. A zone whose
+RSASHA1-NSEC3-SHA1 and RSASHA512 (weak). Serial, timers, an open zone
+transfer and the software a name server says it runs are reported, not graded.
+A zone whose
 delegation or signing could not be read is not graded strong.
 
 If the name is an alias whose target no longer exists, whoever claims the
@@ -287,7 +362,7 @@ route is the hosting provider's to sign.
 
 ### Limits
 
-- **Everything here came from one resolver.** Most answers came from this installation's resolver. Four questions go directly to name servers over TCP port 53: whether each answers for the zone, whether each allows a zone transfer, whether a server inside the domain (never a provider's) answers for other domains, and which servers a parent server hands out. The transfer is closed before any record is read. The DNSSEC chain is checked by comparing key digests with the parent's, and the signatures over the zone's keys and over the record at the top of the zone are verified here with those keys; signatures on other records are the resolver's word. Where the resolver fails those three questions, they are asked once more with checking disabled, so what is wrong can be said. Where it passes the keys and that record on without their signatures, one of the zone's own servers is asked for both.
+- **Everything here came from one resolver.** Most answers came from this installation's resolver. Five questions go directly to name servers over TCP port 53: whether each answers for the zone, whether each allows a zone transfer, which servers a parent server hands out, and, of a server inside the domain and never a provider's, whether it answers for other domains and which software it runs. The transfer is closed before any record is read. The software is asked for as version.bind, and the report keeps the product and whether a version came with it, never the version. The DNSSEC chain is checked by comparing key digests with the parent's, and the signatures over the zone's keys and over the record at the top of the zone are verified here with those keys; signatures on other records are the resolver's word. Where the resolver fails those three questions, they are asked once more with checking disabled, so what is wrong can be said. Where it passes the keys and that record on without their signatures, one of the zone's own servers is asked for both.
 
 ## SSH
 
@@ -299,7 +374,7 @@ server has sent its own lists, it sends a list naming one key exchange and
 one host key type it can check, and its half of that exchange. The server's
 reply carries its host key, signed over the exchange. Porch checks the
 signature and leaves with a disconnect. No user name, no authentication
-request and nothing encrypted is sent. Where the server offers nothing Porch
+request and nothing encrypted is sent, unless you choose the question below. Where the server offers nothing Porch
 can run, no list is sent, so the server logs no failed negotiation.
 
 OpenSSH logs three lines for it: the connection, a disconnect with code 11,
@@ -310,6 +385,22 @@ counts once, as it does for every connection that does not log in,
 
 **Also asks:** the resolver, for the name's SSHFP records (RFC 4255), which
 are compared with the key read.
+
+**Asks only where you choose it, for that check:** which ways of signing in the
+server takes. On the page it is a switch that is off each time the page opens,
+on the command line `-ssh-sign-in`, and Watch never does it. On the same
+connection Porch then goes on to encrypt, with AES from Go's standard library,
+and sends one request to sign in as the user `porch-check` with the method
+`none` (RFC 4252, section 5.2): no password and no key. The server answers with
+the ways it takes, and Porch leaves. The user is a name no server has, so no
+account is asked about; the ways are the server's own configuration and are the
+same for a user that exists, unless `sshd_config` sets them per user.
+
+OpenSSH then also logs `Invalid user porch-check`, and fail2ban's `sshd` filter
+counts it once in every mode. If the server lets that request in, that is graded
+insecure, and nothing is opened over the connection. Otherwise the ways are
+reported and not graded. A server that offers none of AES-GCM, or AES-CTR with an
+HMAC of SHA-2, is not asked, and the report says so.
 
 **Grades** what the server offers, by each document's own word.
 
@@ -341,13 +432,15 @@ accepts even for a name it does not know. Run `sudo sshd -t` before reloading,
 and keep your session open until a new one connects.
 
 **Runs** only on an installation. The demonstration does not offer it,
-because its SSH server is the machine it runs on. Watch does not run it.
+because its SSH server is the machine it runs on. Watch runs it where that
+was chosen for the name, apart from the other checks, and says when the server
+shows a host key no earlier report did ([self-host.md](self-host.md#watch)).
 
 ### Limits
 
 - **Only port 22 was asked.** The SSH server was looked for on port 22 at the first address of the name that answered. A server on another port, or only at another address, was not asked.
 - **One host key was read.** A server can hold several host keys. The one a client preferring Ed25519, then ECDSA, then RSA receives was read, and its signature over the exchange checked; the others are listed by type and not read.
-- **No login was tried.** The connection is closed once the key exchange has been answered: no user name, no authentication request, and nothing encrypted is sent. Which ways of logging in the server allows is therefore not known.
+- **No password and no key was tried.** Nobody is signed in and no account is asked about. Unless you choose the question about signing in, the connection is closed once the key exchange has been answered, and which ways of signing in the server takes is not known.
 
 ## From your network
 
@@ -363,8 +456,8 @@ leaves out:
   host given by its address has no name a record could be published under,
   so the question does not arise and the server is graded on the rest.
 - **TLS** asks port 443 alone: not the twenty-one service ports, the
-  certificate transparency logs, the revocation lists and responders, CAA or
-  the HTTPS record. A certificate the operator's own authority vouches for is
+  certificate transparency logs, the revocation lists and responders, the
+  certificate's authority about renewing it, CAA, the HTTPS record or HTTP/3. A certificate the operator's own authority vouches for is
   reported as trusted by it, never by a public root, and the rules that bind
   a public authority, random serial numbers, the limit on a certificate's
   lifetime and the browsers' logging policy, are not applied to it; a lifetime
@@ -413,3 +506,49 @@ turned off.
 It cannot show hosts with no public certificate, hosts behind a wildcard
 certificate (unless a register was read), or hosts your DNS has no reason to
 name.
+
+## Lookalikes
+
+Looks for names that pass for your domain, and says which of them somebody
+holds and which can take mail. Nothing is graded, and nothing is kept. Not on the
+demonstration, and only for a domain proven to the copy asking.
+
+**Why:** mail from `examp1e.com` is not mail from `example.com`, and your SPF,
+DKIM and DMARC say nothing about it: they protect your name, and that is another
+one, whose holder writes its own. Such a name also takes the mail of whoever
+mistypes yours.
+
+**The names** are made by fixed rules from the registered domain the name you
+give is under, up to 600 of them:
+
+- letters and digits that pass for each other: `1` for `l`, `0` for `o`, `rn` for
+  `m`, `vv` for `w`;
+- a Latin letter with a small mark, and the whole name in Cyrillic letters drawn
+  as Latin ones, where every letter has one. Registries refuse a name that mixes
+  the two;
+- typing mistakes: a letter left out, two that changed places, one typed twice,
+  or the key beside it;
+- a hyphen put in or left out, and the dot after `www` left out;
+- a word put beside it: `login`, `secure`, `support`, `pay` and ten more;
+- 33 other endings, and for a country's, that country's other one.
+
+**Asks** the resolver this copy uses, and nobody else: which servers each name is
+delegated to, and for one that has some, its `MX` record and, where it has none,
+its address. A name with no `MX` takes mail at its address (RFC 5321), and one
+that publishes a null `MX` takes none (RFC 7505). To answer that, the resolver
+asks the name's own servers. Whoever holds the name can see that a resolver asked,
+and not who asked it, unless the resolver runs on this machine. Nothing connects
+to any of the names: no page is opened and no mail server is greeted.
+
+A name delegated to exactly your own name servers is said to be, and is probably
+yours. A name the resolver did not answer for is listed as not answered for, never
+as free.
+
+### Limits
+
+- A name made another way is not found, and one that is registered and given no
+  name servers does not show in DNS.
+- A domain already in another alphabet (`xn--…`) is looked for under other endings
+  alone.
+- Most of what is found is somebody's ordinary name. Nothing in DNS says what a
+  name is for.

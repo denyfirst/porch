@@ -1,5 +1,6 @@
 // Package sshsig checks an SSH signature the way `ssh-keygen -Y verify` does,
-// for the one kind this project makes: an Ed25519 key signing a file.
+// and makes one the way `ssh-keygen -Y sign` does, for the one kind this
+// project uses: an Ed25519 key signing a file.
 //
 // The format is OpenSSH's PROTOCOL.sshsig. A release's SHA256SUMS is signed
 // with `ssh-keygen -Y sign` on the maintainer's machine, in `file` before
@@ -21,11 +22,18 @@
 // Input is bounded before it is read, every length is checked against what
 // is left, and a signature with anything after it is refused, so a parser
 // fed whatever a server chose to send fails closed (see FuzzVerify).
+//
+// # What it signs
+//
+// Sign makes the same kind, for one thing: the report an installation hands
+// to an auditor (internal/audit), with a key of that installation's own. The
+// release key is not in this program and nothing here signs for it.
 package sshsig
 
 import (
 	"bytes"
 	"crypto/ed25519"
+	"crypto/sha256"
 	"crypto/sha512"
 	"encoding/base64"
 	"encoding/binary"
@@ -114,20 +122,92 @@ func Verify(key ed25519.PublicKey, namespace string, message, armored []byte) er
 		return ErrInvalid
 	}
 
-	// What was signed: the magic, then the namespace, the reserved field, the
-	// hash's name and the hash of the message, each length-prefixed.
-	digest := sha512.Sum512(message)
-	var signed bytes.Buffer
-	signed.WriteString(magic)
-	putString(&signed, ns)
-	putString(&signed, reserved)
-	putString(&signed, hash)
-	putString(&signed, digest[:])
-
-	if !ed25519.Verify(key, signed.Bytes(), sig) {
+	if !ed25519.Verify(key, signedBytes(ns, reserved, message), sig) {
 		return ErrInvalid
 	}
 	return nil
+}
+
+// signedBytes is what an SSH signature is a signature over: the magic, then
+// the namespace, the reserved field, the hash's name and the hash of the
+// message, each length-prefixed.
+func signedBytes(namespace, reserved, message []byte) []byte {
+	digest := sha512.Sum512(message)
+	var b bytes.Buffer
+	b.WriteString(magic)
+	putString(&b, namespace)
+	putString(&b, reserved)
+	putString(&b, []byte(hashName))
+	putString(&b, digest[:])
+	return b.Bytes()
+}
+
+// maxNamespace bounds the namespace Sign takes, well under MaxArmored.
+const maxNamespace = 256
+
+// Sign returns an armored signature by key over message, in namespace, as
+// `ssh-keygen -Y sign` writes one and `ssh-keygen -Y verify` reads it.
+//
+// The namespace is what keeps a signature made for one purpose from being
+// shown as one made for another, so an empty one is refused here as it is
+// there.
+func Sign(key ed25519.PrivateKey, namespace string, message []byte) ([]byte, error) {
+	if len(key) != ed25519.PrivateKeySize {
+		return nil, errors.New("sshsig: the key is not an Ed25519 private key")
+	}
+	if namespace == "" || len(namespace) > maxNamespace {
+		return nil, errors.New("sshsig: the namespace is empty or too long")
+	}
+	pub, ok := key.Public().(ed25519.PublicKey)
+	if !ok {
+		return nil, errors.New("sshsig: the key is not an Ed25519 private key")
+	}
+
+	var sig bytes.Buffer
+	putString(&sig, []byte(keyType))
+	putString(&sig, ed25519.Sign(key, signedBytes([]byte(namespace), nil, message)))
+
+	var blob bytes.Buffer
+	blob.WriteString(magic)
+	blob.Write([]byte{0, 0, 0, version})
+	putString(&blob, keyBlob(pub))
+	putString(&blob, []byte(namespace))
+	putString(&blob, nil)
+	putString(&blob, []byte(hashName))
+	putString(&blob, sig.Bytes())
+
+	var out bytes.Buffer
+	out.WriteString(beginArmor + "\n")
+	body := base64.StdEncoding.EncodeToString(blob.Bytes())
+	for len(body) > armorWidth {
+		out.WriteString(body[:armorWidth] + "\n")
+		body = body[armorWidth:]
+	}
+	out.WriteString(body + "\n" + endArmor + "\n")
+	return out.Bytes(), nil
+}
+
+// armorWidth is where ssh-keygen breaks the lines of a signature.
+const armorWidth = 70
+
+// PublicKey writes a public key as OpenSSH does, its type and its base64,
+// which is what a line of an allowed signers file ends with.
+func PublicKey(key ed25519.PublicKey) string {
+	return keyType + " " + base64.StdEncoding.EncodeToString(keyBlob(key))
+}
+
+// Fingerprint is a public key's fingerprint as `ssh-keygen -l` prints it.
+func Fingerprint(key ed25519.PublicKey) string {
+	sum := sha256.Sum256(keyBlob(key))
+	return "SHA256:" + base64.RawStdEncoding.EncodeToString(sum[:])
+}
+
+// keyBlob is a public key in SSH's wire format: its type, then the key.
+func keyBlob(key ed25519.PublicKey) []byte {
+	var b bytes.Buffer
+	putString(&b, []byte(keyType))
+	putString(&b, key)
+	return b.Bytes()
 }
 
 // sameKey reports whether a public key blob is the ssh-ed25519 key given.
@@ -191,10 +271,11 @@ func (r *reader) string() ([]byte, bool) {
 }
 
 // putString writes a length-prefixed field. Every field written is a slice
-// of a blob Verify bounded to MaxArmored before decoding, or a 64-byte digest.
+// of a blob Verify bounded to MaxArmored before decoding, a digest, a key or a
+// signature of a fixed size, or a namespace Sign bounded.
 func putString(w *bytes.Buffer, s []byte) {
 	var n [4]byte
-	binary.BigEndian.PutUint32(n[:], uint32(len(s))) // #nosec G115 -- bounded by MaxArmored, see above
+	binary.BigEndian.PutUint32(n[:], uint32(len(s))) // #nosec G115 -- bounded, see above
 	w.Write(n[:])
 	w.Write(s)
 }

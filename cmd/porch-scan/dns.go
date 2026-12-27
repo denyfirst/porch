@@ -15,6 +15,7 @@ import (
 	"github.com/denyfirst/porch/internal/policy"
 	"github.com/denyfirst/porch/internal/rdap"
 	"github.com/denyfirst/porch/internal/rpki"
+	"github.com/denyfirst/porch/internal/sarif"
 	"github.com/denyfirst/porch/internal/verify"
 )
 
@@ -36,7 +37,7 @@ type dnsResult struct {
 // operator can measure a server on their own network; this opens nothing. It
 // asks a resolver, and a resolver answers about a private name the same way it
 // answers about anything else.
-func runDNS(ctx context.Context, scope *verify.Scope, domains []string, timeout time.Duration, resolver string, asJSON bool) int {
+func runDNS(ctx context.Context, scope *verify.Scope, domains []string, timeout time.Duration, resolver string, asJSON bool, findings findingsFile) int {
 	// The command line asks the delegation directly: the scan runs on the
 	// operator's own machine, from their own address, under their
 	// responsibility — the argument -allow-private rests on for the other
@@ -75,7 +76,15 @@ func runDNS(ctx context.Context, scope *verify.Scope, domains []string, timeout 
 		}
 	}
 
-	return exitCode(dnsOutcomes(reports))
+	graded := make([]sarif.Report, 0, len(reports))
+	for _, r := range reports {
+		one := sarif.Report{Check: checkDNS, Target: r.Domain}
+		if r.Result != nil {
+			one.Verdict, one.Body = r.Verdict, r.Result
+		}
+		graded = append(graded, one)
+	}
+	return findings.write(os.Stderr, graded, exitCode(dnsOutcomes(reports)))
 }
 
 // printDNS writes one domain's report.
@@ -277,6 +286,12 @@ func printDelegation(w io.Writer, f policy.DNSFacts) {
 	// bound, and "they fail together" would be a guess.
 	if len(f.NameServers) > 1 && f.Networks == 1 && !unread {
 		fmt.Fprintf(w, "    every address above is in one network (one IPv4 /24 or IPv6 /48), so they fail together\n")
+	}
+
+	for _, ns := range f.NameServers {
+		if ns.SoftwareLine != "" {
+			fmt.Fprintf(w, "    %-28s %s\n", ns.Name, ns.SoftwareLine)
+		}
 	}
 
 	fmt.Fprintf(w, "    %-28s %s\n", "the zone above", parentLine(f))

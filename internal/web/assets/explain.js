@@ -116,6 +116,12 @@ const EXPLAIN = Object.freeze({
     "good": "A CRL address, or a stapled OCSP answer where the issuer still runs OCSP.",
     "src": ["RFC 6960", "https://www.rfc-editor.org/rfc/rfc6960"]
   },
+  "Renewal": {
+    "about": "When its authority asks for the next one",
+    "what": "The days in which the authority that issued the certificate asks for it to be renewed, read from its ACME service. An authority that has to revoke certificates moves this into the past first.",
+    "good": "A window that is still ahead, and a certificate replaced inside it.",
+    "src": ["RFC 9773", "https://www.rfc-editor.org/rfc/rfc9773"]
+  },
   "Issuance": {
     "about": "Who may issue certificates for this name",
     "what": "CAA records in DNS name the certificate authorities allowed to issue for the domain. Without them, any public authority may.",
@@ -157,6 +163,12 @@ const EXPLAIN = Object.freeze({
     "what": "Where the HTTPS record carries an ECH key, Porch makes the one handshake a browser makes with it and asks whether the server took it. Taken, the name a visitor asks for is hidden from whoever is on the path; the outer hello names only a public name.",
     "good": "Accepted, or not offered. Declined means a second handshake for every browser that uses ECH, and declined behind a certificate that does not name the public name means those browsers cannot connect. Not graded: no document the rules follow requires it.",
     "src": ["RFC 9849", "https://www.rfc-editor.org/rfc/rfc9849"]
+  },
+  "HTTP/3": {
+    "about": "What a browser meets on UDP 443",
+    "what": "One QUIC handshake, the way a browser that has been told of HTTP/3 comes in, with no request over it. HTTP/3 is often another program than the one behind TCP, with a certificate of its own to renew and a key exchange of its own.",
+    "good": "The same certificate as over TCP and a post-quantum key exchange, or not offered at all. No answer from here can also mean that UDP does not get through.",
+    "src": ["RFC 9114", "https://www.rfc-editor.org/rfc/rfc9114"]
   },
   "Key exchange": {
     "about": "Whether the key resists a quantum computer",
@@ -264,6 +276,24 @@ const EXPLAIN = Object.freeze({
     "good": "Secure; HttpOnly; SameSite=Lax or Strict",
     "src": ["RFC 6265", "https://www.rfc-editor.org/rfc/rfc6265"]
   },
+  "What mail programs connect to": {
+    "about": "Where people read and send their mail",
+    "what": "The six ports a phone or a mail program connects to, asked at the domain's own mail servers: 465 and 587 to send, 993 and 143 to read with IMAP, 995 and 110 with POP3. Porch asks what each offers and leaves. No user name, no password and no sign-in is sent.",
+    "good": "465, 993 and 995 with TLS 1.2 or newer and a certificate for the server's name, and no password taken before encryption anywhere. A port nobody needs closed.",
+    "src": ["RFC 8314", "https://www.rfc-editor.org/rfc/rfc8314"]
+  },
+  "If this domain sends no mail": {
+    "about": "Three records that close it to impostors",
+    "what": "A name nobody sends mail from can still be put on somebody else's mail. Three records say it takes none (null MX), nobody sends for it (SPF) and the rest is to be refused (DMARC). Shown only where nothing published says the domain uses mail.",
+    "good": "All three published, on a domain that uses no mail. A name that is an alias (CNAME) can hold none of them; the name it points at can.",
+    "src": ["RFC 7505", "https://www.rfc-editor.org/rfc/rfc7505"]
+  },
+  "Who else is on the page": {
+    "about": "Whose code and files the page loads",
+    "what": "Every host other than the page's own that its markup loads from, and each known service its own scripts name. Whose a host is comes from a list Porch carries; nobody is asked. Each one learns the address of every visitor, and one whose script runs here can do whatever the page can.",
+    "good": "Only hosts you can name a reason for. Not graded: whether one belongs here is for you to say. What a script loads later is seen only by a browser.",
+    "src": ["W3C Subresource Integrity", "https://www.w3.org/TR/SRI/"]
+  },
   "The page": {
     "about": "Whether what the page loads is protected",
     "what": "Porch reads the page itself: whether anything on it loads or submits over plain HTTP, and whether code it runs from other sites carries an integrity check.",
@@ -301,7 +331,7 @@ const EXPLAIN = Object.freeze({
   },
 
   "What the server shows": {
-    "what": "What the SSH server on port 22 says to anybody who connects, before a login: the protocol it speaks, the methods it offers in each list, and the host key it presents, read on one connection that sends no user name.",
+    "what": "What the SSH server on port 22 says to anybody who connects, before a login: the protocol it speaks, the methods it offers in each list, and the host key it presents, read on one connection. Which ways of signing in it takes is asked only where you choose it.",
     "src": ["RFC 4253", "https://www.rfc-editor.org/rfc/rfc4253"]
   },
   "What the name publishes": {
@@ -403,6 +433,10 @@ const EXPLAIN = Object.freeze({
     "what": "A signed zone proves that a name does not exist with NSEC, which names its neighbours plainly, or with NSEC3, which hashes them.",
     "good": "NSEC3 with no extra iterations, or NSEC where listing the zone does not matter.",
     "src": ["RFC 9276", "https://www.rfc-editor.org/rfc/rfc9276"]
+  },
+  "Names that pass for this one": {
+    "what": "Names a reader could take for this domain, made from it by fixed rules, that somebody has registered. Mail from one of them passes every check of its own domain, since it is another domain.",
+    "good": "Nothing here is graded. The ones that can take mail and are not yours are the ones to know about."
   },
   "Where the zone is answered": {
     "what": "The name servers the zone is delegated to, the addresses of each, and whether each answers for the zone with the same serial.",

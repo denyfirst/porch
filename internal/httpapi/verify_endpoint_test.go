@@ -213,7 +213,7 @@ func TestOnlyTheEndpointsThatOpenNothingAskWithoutScanning(t *testing.T) {
 			asking = append(asking, rt.method+" "+rt.path)
 		}
 	}
-	want := []string{"POST /api/v1/verify", "POST /api/v1/names/scan"}
+	want := []string{"POST /api/v1/verify", "POST /api/v1/names/scan", "POST /api/v1/lookalikes/scan"}
 	if len(asking) != len(want) {
 		t.Fatalf("routes exempt from the scan boundary tests: %v, want %v", asking, want)
 	}

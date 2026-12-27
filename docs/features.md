@@ -30,6 +30,8 @@ the `demo` tag; *self-hosted* is an installation behind its password.
 - `/tls` — the transport check on its own page (demonstration).
 - `/web` — the reach check on its own page (demonstration).
 - `/names` — the names under a domain.
+- `/lookalikes` — names that pass for a domain, and which of them somebody holds
+  (self-hosted).
 - `/check/tls` — the transport check on its own page (self-hosted).
 - `/check/web` — the reach check on its own page (self-hosted).
 - `/check/mail` — the mail check on its own page (self-hosted).
@@ -90,6 +92,8 @@ Served by `internal/httpapi`, `internal/access`, `internal/watch`,
 - `/api/v1/dns/scan` — the DNS check.
 - `/api/v1/ssh/scan` — the SSH check; the demonstration refuses it.
 - `/api/v1/names/scan` — the names under a domain.
+- `/api/v1/lookalikes/scan` — names that pass for a domain; the demonstration
+  refuses it.
 - `/api/v1/verify` — whether a domain's proof is published.
 - `/api/v1/stats` — the counts the demonstration publishes.
 - `/healthz` — whether the service answers, and which rule set it serves.
@@ -97,10 +101,14 @@ Served by `internal/httpapi`, `internal/access`, `internal/watch`,
 - `/api/v1/domains/` — one domain on the list.
 - `/api/v1/history` — the reports kept.
 - `/api/v1/history/` — one report kept.
+- `/api/v1/signed` — a signed report for an auditor, made from reports kept
+  (self-hosted).
+- `/api/v1/signed/key` — the fingerprint of the key it is signed with.
 - `/api/v1/watch` — Watch's state.
 - `/api/v1/watch/` — the prefix of Watch's paths.
 - `/api/v1/watch/settings` — what Watch checks, and where it says so.
 - `/api/v1/watch/names` — which domains Watch checks.
+- `/api/v1/watch/ssh` — whose SSH server Watch checks.
 - `/api/v1/watch/hosts` — which hosts on your network Watch checks.
 - `/api/v1/watch/run` — a run now.
 - `/api/v1/watch/test` — a test message to every channel.
@@ -154,13 +162,16 @@ Served by `internal/httpapi`, `internal/access`, `internal/watch`,
 
 ## porch-scan flags
 
-- `-check` — which check: tls, web, mail, dns or names.
+- `-check` — which check: tls, web, mail, dns, ssh, names or lookalikes.
 - `-json` — the report as JSON.
+- `-sarif` — also write the findings to a file as SARIF 2.1.0, for GitHub's
+  Security tab and other code scanning tools.
 - `-timeout` — the budget for one target.
 - `-allow-private` — permit private, loopback and link-local addresses.
 - `-resolver` — the resolver to ask.
 - `-helo` — with `-check mail`, the name given to each mail server with EHLO.
 - `-dkim-selector` — DKIM selectors to look for keys under.
+- `-ssh-sign-in` — also ask an SSH server which ways of signing in it takes.
 - `-dkim-common` — look under the selectors mail providers document.
 - `-limits` — print the limits of the method, then exit.
 - `-names` — names you already have, for the names check.
@@ -227,10 +238,91 @@ Each line names a test that holds it.
   `TestTheHistoryIsNewestFirstAndBounded` `TestNothingOnDiskIsReadable`
   `TestWhereAReportWasCheckedFromIsKeptWithIt` `TestHistoryAndTheOverviewKeepYourNetworkApart`
   `TestAReportFromYourNetworkIsNotWhatWatchReadsFromTheInternet`
+- A signed report for an auditor, from the reports kept: a page to read, the
+  data, a signature on each that OpenSSH checks, and the requirements of PCI
+  DSS, ISO/IEC 27001 and NIS2 each finding touches.
+  `TestEachFileOfASignedReportIsSignedOnItsOwn` `TestOpenSSHAcceptsWhatIsSignedHere`
+  `TestEveryRuleSaysWhichRequirementsItTouches`
+  `TestASignedReportIsOfferedForWhatIsKeptAndSendsNothing`
 - The domain list and its proof.
   `TestTheDomainListAddsListsAndRemoves` `TestDomainsOffersAProof`
 - Watch: only what was chosen, on its schedule.
   `TestWatchChecksOnlyWhatWasChosen` `TestWhenTheScheduleLooks`
+- Watch checks the SSH server of a name where that was chosen apart, off until
+  it is, and counts a host key no kept report has shown.
+  `TestSSHIsWatchedOnlyWhereItWasChosenApart` `TestSSHHasASwitchOfItsOwnOnThePage`
+  `TestAHostKeyNoReportHasShownIsSomethingToLookAt`
+- Two SSH reports compared say that the host key is another one, with both.
+  `TestAnotherHostKeyIsSaidWhereTwoReportsAreCompared`
+- SSH asks which ways of signing in a server takes, a password among them, only
+  where that is chosen for the check: one request as `porch-check` with no
+  password and no key. One that lets it in is graded insecure.
+  `TestTheQuestionAboutSigningInCarriesNothingToSignInWith`
+  `TestTheQuestionAboutSigningInIsPutOnlyWhereItWasChosen`
+  `TestTheAnswerAboutSigningInIsReadForWhatItIs`
+  `TestARealOpenSSHAnswersTheQuestion` `TestSigningInIsAskedOnlyWhereARequestChoseIt`
+  `TestTheChoiceAboutSigningInSaysWhatItLeaves` `TestTheRowSaysHowAServerSignsPeopleIn`
+- Mail asks the domain's own mail servers what the six ports people's mail
+  programs use offer: encryption, its version, the certificate, and whether a
+  password is taken before it. No sign-in is sent.
+  `TestMailProgramsPortsAreAskedOnlyAtTheDomainsOwnServers`
+  `TestAServerSetUpAsTheStandardHasIt` `TestWhatIsOfferedBeforeEncryption`
+  `TestAClosedPortAndABadCertificateAreSaid` `TestNothingFromBeforeEncryptionIsKept`
+  `TestMailProgramsPortsAreGradedByTheStandard` `TestAPortThatDidNotSayIsNotAPass`
+  `TestMailProgramsPortsAreDrawnInBothFaces` `TestWhereAServiceAnswersIsRead`
+- A mail server is not held to what it allows itself, where Porch runs on it.
+  `TestWhatAServerAllowsItselfIsNotReported` `TestAServerIsNotAskedWhatItAllowsItself`
+- DNS asks a name server inside the domain, never a provider's, which software
+  it runs, and keeps the product and never the version. Reported, not graded.
+  `TestOnlyTheDomainsOwnServersAreAskedWhichSoftwareTheyRun`
+  `TestAServerIsAskedWhichSoftwareItRuns`
+  `TestANameServersAnswerKeepsTheNameAndNotTheVersion`
+  `TestWhatAServerSaysItRunsIsDrawnInBothFaces`
+- Mail offers a domain that sends none the three records that say so, only where
+  nothing published says it uses mail, and marks which are there.
+  `TestTheLockIsOfferedOnlyWhereNothingSaysTheDomainUsesMail`
+  `TestTheLockSaysWhichRecordsAreThere` `TestTheLockIsReadFromTheZone`
+  `TestTheLocksRecordsAreTheDocumentsOwn` `TestTheMailLockIsDrawnInBothFaces`
+- Reach lists who else is on the page: each other host, whose it is where that
+  is known, what the page gets from it and what that lets it do.
+  `TestWhoElseSaysWhatEachHostCanDo` `TestAServiceAPagesScriptNamesIsRead`
+  `TestAHostIsKnownByTheDomainItIsUnder` `TestWhoElseIsOnThePageIsDrawnInBothFaces`
+  `TestWhoElseIsOnThePageReachesTheReport`
+- A page that runs a script from polyfill.io is graded insecure.
+  `TestAScriptFromPolyfillIsGraded`
+- Transport makes one QUIC handshake on UDP 443, says whether HTTP/3 answers,
+  with which key exchange and which certificate, and grades a certificate met
+  only there (porch-tls-v13).
+  `TestAHandshakeFinishesHoweverTheServerSpeaks`
+  `TestAServerThatDoesNotSpeakItIsSaidToBeThat` `TestThePacketsAreTheStandardsOwn`
+  `TestWhatAServerCanCostIsBounded` `TestAPacketFromSomebodyElseIsDropped`
+  `TestTheCertificateServedOverHTTP3IsGraded` `TestTheHTTP3RowSaysWhatAnswered`
+  `TestWhatToDoAboutHTTP3IsSaid` `TestTheHTTP3RowIsDrawnInBothFaces`
+- Transport asks the certificate's authority when it wants the certificate
+  renewed, at Let's Encrypt and Google Trust Services, and says whether that is
+  ahead, now or gone by. Reported, not graded; Watch counts one gone by.
+  `TestTheAuthorityIsAskedWhenToRenewWhatItVouchesFor`
+  `TestTheAuthorityIsAskedWhereItSaysItAnswers` `TestAnAnswerThatIsNoWindowIsNotOne`
+  `TestTheCertificateIsNamedAsTheStandardNamesIt`
+  `TestTheRenewalRowSaysWhenAndWhetherItHasGoneBy`
+  `TestACertificateOverdueForRenewalIsSomethingToLookAt`
+  `TestACertificateOverdueForRenewalIsSaid`
+- The command line writes the findings of every check that grades as SARIF, once
+  each, and never for a report that graded nothing: an empty list reads as
+  nothing wrong.
+  `TestEveryFindingIsInTheListOnce` `TestAReportThatGradedNothingHasNoList`
+  `TestAFindingIsTheSameOneInTheNextList` `TestAHostIsWrittenAsARelativeAddress`
+  `TestTheFindingsAreWrittenForWhatWasGraded` `TestEveryCheckThatGradesWritesItsFindings`
+- Names that pass for a proven domain, made from it by fixed rules, and which of
+  them are registered and can take mail. Only the resolver is asked; nothing
+  connects to any of them, nothing is graded and nothing is kept.
+  `TestTheNamesAreMadeByTheRules` `TestALabelIsEncodedAsTheStandardEncodesIt`
+  `TestWhoHoldsANameAndWhetherItTakesMail` `TestANameTheResolverDidNotAnswerForIsNotFree`
+  `TestNothingButTheResolverIsAsked` `TestLookalikesAreOnlyLookedForForAProvenDomain`
+  `TestLookalikesAreDrawnInBothFaces`
+- Watch counts code in the page from a host no kept report has listed there, and
+  two Reach reports compared name it.
+  `TestNewCodeInThePageIsSomethingToLookAt` `TestCodeThatAppearedInThePageIsSaid`
 - Watch on your network: each host chosen apart, off until chosen, checked
   from your network with what was checked there before, and never named in
   a message.
@@ -375,7 +467,7 @@ Each line names a test that holds it.
   `TestTheECHLineSaysWhatABrowserDoes` `TestAnHTTPSRecordIsReadWhole`
   `TestTheECHKeyIsTheOneABrowserWouldOffer` `TestAnUnreadPublicNameCertificateAccusesNobody`
 - The SSH check: one connection to port 22, closed before any login, graded
-  by porch-ssh-v2, and not offered by the demonstration.
+  by porch-ssh-v3, and not offered by the demonstration.
   `TestAServerIsReadWholeAndNothingIsSentPastTheExchange`
   `TestEachSSHRuleIsRaisedByItsOwnCondition`
   `TestTheSSHEndpointTakesAHostName` `TestTheDemonstrationDoesNotReadSSHServers`

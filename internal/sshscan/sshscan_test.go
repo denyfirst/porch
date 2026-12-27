@@ -34,11 +34,16 @@ type fakeServer struct {
 	// waitForList holds the server's KEXINIT until the client's has come.
 	waitForList bool
 
-	list    kexInit
-	key     ed25519.PrivateKey
-	badSig  bool
-	raw     []byte // sent instead of everything after the identification line
-	discard bool   // close without a word after the identification line
+	list   kexInit
+	key    ed25519.PrivateKey
+	badSig bool
+	raw    []byte // sent instead of everything after the identification line
+
+	// What it answers the sign-in question with (signin_test.go).
+	signIn signInAnswer
+	user   string
+
+	discard bool // close without a word after the identification line
 
 	mu       sync.Mutex
 	received []byte
@@ -121,11 +126,14 @@ func (f *fakeServer) serve(conn net.Conn) {
 		_, _ = conn.Write(packet(is))
 	}
 	var ic []byte
+	var got uint32
+	var x reply
 	for {
 		payload, err := readPacket(r)
 		if err != nil {
 			return
 		}
+		got++
 		f.sent(payload[0])
 		switch payload[0] {
 		case msgKexInit:
@@ -134,7 +142,10 @@ func (f *fakeServer) serve(conn net.Conn) {
 				_, _ = conn.Write(packet(is))
 			}
 		case msgKexDHInit:
-			f.reply(conn, ic, is, payload)
+			x = f.reply(conn, ic, is, payload)
+		case msgNewKeys:
+			f.answerSignIn(conn, r, ic, x, got)
+			return
 		case msgDisconnect:
 			return
 		}
@@ -142,13 +153,13 @@ func (f *fakeServer) serve(conn net.Conn) {
 }
 
 // reply answers curve25519-sha256 as RFC 8731 has a server do.
-func (f *fakeServer) reply(conn net.Conn, ic, is, init []byte) {
+func (f *fakeServer) reply(conn net.Conn, ic, is, init []byte) reply {
 	p := parser{b: init[1:]}
 	qc, _ := p.str()
 	priv, _ := ecdh.X25519().GenerateKey(rand.Reader)
 	peer, err := ecdh.X25519().NewPublicKey(qc)
 	if err != nil {
-		return
+		return reply{}
 	}
 	shared, _ := priv.ECDH(peer)
 	ks := f.hostKeyBlob()
@@ -166,6 +177,9 @@ func (f *fakeServer) reply(conn net.Conn, ic, is, init []byte) {
 	h.str(priv.PublicKey().Bytes())
 	h.mpintBytes(shared)
 	sum := sha256.Sum256(h.b)
+	var secret writer
+	secret.mpintBytes(shared)
+	x := reply{hash: sum[:], secret: secret.b, newHash: sha256.New}
 	sig := ed25519.Sign(f.key, sum[:])
 	if f.badSig {
 		sig[0] ^= 0xff
@@ -180,6 +194,7 @@ func (f *fakeServer) reply(conn net.Conn, ic, is, init []byte) {
 	w.str(priv.PublicKey().Bytes())
 	w.str(sigBlob.b)
 	_, _ = conn.Write(packet(w.b))
+	return x
 }
 
 // listen serves the fake on a loopback port, and returns a dialer that

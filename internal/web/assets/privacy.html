@@ -113,7 +113,8 @@
 
     <ul class="plain">
       <li><strong>Transport:</strong> TLS handshakes, each closed when the
-        handshake ends, and one DNS lookup of the host's HTTPS record.</li>
+        handshake ends, one of them over UDP as HTTP/3 begins, and one DNS
+        lookup of the host's HTTPS record.</li>
       <li><strong>Reach:</strong> <code>GET /</code> over HTTPS and HTTP, the
         last HTTPS page once more from an origin that cannot exist, and
         <code>/.well-known/security.txt</code>.</li>
@@ -142,7 +143,7 @@
       Others are asked only about us, and only the sources that hold the
       answer: our certificate authority for its revocation list, and its
       responder whether our certificate was revoked where the certificate
-      names one; Cert Spotter for our certificates and the names they carry;
+      names one, and when it wants the certificate renewed; Cert Spotter for our certificates and the names they carry;
       hstspreload.org whether our hosts are on the HSTS preload list; RIPEstat
       whether the routes to our addresses are signed;
       our mail provider on port 25; and the <code>.dev</code> registry for our

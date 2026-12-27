@@ -90,7 +90,7 @@ func TestAVerdictIsStampedAtTheHeadOfItsCard(t *testing.T) {
 func TestAnAbsentVerdictIsNeverDrawnAsOne(t *testing.T) {
 	src := script(t)
 	for _, want := range []string{
-		`el("span", "stamp stamp-small stamp-pending", on ? "running" : "off")`,
+		`el("span", "stamp stamp-small stamp-pending", on ? "running" : opts.when ? "none" : "off")`,
 		`entry.state.className = "stamp stamp-small stamp-pending";`,
 	} {
 		if !strings.Contains(src, want) {
@@ -120,7 +120,9 @@ func TestAnUnchosenCheckKeepsARowItCannotOpen(t *testing.T) {
 		"names.forEach((name, i) => {",
 		`const on = chosen.includes(name);`,
 		`on ? "report-row" : "report-row report-row-off"`,
-		`on ? "running" : "not selected"`,
+		// One opened from what was kept left nothing out: there is no report
+		// of that check to open.
+		`on ? "running" : opts.when ? "no report kept" : "not selected"`,
 		"if (!on) return;",
 	} {
 		if !strings.Contains(body, want) {

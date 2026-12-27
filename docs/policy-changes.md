@@ -1,8 +1,8 @@
 # Rule set changes
 
 Every verdict names the rule set that graded it. The ones in force are
-`porch-tls-v12`, `porch-web-v6`, `porch-mail-v8`, `porch-dns-v7` and
-`porch-ssh-v2`. Reports
+`porch-tls-v13`, `porch-web-v7`, `porch-mail-v9`, `porch-dns-v7` and
+`porch-ssh-v3`. Reports
 from two rule sets are not comparable: a server graded `strong` under one and
 `weak` under the next may not have changed at all. This page says what moved,
 so a pipeline can tell a configuration that got worse from a rule that got
@@ -16,6 +16,76 @@ Porch. The numbers did not reset, and older sections keep the names they
 shipped under, because those are the names in the reports.
 
 Newest first.
+
+---
+
+## `porch-tls-v12` → `porch-tls-v13`
+
+Unreleased.
+
+- **The certificate served over HTTP/3 is graded where it is another one.** One
+  QUIC handshake is made on UDP port 443, and a certificate that TLS over TCP does
+  not present is read and graded by every rule that grades the others. HTTP/3 is
+  often served by another program, whose certificate is renewed apart: one that
+  had expired there left the host `strong`, while a browser that had been told of
+  HTTP/3 met it first. A host that presents the same certificate, or does not
+  answer, is graded as before. Whether HTTP/3 is offered, and with which key
+  exchange, is reported and not graded.
+
+---
+
+## `porch-ssh-v2` → `porch-ssh-v3`
+
+Unreleased.
+
+- **Added `ssh.no-authentication`, insecure.** The server signs in a user it was
+  never told of, who gives it no password and no key (RFC 4252 has a server
+  answer so only where no authentication is needed). It can be raised only where
+  somebody chose to have the question asked for that check. Which other ways of
+  signing in a server takes, a password among them, is reported and not graded:
+  no document these rules follow says a server may not take one.
+
+---
+
+## `porch-mail-v8` → `porch-mail-v9`
+
+Unreleased.
+
+The six ports people's mail programs connect to are asked at the domain's own
+mail servers, and graded by RFC 8314. A domain whose mail is with a provider is
+graded as before: a provider's servers are not asked.
+
+- **Added `mail.client-port-no-encryption`, insecure.** A port that offers no
+  encryption, so every sign-in there is in the clear.
+- **Added `mail.client-port-only-legacy-tls`, insecure.** A port that offers
+  nothing newer than TLS 1.1 to a client offering TLS 1.3 (RFC 8996).
+- **Added `mail.client-port-certificate`, weak.** A certificate that does not
+  verify or does not name the server, which a mail program has to refuse.
+- **Added `mail.client-port-password-in-clear`, weak.** A password taken before
+  encryption, on 143, 110 or 587 (RFC 9051 says the same of IMAP).
+- **A domain one of whose ports answered and did not settle what it offers is
+  not strong,** as with an exchanger. A port that does not answer changes
+  nothing.
+- **A server is no longer asked whether it relays by a scan that runs on it.** A
+  mail server forwards what it is handed from its own address, so on such an
+  installation `mail.open-relay` could be raised about a server that relays for
+  nobody else.
+
+---
+
+## `porch-web-v6` → `porch-web-v7`
+
+Unreleased.
+
+- **Added `content.script-from-polyfill-io`, insecure.** The page runs a script
+  from polyfill.io, a service that was sold in 2024 and then served malicious
+  code to the sites that loaded it (CVE-2024-38526). A script held to its hash
+  by an `integrity` attribute is not graded, and nor is any other script from
+  elsewhere: the report names them, and whether they belong on the page is for
+  its owner to say.
+- **A script no browser runs is no longer read as one.** A `<script>` whose
+  `type` is not a script's, as tools that wait for a visitor's consent write
+  it, is fetched by nobody, so over `http://` it is not mixed content.
 
 ---
 

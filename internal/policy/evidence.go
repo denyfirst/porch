@@ -109,6 +109,7 @@ var seenIn = map[string][]string{
 
 	"content.mixed-blocked":           {"The page"},
 	"content.form-posts-in-the-clear": {"The page"},
+	"content.script-from-polyfill-io": {ElsewhereLabel},
 
 	// One is the page's own answer, the other what it said when asked as
 	// though from a site it cannot know.
@@ -139,8 +140,13 @@ var seenIn = map[string][]string{
 	"mail.exchanger-legacy-tls":      {"LEGACY"},
 	"mail.exchanger-only-legacy-tls": {"STARTTLS", "LEGACY"},
 	"mail.exchanger-auth-in-clear":   {"AUTH"},
-	"mail.exchanger-is-an-alias":     {"MX alias"},
-	"mail.open-relay":                {"RELAY"},
+
+	"mail.client-port-no-encryption":     {ClientPortsLabel},
+	"mail.client-port-only-legacy-tls":   {ClientPortsLabel},
+	"mail.client-port-certificate":       {ClientPortsLabel},
+	"mail.client-port-password-in-clear": {ClientPortsLabel},
+	"mail.exchanger-is-an-alias":         {"MX alias"},
+	"mail.open-relay":                    {"RELAY"},
 
 	"mail.mta-sts-policy-invalid":         {"MTA-STS"},
 	"mail.mta-sts-uncovered-exchanger":    {"MTA-STS"},
@@ -171,6 +177,7 @@ var seenIn = map[string][]string{
 	"dns.name-server-offers-recursion":  {"Where the zone is answered"},
 
 	// SSH, in the rows SSHRows writes.
+	"ssh.no-authentication": {"Signing in"},
 	"ssh.kex-disallowed":    {"Key exchanges"},
 	"ssh.kex-deprecated":    {"Key exchanges"},
 	"ssh.cipher-none":       {"Ciphers"},
