@@ -191,5 +191,7 @@ template, and a report is something people paste into issue trackers. So the
 web check reads the page only where it belongs to whoever reads the report:
 the command line, a proven domain, or the demonstration's own pages. It reads
 it once, up to one megabyte, and keeps nothing of it but host names and
-yes-or-no facts. `markup.Facts` has no
+yes-or-no facts. From the page's own scripts it keeps only the host of a service
+on a list Porch carries, where one is named in an address: what else a script
+says can be anything, a key included. `markup.Facts` has no
 field that could hold markup. Nothing in the page is followed or executed.

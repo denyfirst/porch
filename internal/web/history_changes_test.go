@@ -151,11 +151,53 @@ func TestAnotherHostKeyIsSaidWhereTwoReportsAreCompared(t *testing.T) {
 	}
 	overview := body("overviewChanges")
 	for _, want := range []string{
-		`if (!changes.measured && !changes.keyMoved) {`,
-		`!changes.pqMoved && !changes.keyMoved) continue;`,
+		`if (!changes.measured && !changes.keyMoved && !codeMoved) {`,
+		`!changes.pqMoved && !changes.keyMoved && !codeMoved) continue;`,
 	} {
 		if !strings.Contains(overview, want) {
 			t.Errorf("the Overview no longer says %s", want)
+		}
+	}
+}
+
+// Code that appeared in the page since the report before is said by the host
+// it is from, and so is code that went, though no rule grades either: only
+// where both reports list who else is on the page whole, since a page read in
+// part does not say what is not on it (R4).
+func TestCodeThatAppearedInThePageIsSaid(t *testing.T) {
+	source := script(t)
+	body := func(name string) string {
+		i := strings.Index(source, "function "+name+"(")
+		if i < 0 {
+			t.Fatalf("app.js has no %s", name)
+		}
+		rest := source[i:]
+		return rest[:strings.Index(rest, "\n}\n")]
+	}
+	for name, wants := range map[string][]string{
+		"codeInPage": {
+			`if (!e || e.read !== true || e.partial === true) return null;`,
+			`.filter((h) => h && h.code === true)`,
+		},
+		"reportChanges": {
+			`if (codeNow && codeBefore) {`,
+			`changes.codeAppeared = codeNow.filter((h) => !codeBefore.includes(h));`,
+			`changes.codeGone = codeBefore.filter((h) => !codeNow.includes(h));`,
+		},
+		"changesBlock": {
+			`"Code from " + changes.codeAppeared.join(", ") + " is in the page now, and was not then. " +`,
+			`"If nobody put it there, somebody else can change the page."`,
+			`"Code from " + changes.codeGone.join(", ") + " was in the page then, and is not now."`,
+		},
+		"overviewChanges": {
+			`const codeMoved = changes.codeAppeared.length > 0 || changes.codeGone.length > 0;`,
+		},
+	} {
+		text := body(name)
+		for _, want := range wants {
+			if !strings.Contains(text, want) {
+				t.Errorf("%s no longer says %s", name, want)
+			}
 		}
 	}
 }

@@ -829,7 +829,8 @@ turned on under **On your network** is checked from your network, as below.
   got worse under the same rule set, a domain that stopped answering, a
   domain whose proof has gone, a key exchange that resists a quantum
   computer less than it did ([post-quantum.md](post-quantum.md)), an SSH host
-  key no earlier report about the server showed, and a certificate the public
+  key no earlier report about the server showed, code in the page from a host
+  no earlier report listed there, and a certificate the public
   logs list for the name that the report before did not: valid, and not the one
   the server presents. A renewal that was put in place
   sends nothing, nor does the certificate it replaced, which the logs listed
@@ -839,8 +840,14 @@ turned on under **On your network** is checked from your network, as below.
   that only claims to be yours shows. The report in History has both keys, as
   `ssh` prints them. If nobody changed it, find out why before anybody signs in
   over SSH. A name with several servers behind it shows each one's key in
-  turn: each is new once. Watch reads the newest 100 reports it kept about the
-  server, and a report deleted from History is one it no longer knows.
+  turn: each is new once.
+- **New code in the page** is what a tag somebody added looks like, and what a
+  page changed to send out what is typed into it looks like. The Reach report
+  names the host, whose it is where that is known, and what it can do
+  ([checks.md](checks.md#web)). If nobody put it there, somebody else can change
+  the page. Only a page read whole is compared.
+- For both, Watch reads the newest 100 reports kept about the name. A report
+  deleted from History is one it no longer knows.
 - **Run now** and **Send a test message** are on the page.
 - **What it keeps on disk**, in `porch-data/watch.json`: whether it is on, its
   hour, the days it ran and last sent a message, and how many domains, hosts

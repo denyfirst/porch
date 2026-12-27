@@ -5,6 +5,7 @@ package webscan
 import (
 	"context"
 	"crypto/x509"
+	"encoding/json"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -396,5 +397,50 @@ func TestPlaintextIsAnsweredBeforeIntegrity(t *testing.T) {
 	if strings.Contains(noteText(got), "integrity attribute") {
 		t.Errorf("a script a browser refuses outright was also reported as unpinned:\n%s",
 			noteText(got))
+	}
+}
+
+// Who else is on the page reaches the report, named where the host is known,
+// with a script in the page read as well and nothing of what it says but the
+// service's host; what a browser refuses is left to the finding about it, and
+// a page nobody read has no list rather than an empty one.
+func TestWhoElseIsOnThePageReachesTheReport(t *testing.T) {
+	page := `<!doctype html><html><head>` +
+		`<link rel="preconnect" href="https://fonts.gstatic.com">` +
+		`<script src="https://cdn.example/a.js"></script>` +
+		`<script src="http://refused.example/a.js"></script>` +
+		`<script>var key="tok_live_secret";load("https://www.googletagmanager.com/gtm.js?id=tok_live_secret");api("https://api.internal.example/v1")</script>` +
+		`</head><body></body></html>`
+	got, err := (&Scanner{Prober: pageProber(t, page), ReadMarkup: true}).Scan(context.Background(), pageHost)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Elsewhere == nil || !got.Elsewhere.Read {
+		t.Fatalf("the report has no list of who else is on the page: %+v", got.Elsewhere)
+	}
+	var said []string
+	for _, h := range got.Elsewhere.Hosts {
+		said = append(said, h.Host+"|"+h.Service+"|"+h.Gets)
+	}
+	want := "cdn.example||a script,www.googletagmanager.com|Google Tag Manager|named in the page's own script,fonts.gstatic.com|Google Fonts|a connection opened ahead"
+	if strings.Join(said, ",") != want {
+		t.Errorf("the list is\n%s, want\n%s", strings.Join(said, ","), want)
+	}
+	body, err := json.Marshal(got)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, never := range []string{"tok_live_secret", "api.internal.example", "gtm.js"} {
+		if strings.Contains(string(body), never) {
+			t.Errorf("the report carries %q, which only the page's script said", never)
+		}
+	}
+
+	unread, err := (&Scanner{Prober: pageProber(t, page)}).Scan(context.Background(), pageHost)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if e := unread.Elsewhere; e == nil || e.Read || len(e.Hosts) != 0 || !strings.HasPrefix(e.Line, "Not known") {
+		t.Errorf("a page nobody read is reported as %+v", e)
 	}
 }

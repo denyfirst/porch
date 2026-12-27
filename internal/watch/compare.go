@@ -37,6 +37,25 @@ type reading struct {
 	// hostKey is the key an SSH server presented, its type and fingerprint;
 	// empty where none was read, which is no key and not another one (R4).
 	hostKey string
+
+	// pageRead is a Reach report having listed who else is on the page, whole
+	// (policy.WhoElse), and code every host of them whose code runs there or
+	// that a script of the page names.
+	pageRead bool
+	code     []string
+}
+
+// shown is what a report shows that Watch asks every kept report about, and
+// whether it was in a position to show it: an SSH server's key, and the hosts
+// with code in the page. A thing not looked for has not been absent (R4).
+func (r reading) shown(check string) ([]string, bool) {
+	switch check {
+	case SSH:
+		return []string{r.hostKey}, r.hostKey != ""
+	case "web":
+		return r.code, r.pageRead
+	}
+	return nil, false
 }
 
 // How far a report's key exchange is post-quantum, in order. Unmeasured is
@@ -69,6 +88,7 @@ func read(report []byte) reading {
 			r.graded = r.graded || serverRead(ssh)
 		}
 		r.logsRead, r.logged, r.unseen = logs(top)
+		r.pageRead, r.code = codeInPage(top)
 	}
 	walk(doc, 0, r.keys)
 	return r
@@ -81,6 +101,29 @@ func sshObserved(top map[string]any) map[string]any {
 	}
 	observed, _ := top["observed"].(map[string]any)
 	return observed
+}
+
+// codeInPage is every host a Reach report lists whose code is in the page or
+// can be, and whether the list is whole: a page read in part, and a report
+// from before the list existed, say nothing about a host they do not name.
+func codeInPage(top map[string]any) (bool, []string) {
+	elsewhere, _ := top["elsewhere"].(map[string]any)
+	if read, _ := elsewhere["read"].(bool); !read {
+		return false, nil
+	}
+	if partial, _ := elsewhere["partial"].(bool); partial {
+		return false, nil
+	}
+	var out []string
+	hosts, _ := elsewhere["hosts"].([]any)
+	for _, h := range hosts {
+		m, _ := h.(map[string]any)
+		host, _ := m["host"].(string)
+		if code, _ := m["code"].(bool); code && host != "" {
+			out = append(out, host)
+		}
+	}
+	return true, out
 }
 
 // hostKey is the key an SSH report read, as "type fingerprint".
@@ -223,8 +266,9 @@ func walk(node any, depth int, keys map[string]bool) {
 //     that stops offering it says nothing either, and the recordings made
 //     from then on are the ones a quantum computer can open.
 //
-// An SSH server's host key is compared apart, with every report kept about
-// the name and not the last one alone (Service.keyIsNew).
+// An SSH server's host key and the hosts with code in a page are compared
+// apart, with every report kept about the name and not the last one alone
+// (Service.newToHistory).
 //
 // A finding that went away is not something to look at, and nor is a key
 // exchange that became post-quantum. Both are in History, and on the Overview.

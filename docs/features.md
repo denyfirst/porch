@@ -238,6 +238,16 @@ Each line names a test that holds it.
   `TestAHostKeyNoReportHasShownIsSomethingToLookAt`
 - Two SSH reports compared say that the host key is another one, with both.
   `TestAnotherHostKeyIsSaidWhereTwoReportsAreCompared`
+- Reach lists who else is on the page: each other host, whose it is where that
+  is known, what the page gets from it and what that lets it do.
+  `TestWhoElseSaysWhatEachHostCanDo` `TestAServiceAPagesScriptNamesIsRead`
+  `TestAHostIsKnownByTheDomainItIsUnder` `TestWhoElseIsOnThePageIsDrawnInBothFaces`
+  `TestWhoElseIsOnThePageReachesTheReport`
+- A page that runs a script from polyfill.io is graded insecure.
+  `TestAScriptFromPolyfillIsGraded`
+- Watch counts code in the page from a host no kept report has listed there, and
+  two Reach reports compared name it.
+  `TestNewCodeInThePageIsSomethingToLookAt` `TestCodeThatAppearedInThePageIsSaid`
 - Watch on your network: each host chosen apart, off until chosen, checked
   from your network with what was checked there before, and never named in
   a message.

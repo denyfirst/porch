@@ -163,19 +163,35 @@ that Chrome keeps and other browsers build from. Reported, not graded.
 **Reads the page** only of a domain proven to the copy asking (or for its own
 operator), once, up to one megabyte. From it, only whether a content policy is
 declared in the head, what that policy allows for scripts, and the host names of
-anything loaded over HTTP or from another site are kept; the policy's own text
-is read and not kept. Only graded headers are kept. Cookies are kept by name and
+anything loaded over HTTP or from another host are kept; the policy's own text
+is read and not kept. In the page's own scripts only an address at a service on
+a list Porch carries is looked for (`internal/services`), and only that host is
+kept. Only graded headers are kept. Cookies are kept by name and
 attributes, never by value. From `Server`, `X-Powered-By`, `X-AspNet-Version`
 and `X-AspNetMvc-Version`, only the software's name and whether a version came
 with it are kept, never the version; reported, not graded.
 
 **Grades:** how the site is reached over HTTPS, redirects, HSTS, cookies, mixed
-content, a few headers, a page that trusts any origin with credentials, and any
-of the files above that is served. The HSTS policy graded is the one from the last
+content, a script from polyfill.io, a few headers, a page that trusts any origin
+with credentials, and any of the files above that is served. The HSTS policy graded is the one from the last
 HTTPS hop; one lasting less than six months is weak, the minimum in Mozilla's
 web security guidelines.
 
-**Reports, not graded:** what the Content-Security-Policy leaves open for
+**Reports, not graded: who else is on the page.** Every host other than the
+page's own that its markup loads from, each with what the page gets there, a
+script, a stylesheet, a frame, a font, an image, a form that posts to it or a
+connection opened ahead, and what that lets it do. A script from another host
+runs with the page's own authority, and every one of them learns each visitor's
+IP address. Where the host belongs to a service on Porch's list, the report
+names it and what it is for; the list is in the binary and nobody is asked. A
+service that the page's own script names in an address is listed too, as one
+that can be loaded: most tags are put on a page that way, and only a browser can
+tell whether one is. A script whose `type` keeps a browser from running it, as
+tools that wait for consent write it, is not on the page. A name under the same
+domain is another host. The hosts with code in the page are compared with every
+kept report by [Watch](self-host.md#watch), and between two reports in History.
+
+**Also reported:** what the Content-Security-Policy leaves open for
 scripts, as a browser applies it (CSP Level 3). Every enforced policy counts,
 from each header and each `<meta>` in the page's head, and a script runs only
 where all of them allow it. The report says whether any inline script runs

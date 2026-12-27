@@ -1417,6 +1417,7 @@ function buildWeb(data) {
 
   const frag = document.createDocumentFragment();
   frag.appendChild(declared(data.declared));
+  frag.appendChild(elsewhere(data.elsewhere));
   frag.appendChild(chains(data.observed));
   frag.appendChild(notes(data.notes, verdict, CHECKS.web.methodPage));
   return frag;
@@ -1701,6 +1702,43 @@ function declared(rows) {
     const list = checkedList(row.checked);
     if (list) td.appendChild(list);
     tr.appendChild(td);
+    body.appendChild(tr);
+  }
+  table.appendChild(body);
+  frag.appendChild(table);
+  return frag;
+}
+
+// elsewhere draws who else is on the page: each host that is not the page's
+// own and gives it something, whose it is where that is known, what the page
+// gets from it and what that lets it do. The words are the server's
+// (internal/policy.WhoElse), so the terminal says the same (R16), and a host
+// is text and never a link: it is somebody else's, chosen by the page.
+//
+// Not marked, because it is not graded: whether one of these belongs on the
+// page is for its owner to say. A report from before it was read has none,
+// and draws nothing rather than an empty list.
+function elsewhere(e) {
+  const frag = document.createDocumentFragment();
+  if (!e || typeof e.line !== "string" || !e.line) return frag;
+  frag.appendChild(sectionTitle("Who else is on the page"));
+  frag.appendChild(el("p", "section-note", e.line));
+  const hosts = Array.isArray(e.hosts) ? e.hosts : [];
+  if (!hosts.length) return frag;
+
+  const table = el("table", "grid elsewhere");
+  const body = el("tbody");
+  for (const h of hosts) {
+    const tr = el("tr");
+    const who = el("th");
+    who.scope = "row";
+    who.appendChild(el("span", "elsewhere-host", h.host));
+    if (h.service) who.appendChild(el("span", "elsewhere-service", h.service + ", " + h.purpose));
+    tr.appendChild(who);
+    const what = el("td");
+    what.appendChild(el("span", "elsewhere-gets", h.gets));
+    what.appendChild(el("span", "elsewhere-means", h.means));
+    tr.appendChild(what);
     body.appendChild(tr);
   }
   table.appendChild(body);
@@ -5063,11 +5101,21 @@ function reportChanges(now, before) {
     keyNow: hostKeyOf(now),
     keyBefore: hostKeyOf(before),
     keyMoved: false,
+    codeAppeared: [],
+    codeGone: [],
   };
   // An SSH server's host key, compared wherever both reports read one: it is
   // the server's identity, and no rule grades it changing. A key not read is
   // no key, and not another one (R4).
   changes.keyMoved = changes.keyNow !== "" && changes.keyBefore !== "" && changes.keyNow !== changes.keyBefore;
+  // The hosts with code in the page, which no rule grades either: compared
+  // where both reports listed them whole, and not where either did not.
+  const codeNow = codeInPage(now);
+  const codeBefore = codeInPage(before);
+  if (codeNow && codeBefore) {
+    changes.codeAppeared = codeNow.filter((h) => !codeBefore.includes(h));
+    changes.codeGone = codeBefore.filter((h) => !codeNow.includes(h));
+  }
   if (!changes.measured) return changes;
   const a = reportFindings(now);
   const b = reportFindings(before);
@@ -5084,6 +5132,14 @@ function reportChanges(now, before) {
     changes.pqMoved = pqNow.tone !== pqBefore.tone;
   }
   return changes;
+}
+
+// codeInPage is every host a Reach report lists whose code is in the page or
+// can be, and null where the list is not whole or the report has none.
+function codeInPage(report) {
+  const e = report && report.elsewhere;
+  if (!e || e.read !== true || e.partial === true) return null;
+  return (Array.isArray(e.hosts) ? e.hosts : []).filter((h) => h && h.code === true).map((h) => String(h.host));
 }
 
 // hostKeyOf is the key an SSH report read, its type and its fingerprint as
@@ -5131,6 +5187,13 @@ function changesBlock(changes, now, before, beforeDate) {
     box.appendChild(el("p", null, "The host key is another one: " + changes.keyBefore + " then, " +
       changes.keyNow + " now. A reinstalled server and a renewed key do this, and so does a server " +
       "that only claims to be yours. If nobody changed it, find out why before anybody signs in over SSH."));
+  }
+  if (changes.codeAppeared.length) {
+    box.appendChild(el("p", null, "Code from " + changes.codeAppeared.join(", ") + " is in the page now, and was not then. " +
+      "If nobody put it there, somebody else can change the page."));
+  }
+  if (changes.codeGone.length) {
+    box.appendChild(el("p", null, "Code from " + changes.codeGone.join(", ") + " was in the page then, and is not now."));
   }
 
   if (!changes.measured) {
@@ -5826,12 +5889,13 @@ function overviewChanges(groups, records) {
         if (!now || !before) continue;
         pairs++;
         const changes = reportChanges(now.report, before.report);
-        if (!changes.measured && !changes.keyMoved) {
+        const codeMoved = changes.codeAppeared.length > 0 || changes.codeGone.length > 0;
+        if (!changes.measured && !changes.keyMoved && !codeMoved) {
           unmeasured++;
           continue;
         }
         const verdictMoved = changes.samePolicy && changes.verdictNow !== changes.verdictBefore;
-        if (!changes.appeared.length && !changes.gone.length && !verdictMoved && !changes.pqMoved && !changes.keyMoved) continue;
+        if (!changes.appeared.length && !changes.gone.length && !verdictMoved && !changes.pqMoved && !changes.keyMoved && !codeMoved) continue;
         changed.push({ name, e: run[0], now: now.report, before: before.report, previous: run[1] });
       }
     }
