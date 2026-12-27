@@ -168,6 +168,18 @@ type NameServer struct {
 	// than about this zone.
 	RecursionAsked bool `json:"recursionAsked,omitempty"`
 	Recursion      bool `json:"recursion,omitempty"`
+
+	// SoftwareAsked is whether this server was asked which software it runs,
+	// and SoftwareSaid whether it answered with anything. Software is what the
+	// answer named, never the version (internal/announce); empty beside
+	// SoftwareSaid is an operator's own words. Asked only of a server inside
+	// the domain, as the question above is.
+	SoftwareAsked bool       `json:"softwareAsked,omitempty"`
+	SoftwareSaid  bool       `json:"softwareSaid,omitempty"`
+	Software      []Software `json:"software,omitempty"`
+
+	// SoftwareLine is NameServerSoftwareLine of the above.
+	SoftwareLine string `json:"softwareLine,omitempty"`
 }
 
 // KeyDigest is one key a zone publishes.
@@ -821,6 +833,10 @@ func GradeDNS(f DNSFacts, now time.Time) DNSFinding {
 			rfc4035)
 	}
 
+	if n, ok := nameServerVersionNote(f.NameServers); ok {
+		out.Notes = append(out.Notes, n)
+	}
+
 	// Whether the zone can be read whole, by anybody.
 	//
 	// Reported and not graded, and that is RFC 5936 rather than caution.
@@ -1013,11 +1029,13 @@ var LimitDNSAsksTheResolver = StandingLimit{
 	ID:    "dns-asks-the-resolver",
 	Title: "Everything here came from one resolver",
 
-	Text: "Most answers came from this installation's resolver. Four questions go directly " +
+	Text: "Most answers came from this installation's resolver. Five questions go directly " +
 		"to name servers over TCP port 53: whether each answers for the zone, whether " +
-		"each allows a zone transfer, whether a server inside the domain (never a " +
-		"provider's) answers for other domains, and which servers a parent server hands " +
-		"out. The transfer is closed before any record is read. The DNSSEC chain is " +
+		"each allows a zone transfer, which servers a parent server hands out, and, of a " +
+		"server inside the domain and never a provider's, whether it answers for other " +
+		"domains and which software it runs. The transfer is closed before any record is " +
+		"read. The software is asked for as version.bind, and the report keeps the product " +
+		"and whether a version came with it, never the version. The DNSSEC chain is " +
 		"checked by comparing key digests with the parent's, and the signatures over the " +
 		"zone's keys and over the record at the top of the zone are verified here with " +
 		"those keys; signatures on other records are the resolver's word. Where the " +

@@ -22,7 +22,7 @@ import (
 // A reply that fails them was written by something that did not see the query,
 // and reading its contents at all would be reading an attacker's answer.
 func parseReply(raw []byte, id uint16, question []byte, qtype uint16) (reply, error) {
-	return parseReplyWith(raw, id, question, qtype, false)
+	return parseReplyWith(classIN, raw, id, question, qtype, false)
 }
 
 // parseReferral reads a reply and, beyond the answer section, the NS records
@@ -40,10 +40,10 @@ func parseReply(raw []byte, id uint16, question []byte, qtype uint16) (reply, er
 // everywhere else: a stray record there would otherwise cost a caller the
 // answer it did get.
 func parseReferral(raw []byte, id uint16, question []byte, qtype uint16) (reply, error) {
-	return parseReplyWith(raw, id, question, qtype, true)
+	return parseReplyWith(classIN, raw, id, question, qtype, true)
 }
 
-func parseReplyWith(raw []byte, id uint16, question []byte, qtype uint16, authority bool) (reply, error) {
+func parseReplyWith(class uint16, raw []byte, id uint16, question []byte, qtype uint16, authority bool) (reply, error) {
 	if len(raw) < headerLen {
 		return reply{}, errors.New("dnsclient: the reply is shorter than a header")
 	}
@@ -80,7 +80,7 @@ func parseReplyWith(raw []byte, id uint16, question []byte, qtype uint16, author
 	wantQuestion := make([]byte, 0, len(question)+4)
 	wantQuestion = append(wantQuestion, question...)
 	wantQuestion = binary.BigEndian.AppendUint16(wantQuestion, qtype)
-	wantQuestion = binary.BigEndian.AppendUint16(wantQuestion, classIN)
+	wantQuestion = binary.BigEndian.AppendUint16(wantQuestion, class)
 
 	end := headerLen + len(wantQuestion)
 	if len(raw) < end || !bytes.Equal(raw[headerLen:end], wantQuestion) {

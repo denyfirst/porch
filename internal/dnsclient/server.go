@@ -146,6 +146,62 @@ func (c *Client) AskServer(ctx context.Context, address, name string, qtype uint
 	return out, nil
 }
 
+// versionName is the name a server is asked for its own software under. No
+// document defines it: it began in BIND, and the others took it up. RFC 4892
+// describes the convention, class CH and all.
+const versionName = "version.bind"
+
+// AskVersion asks one server which software it runs, and returns what it says,
+// word for word. Empty, with no error, is a server that answered and did not
+// say.
+//
+// One question, over the same connection and through the same guard as every
+// other direct one. A server told to keep it to itself refuses in one of six
+// ways: BIND refuses, PowerDNS fails the query so as to look like something
+// else, and others know no such name or class. All of them are the same answer,
+// so whatever the code is, a reply that names nothing is one. Only a server
+// that sent no reply to this question established nothing (R4).
+func (c *Client) AskVersion(ctx context.Context, address string) (string, error) {
+	id, err := randomUint16()
+	if err != nil {
+		return "", fmt.Errorf("dnsclient: generating a query id: %w", err)
+	}
+	question, err := encodeName(versionName, true)
+	if err != nil {
+		return "", err
+	}
+
+	raw, err := c.askServerRaw(ctx, address, buildQueryIn(classCH, id, question, TypeTXT, false))
+	if err != nil {
+		return "", err
+	}
+	reply, err := parseReplyWith(classCH, raw, id, question, TypeTXT, false)
+	if err != nil {
+		if answersWithCode(raw, id) {
+			return "", nil
+		}
+		return "", err
+	}
+	if len(reply.txt) == 0 {
+		return "", nil
+	}
+	return reply.txt[0], nil
+}
+
+// answersWithCode says whether a reply is to this query and carries an error
+// code, which is a server that will not say rather than one that was not heard.
+//
+// The question is not compared: a server that does not know the class may
+// answer with the header alone, and what is concluded from it is only that it
+// said nothing.
+func answersWithCode(raw []byte, id uint16) bool {
+	if len(raw) < headerLen || binary.BigEndian.Uint16(raw[0:2]) != id {
+		return false
+	}
+	flags := binary.BigEndian.Uint16(raw[2:4])
+	return flags&0x8000 != 0 && flags&0x000F != 0
+}
+
 // askServerRaw sends one framed query to one server and returns the reply.
 func (c *Client) askServerRaw(ctx context.Context, address string, query []byte) ([]byte, error) {
 	conn, err := c.dialServer(ctx, net.JoinHostPort(address, serverPort))

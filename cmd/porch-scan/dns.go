@@ -279,6 +279,12 @@ func printDelegation(w io.Writer, f policy.DNSFacts) {
 		fmt.Fprintf(w, "    every address above is in one network (one IPv4 /24 or IPv6 /48), so they fail together\n")
 	}
 
+	for _, ns := range f.NameServers {
+		if ns.SoftwareLine != "" {
+			fmt.Fprintf(w, "    %-28s %s\n", ns.Name, ns.SoftwareLine)
+		}
+	}
+
 	fmt.Fprintf(w, "    %-28s %s\n", "the zone above", parentLine(f))
 
 	// The address the parent hands out, on its own line under the server it

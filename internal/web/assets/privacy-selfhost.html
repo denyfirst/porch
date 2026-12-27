@@ -155,7 +155,9 @@
         servers, SOA and DNSSEC chain.
         Each of the zone's own name servers is also asked directly whether it
         answers for the zone and whether it allows a zone transfer, which is
-        stopped before any record is read.</li>
+        stopped before any record is read. One inside the domain, never a
+        provider's, is also asked whether it answers for other domains and
+        which software it runs; the version is not kept.</li>
       <li><strong>SSH</strong>: one connection to port 22 of the name. It
         sends what every SSH client sends first: an identification line that
         names Porch and links to <a href="#stopping">stopping a scan</a>, a

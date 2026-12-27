@@ -257,6 +257,12 @@ Each line names a test that holds it.
   `TestMailProgramsPortsAreDrawnInBothFaces` `TestWhereAServiceAnswersIsRead`
 - A mail server is not held to what it allows itself, where Porch runs on it.
   `TestWhatAServerAllowsItselfIsNotReported` `TestAServerIsNotAskedWhatItAllowsItself`
+- DNS asks a name server inside the domain, never a provider's, which software
+  it runs, and keeps the product and never the version. Reported, not graded.
+  `TestOnlyTheDomainsOwnServersAreAskedWhichSoftwareTheyRun`
+  `TestAServerIsAskedWhichSoftwareItRuns`
+  `TestANameServersAnswerKeepsTheNameAndNotTheVersion`
+  `TestWhatAServerSaysItRunsIsDrawnInBothFaces`
 - Mail offers a domain that sends none the three records that say so, only where
   nothing published says it uses mail, and marks which are there.
   `TestTheLockIsOfferedOnlyWhereNothingSaysTheDomainUsesMail`

@@ -444,6 +444,30 @@ func TestAServerThatHandsOutTheZoneIsDrawnInBothFaces(t *testing.T) {
 	}
 }
 
+// What a server says it runs is one line under the servers, in both faces, and
+// a server that was not asked has none.
+func TestWhatAServerSaysItRunsIsDrawnInBothFaces(t *testing.T) {
+	page, err := os.ReadFile("../../internal/web/assets/app.js")
+	if err != nil {
+		t.Fatalf("reading the page: %v", err)
+	}
+	if !strings.Contains(string(page), `server.name + ": " + server.softwareLine + "."`) {
+		t.Error("the page does not draw what a server says it runs, so the two faces disagree")
+	}
+
+	var buf bytes.Buffer
+	printDelegation(&buf, policy.DNSFacts{Apex: true, NameServers: []policy.NameServer{
+		{Name: "ns1.example.com", Addresses: []string{"192.0.2.53"}, SoftwareLine: "asked which software it runs, does not say"},
+		{Name: "ns2.provider.net", Addresses: []string{"198.51.100.53"}},
+	}})
+	if !strings.Contains(buf.String(), "ns1.example.com              asked which software it runs, does not say\n") {
+		t.Errorf("the terminal does not say what the server answered:\n%s", buf.String())
+	}
+	if strings.Count(buf.String(), "ns2.provider.net") != 1 {
+		t.Errorf("a server that was not asked has a line about it:\n%s", buf.String())
+	}
+}
+
 // The date the signatures run out is drawn in both faces.
 //
 // On its own row, because it is the one fact in that block which becomes
