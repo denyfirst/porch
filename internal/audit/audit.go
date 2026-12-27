@@ -313,9 +313,17 @@ func read(r *vault.Record) (checked, error) {
 		Check: r.Check, Kept: r.Date, Verdict: r.Verdict, Policy: display.Mark(r.Policy),
 		Found: []finding{}, Report: r.Report,
 	}
+	// Findings is the list the pages draw, and count: the rules found broken,
+	// each once. The tables under it carry some of them again, beside the row
+	// that broke them, and are not read here, so that the document and the
+	// page say one number (R16).
 	var body struct {
 		Withheld string          `json:"withheld"`
 		Notes    json.RawMessage `json:"notes"`
+		Findings []struct {
+			policy.Finding
+			Fix *policy.Fix `json:"fix"`
+		} `json:"findings"`
 	}
 	if err := json.Unmarshal(r.Report, &body); err != nil {
 		return checked{}, err
@@ -340,13 +348,9 @@ func read(r *vault.Record) (checked, error) {
 		}
 	}
 
-	found, err := policy.FindingsIn(r.Report)
-	if err != nil {
-		return checked{}, err
-	}
 	domain := host(r.Target)
 	fill := func(s string) string { return strings.ReplaceAll(s, "{domain}", domain) }
-	for _, f := range found {
+	for _, f := range body.Findings {
 		one := finding{
 			Rule: display.Mark(f.RuleID), Verdict: string(f.Verdict), Title: display.Mark(f.Title),
 			Touches: []requirement{}, Rationale: display.Mark(f.Rationale),
