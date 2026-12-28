@@ -122,7 +122,7 @@ func TestTheReportIsOfferedInOneFormatOnly(t *testing.T) {
 		!strings.Contains(copier, "await navigator.clipboard.writeText(text);") {
 		t.Errorf("copyRecord writes something other than the record its button names:\n%s", copier)
 	}
-	if !strings.Contains(source, `for (const holder of [proofDialog, document.getElementById("domain-record"), document.querySelector("#start .steps"), document.getElementById("update-banner"), document.getElementById("watch-steps"), document.getElementById("watch-mail-steps")]) {`) {
+	if !strings.Contains(source, `for (const holder of [proofDialog, document.getElementById("domain-record"), document.querySelector("#start .po-steps"), document.getElementById("update-banner"), document.getElementById("watch-steps"), document.getElementById("watch-mail-steps")]) {`) {
 		t.Error("copyRecord is attached somewhere other than the two places a proof record is shown, " +
 			"the install steps on the Porch page, the update commands in the update banner and the lines on Watch")
 	}

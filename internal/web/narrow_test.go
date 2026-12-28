@@ -137,7 +137,6 @@ func TestWhatChangesColourUnderThePointerFades(t *testing.T) {
 
 	// The same element under another selector's name.
 	same := map[string]string{
-		".button-primary":              ".button",
 		".button-secondary":            ".button",
 		".workspace .update-check":     ".update-check",
 		".report-keep .download":       ".download",

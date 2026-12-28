@@ -203,12 +203,12 @@ func TestPorchsComparisonAndAnswersHold(t *testing.T) {
 	}
 
 	compare := band("compare")
-	rows := strings.Count(compare, "<dt>")
-	if rows != 6 || strings.Count(compare, `<dd class="tape-porch"><span class="visually-hidden">Porch: </span>`) != rows ||
-		strings.Count(compare, `<dd class="tape-scanner"><span class="visually-hidden">An online scanner: </span>`) != rows {
+	rows := strings.Count(compare, "<li><p><s>")
+	if rows != 6 || strings.Count(compare, `<p><span class="visually-hidden">Porch: </span>`) != rows ||
+		strings.Count(compare, `<s><span class="visually-hidden">An online scanner: </span>`) != rows {
 		t.Error("a row of the comparison does not tell a screen reader which side each answer is on")
 	}
-	if !strings.Contains(compare, "<dt>Who sees the results</dt>") || strings.Contains(compare, "your domains</dt>") {
+	if !strings.Contains(compare, "Its owner sees the results") || !strings.Contains(compare, "Only you do") || strings.Contains(compare, "sees your domain") {
 		t.Error("the comparison says who sees the domains, and Cert Spotter is asked about each one")
 	}
 	checks := read("docs/checks.md")

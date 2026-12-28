@@ -68,10 +68,8 @@ func TestATruncatedCipherListIsMarkedOnTheTable(t *testing.T) {
 // no rule is a distinction the reader cannot see, which is the same as not
 // having made it.
 func TestTheClassesTheScriptAddsAreStyled(t *testing.T) {
-	css, err := assets.ReadFile("assets/style.css")
-	if err != nil {
-		t.Fatalf("reading the stylesheet: %v", err)
-	}
+	// The front page's window is styled by the sheet only that page loads.
+	css := stylesheet(t) + asset(t, "assets/front.css")
 	source := script(t)
 
 	// Read out of the script rather than listed here.
@@ -94,7 +92,7 @@ func TestTheClassesTheScriptAddsAreStyled(t *testing.T) {
 	}
 
 	for class := range seen {
-		if !regexp.MustCompile(`\.` + regexp.QuoteMeta(class) + `\b`).MatchString(string(css)) {
+		if !regexp.MustCompile(`\.` + regexp.QuoteMeta(class) + `\b`).MatchString(css) {
 			t.Errorf("app.js writes class %q and the stylesheet has no rule for it", class)
 		}
 	}

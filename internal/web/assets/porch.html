@@ -1,5 +1,39 @@
-<!-- Porch, on the demonstration: what it is, a live check of our domain, and how to run it. -->
-<section class="porch-hero">
+{{/* Porch, on the demonstration: what it is, a live check of our domain in
+     Porch's own window, and how to run it. Everything on it but the live
+     check works without a script: what is pressed is a radio, and front.css
+     shows what goes with it. */}}
+<svg class="f-sprite" aria-hidden="true">
+  <symbol id="i-tls" viewBox="0 0 24 24"><rect class="f-f" x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></symbol>
+  <symbol id="i-web" viewBox="0 0 24 24"><circle class="f-f" cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c5 5.4 5 11.6 0 17M12 3.5c-5 5.4-5 11.6 0 17"/></symbol>
+  <symbol id="i-mail" viewBox="0 0 24 24"><rect class="f-f" x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="M4 7.5l8 6 8-6"/></symbol>
+  <symbol id="i-dns" viewBox="0 0 24 24"><rect class="f-f" x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+  <symbol id="i-ssh" viewBox="0 0 24 24"><rect class="f-f" x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3"/><path d="M12.5 15H17"/></symbol>
+  <symbol id="i-names" viewBox="0 0 24 24"><circle class="f-f" cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></symbol>
+  <symbol id="i-lookalikes" viewBox="0 0 24 24"><circle class="f-f" cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M15.5 4.7a3.5 3.5 0 0 1 0 6.6"/><path d="M18 14.3a6.5 6.5 0 0 1 3.5 5.7"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle class="f-f" cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c5 5.4 5 11.6 0 17M12 3.5c-5 5.4-5 11.6 0 17"/></symbol>
+  <symbol id="i-window" viewBox="0 0 24 24"><rect class="f-f" x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 9h17M7 6.8h.01"/></symbol>
+  <symbol id="i-cert" viewBox="0 0 24 24"><path class="f-f" d="M5 3.5h10l4 4v13H5z"/><path d="M15 3.5v4h4M8.5 11h7M8.5 14.5h4.5"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 5 6v5.5c0 4.3 3 8 7 9.5 4-1.5 7-5.2 7-9.5V6z"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 5.5l6.5 6.5L9 18.5"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect class="f-f" x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24"><path class="f-f" d="M12 3.5L21.5 20h-19z"/><path d="M12 9.5v5M12 17.2v.2"/></symbol>
+  <symbol id="i-ban" viewBox="0 0 24 24"><circle class="f-f" cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/></symbol>
+  <symbol id="i-ok" viewBox="0 0 24 24"><circle class="f-f" cx="12" cy="12" r="8.5"/><path d="M8.3 12.4l2.6 2.6 4.8-5"/></symbol>
+  <symbol id="i-bad" viewBox="0 0 24 24"><circle class="f-f" cx="12" cy="12" r="8.5"/><path d="M9 9l6 6M15 9l-6 6"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-renew" viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.05-4.95M19 4.5V9h-4.5"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle class="f-f" cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-server" viewBox="0 0 24 24"><path class="f-f" d="M5 4.5h14a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1z"/><path d="M5 13.5h14a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1zM7.5 7.5h1M7.5 16.5h1"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path class="f-f" d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></symbol>
+  <symbol id="i-unlock" viewBox="0 0 24 24"><rect class="f-f" x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V6.5a4 4 0 0 1 7.75-1.4"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle class="f-f" cx="8" cy="15.5" r="4"/><path d="M11 12.5L19 4.5M16 7.5l2.2 2.2M13.8 9.7l1.8 1.8"/></symbol>
+  <symbol id="i-laptop" viewBox="0 0 24 24"><rect class="f-f" x="4" y="5" width="16" height="11" rx="1.5"/><path d="M2 19h20"/></symbol>
+  <symbol id="i-terminal" viewBox="0 0 24 24"><rect class="f-f" x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3"/><path d="M12.5 15H17"/></symbol>
+  <symbol id="i-git" viewBox="0 0 24 24"><circle class="f-f" cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="9" r="2.5"/><path d="M6 8.5v7"/><path d="M18 11.5c0 3-3 4-9.5 5.5"/></symbol>
+  <symbol id="i-audit" viewBox="0 0 24 24"><path d="M9 6h11"/><path d="M9 12h11"/><path d="M9 18h11"/><path d="m3.5 6 1 1 2-2"/><path d="m3.5 12 1 1 2-2"/><path d="m3.5 18 1 1 2-2"/></symbol>
+</svg>
+
+<section class="f-hero">
   {{/* What this is, again for a search engine, as schema.org microdata on
        what the hero already says, rather than a script block: no page here
        carries an inline script. Each value is one the page states too: the
@@ -17,151 +51,517 @@
     <link itemprop="downloadUrl" href="https://github.com/denyfirst/porch/releases">
     <div hidden itemprop="offers" itemscope itemtype="https://schema.org/Offer"><meta itemprop="price" content="0"><meta itemprop="priceCurrency" content="USD"></div>
     <div hidden itemprop="publisher" itemscope itemtype="https://schema.org/Organization"><meta itemprop="name" content="denyfirst"><link itemprop="url" href="https://denyfirst.dev/"></div>
-    <p class="eyebrow eyebrow-dot">Infrastructure checks</p>
+    <p class="f-status"><span class="badge badge-live">Free and open source</span>{{with .Release}} <a class="f-status-note" href="https://github.com/denyfirst/porch/releases/tag/{{.}}">Release {{.}}</a>{{end}}</p>
+    <p class="f-name">porch<span class="wordmark-porch-stop">.</span></p>
     <h1>Look closer.<br><span class="hero-soft">Know what answers.</span></h1>
-    <p class="lede" itemprop="description">Porch checks what your servers show the outside world:
-    TLS, website, mail and DNS. Every finding links to the standard behind
-    it.</p>
-    <p class="chips"><span>TLS &amp; certificates</span><span>Web reach</span><span>Mail policy</span><span>DNS</span><span>Name inventory</span></p>
-    <a class="text-link arrow-down" href="#start">Run it yourself</a>
+    <p class="f-what" itemprop="description">Porch checks what your servers show the outside world:
+    TLS, the website, mail, DNS and SSH. Every finding links to the standard
+    behind it.</p>
   </div>
-
-  <section class="check-panel" aria-labelledby="check-heading">
-    <p class="check-panel-top"><span class="eyebrow">Try it</span><span class="live">Live</span></p>
-    <h2 id="check-heading" class="check-panel-title">Our domain.<br>A real result.</h2>
-
-    <form id="porch-form" autocomplete="off">
-      {{/* One domain is a fact, not a choice: it is shown, and a menu with
-           nothing else in it is not drawn. A second host brings the menu back. */}}
-      {{if eq (len .Hosts) 1}}{{with index .Hosts 0}}
-      <p class="field-label">Domain</p>
-      <p class="field field-fixed">{{.Host}} <span class="field-note">&mdash; {{.Shows}}</span></p>
-      <input type="hidden" id="porch-target" name="target" value="{{.Host}}">
-      {{end}}{{else}}
-      <label class="field-label" for="porch-target">Domain</label>
-      <select class="field" id="porch-target" name="target" aria-describedby="porch-help">
-        {{range .Hosts}}<option value="{{.Host}}">{{.Host}} &mdash; {{.Shows}}</option>{{end}}
-      </select>
-      {{end}}
-
-      <fieldset class="checks">
-        <legend class="field-label">Checks</legend>
-        {{/* One grid for every row, so a name and what it says start at the same
-             line in each: the rows were a grid each, and the one without a
-             checkbox began a column early. It keeps that column, with the mark
-             that says it opens a page where the others have a box. */}}
-        <div class="check-rows">
-        {{range .Checks}}
-        {{if .Page}}
-        <a class="check check-elsewhere" href="{{.Page}}">
-          <span class="check-door" aria-hidden="true">&#8599;</span>
-          <span class="check-name">{{.Label}}</span>
-          <span class="check-says">{{.Says}}</span>
-          <span class="check-policy">{{.Policy}}</span>
-        </a>
-        {{else}}
-        <label class="check">
-          <input type="checkbox" name="check" value="{{.ID}}" checked>
-          <span class="check-name">{{.Label}}</span>
-          <span class="check-says">{{.Says}}</span>
-          <span class="check-policy">{{.Policy}}</span>
-        </label>
-        {{end}}
-        {{end}}
-        </div>
+  <div class="f-win">
+    <div class="f-tabs" aria-hidden="true"><span class="f-dots"></span><span class="f-tab"><img src="/icon-porch.svg" alt="" width="18" height="18">Porch</span></div>
+    <p class="f-bar" aria-hidden="true"><svg class="f-i" aria-hidden="true"><use href="#i-lock"/></svg><span>porch.denyfirst.dev</span></p>
+    <div class="f-app">
+    <div class="f-rail">
+      <p class="f-word-mark">porch<span class="wordmark-porch-stop">.</span></p>
+      <p class="po-cap" aria-hidden="true">Domain</p>
+      <fieldset class="f-menu"><legend>Domain</legend>
+        <span class="f-item"><input type="radio" name="po-domain" id="po-domain-ours" checked><label for="po-domain-ours"><svg class="f-i" aria-hidden="true"><use href="#i-globe"/></svg>{{(index .Hosts 0).Host}} <small>Live</small></label></span>
+        <span class="f-item"><input type="radio" name="po-domain" id="po-domain-example"><label for="po-domain-example"><svg class="f-i" aria-hidden="true"><use href="#i-window"/></svg>shop.example <small>Made up</small></label></span>
       </fieldset>
+      <p class="po-cap" aria-hidden="true">Report</p>
+      <fieldset class="f-menu po-menu"><legend>Report</legend>
+        <span class="f-item"><input type="radio" name="po-see" id="po-see-report" checked><label for="po-see-report"><svg class="f-i" aria-hidden="true"><use href="#i-cert"/></svg>Report</label></span>
+        {{range .Checks}}<span class="f-item"><input type="radio" name="po-see" id="po-see-{{.ID}}"><label for="po-see-{{.ID}}"><svg class="f-i" aria-hidden="true"><use href="#i-{{.ID}}"/></svg>{{.Label}} <i class="po-light" id="porch-light-{{.ID}}"></i></label></span>
+        {{end}}{{range .Own}}<span class="f-item"><input type="radio" name="po-see" id="po-see-{{.ID}}"><label for="po-see-{{.ID}}"><svg class="f-i" aria-hidden="true"><use href="#i-{{.ID}}"/></svg>{{.Label}} <i class="po-light" id="porch-light-{{.ID}}"></i></label></span>
+        {{end}}</fieldset>
+      <p class="f-by">by <a href="https://denyfirst.dev/"><span class="wordmark-deny">deny</span>first<span class="wordmark-stop">.</span></a></p>
+    </div>
+    {{/* Our own domain, checked while the reader waits. What a check answers is
+         drawn here from the report under the window, which app.js builds as
+         every report is built: a short view of it, and never a second reading
+         of the same answer. */}}
+    <div class="f-page po-ours-report">
+      <form id="porch-form" autocomplete="off">
+      <div class="f-top">
+        <div>
+          {{/* One domain is a fact, not a choice: it is shown, and a menu with
+               nothing else in it is not drawn. A second host brings the menu back. */}}
+          {{if eq (len .Hosts) 1}}{{with index .Hosts 0}}<h2>{{.Host}}</h2>
+          <input type="hidden" id="porch-target" name="target" value="{{.Host}}">
+          {{end}}{{else}}<h2><label for="porch-target">Our domains</label></h2>
+          <select class="field" id="porch-target" name="target">
+            {{range .Hosts}}<option value="{{.Host}}">{{.Host}} &mdash; {{.Shows}}</option>{{end}}
+          </select>
+          {{end}}<p class="po-say" id="porch-say" role="status">Our own domain. Press, and Porch asks its servers, as any visitor could.</p>
+          <a class="po-first" id="porch-first" href="#porch-results" hidden></a>
+        </div>
+        <div class="po-run">
+          <a class="f-b f-b-two" id="porch-open" href="#porch-results" hidden>Whole report</a>
+          <button class="f-b" type="submit" id="porch-submit">Run the checks</button>
+        </div>
+      </div>
+      <noscript>
+        <p class="noscript">Running a check needs JavaScript. The rest of this page does not.</p>
+      </noscript>
+      <section class="f-card">
+        <ol aria-label="Checks">
+        {{range .Checks}}{{if not .Page}}{{if not .InstallationOnly}}
+          <li class="po-row" id="porch-row-{{.ID}}">
+            <input type="checkbox" name="check" id="porch-check-{{.ID}}" value="{{.ID}}" checked>
+            <label for="porch-check-{{.ID}}"><svg class="f-i" aria-hidden="true"><use href="#i-{{.ID}}"/></svg><strong>{{.Label}}</strong> <small>{{.Says}}</small></label>
+            <code>{{.Policy}}</code>
+            <span class="po-state">ready</span>
+          </li>
+        {{end}}{{end}}{{end}}
+        </ol>
+      </section>
+      </form>
+      <ol class="po-five" id="porch-five" aria-label="What the report answers">
+        <li><span>Can someone send mail as you?</span> <b>?</b></li>
+        <li><span>Can someone pass for you, or take your name?</span> <b>?</b></li>
+        <li><span>Is anything broken, or about to break?</span> <b>?</b></li>
+        <li><span>Is what travels to and from you protected?</span> <b>?</b></li>
+        <li><span>Can strangers reach what they should not?</span> <b>?</b></li>
+      </ol>
+      <section class="f-card po-pq"><svg class="f-i" aria-hidden="true"><use href="#i-shield"/></svg><div><strong>Post-quantum key exchange</strong> <small>Whether a recording made today stays sealed. Reported, not graded.</small></div>
+        <p><small>Transport</small> <b id="porch-pq-tls">?</b></p><p><small>Mail</small> <b id="porch-pq-mail">?</b></p></section>
+    </div>
+    {{range .Checks}}{{if .Page}}
+    <div class="f-page po-ours-{{.ID}}">
+      <div class="f-top"><div><h2>{{.Label}}</h2><p>{{.Says}}</p></div>
+        <div class="po-run"><a class="f-b f-b-two" href="{{.Page}}">Every name</a><button class="f-b" type="button" id="porch-{{.ID}}">List the names</button></div></div>
+      <div id="porch-live-{{.ID}}"><p class="po-wait">Nothing is listed yet. Press, and Porch reads what has been published under our domain.</p></div>
+    </div>
+    {{else if not .InstallationOnly}}
+    <div class="f-page po-ours-{{.ID}}">
+      <div class="f-top"><div><h2>{{.Label}}</h2><p>{{.Says}}</p></div><span class="po-stamp" id="porch-stamp-{{.ID}}" hidden></span></div>
+      <div id="porch-live-{{.ID}}"><p class="po-wait">Nothing is measured yet. Open <label for="po-see-report">Report</label>, and press Run the checks.</p></div>
+    </div>
+    {{end}}{{end}}
+    <div class="f-page po-ours-ssh">
+      <div class="f-top"><div><h2>SSH</h2><p>{{range .Own}}{{if eq .ID "ssh"}}{{.Says}}{{end}}{{end}}</p></div></div>
+      <section class="f-card po-away"><svg class="f-i po-away-i" aria-hidden="true"><use href="#i-ssh"/></svg><h3>On your own server</h3><p>This page does not run it: the SSH server behind it is the machine it runs on. On your server it reads yours in one connection, with no user name and no password.</p>
+        <label class="f-b f-b-two" for="po-domain-example">See it on shop.example</label></section>
+    </div>
+    <div class="f-page po-ours-lookalikes">
+      <div class="f-top"><div><h2>Lookalikes</h2><p>{{range .Own}}{{if eq .ID "lookalikes"}}{{.Says}}{{end}}{{end}}</p></div></div>
+      <section class="f-card po-away"><svg class="f-i po-away-i" aria-hidden="true"><use href="#i-lookalikes"/></svg><h3>On your own server</h3><p>This page does not run it. On your server it makes up to 600 names that pass for yours, and says which of them somebody holds.</p>
+        <label class="f-b f-b-two" for="po-domain-example">See it on shop.example</label></section>
+    </div>
 
-      <button class="submit submit-wide arrow-ne" type="submit" id="porch-submit">Run the checks</button>
-    </form>
-
-    <p class="field-help" id="porch-help">
-      This demo checks only our own domain. To check yours,
-      <a href="#start">run Porch yourself</a>.
-    </p>
-    <noscript>
-      <p class="noscript">Running a check needs JavaScript.</p>
-    </noscript>
-  </section>
+    {{/* A made-up domain, for what a broken rule looks like: ours breaks none.
+         The findings, their fixes and the documents are the rules' own,
+         graded when this program starts (madeUp in web.go); the rows are
+         written here in the report's words. */}}
+    <div class="f-page po-example-report">
+      <div class="f-top"><div><h2>shop.example</h2><p>A made-up domain, to show what a broken rule looks like.</p></div>
+        <p class="po-verdict"><strong>1 thing is insecure.</strong> <small>1 insecure, 2 weak</small></p></div>
+      <section class="f-card">
+        <div class="f-card-top"><h3>Fix first</h3><small>3, the worst on top</small></div>
+        <div class="po-fix">
+          <ol>
+          {{range $n, $f := .MadeUp}}
+            <li><span class="po-stamp po-is-{{.Verdict}}">{{.Verdict}}</span>
+              <input type="radio" name="po-fix" id="po-fix-{{.ID}}"{{if eq $n 0}} checked{{end}}>
+              <label for="po-fix-{{.ID}}"><strong>{{.Title}}</strong> <small>{{.Check}} &middot; {{.Standard}}</small></label>
+              <svg class="f-i po-fix-go" aria-hidden="true"><use href="#i-chev"/></svg></li>
+          {{end}}
+          </ol>
+          <div class="po-hows">
+          {{range .MadeUp}}
+            <div class="po-how po-how-{{.ID}}"><p class="f-label">How to fix</p><p>{{.Steps}}</p>
+              <figure class="po-code"><figcaption>{{.For}}</figcaption><pre>{{.Text}}</pre></figure></div>
+          {{end}}
+          </div>
+        </div>
+      </section>
+      <ol class="po-five" aria-label="What the report answers">
+        <li class="po-is-weak"><span>Can someone send mail as you?</span> <b>Partly</b></li>
+        <li class="po-is-strong"><span>Can someone pass for you, or take your name?</span> <b>No</b></li>
+        <li class="po-is-strong"><span>Is anything broken, or about to break?</span> <b>No</b></li>
+        <li class="po-is-insecure"><span>Is what travels to and from you protected?</span> <b>No</b></li>
+        <li class="po-is-weak"><span>Can strangers reach what they should not?</span> <b>Partly</b></li>
+      </ol>
+      <section class="f-card po-pq"><svg class="f-i" aria-hidden="true"><use href="#i-shield"/></svg><div><strong>Post-quantum key exchange</strong> <small>Whether a recording made today stays sealed. Reported, not graded.</small></div>
+        <p><small>Transport</small> <b>Yes</b></p><p><small>Mail</small> <b>No</b></p></section>
+    </div>
+    <div class="f-page po-example-tls">
+      <div class="f-top"><div><h2>Transport</h2><p>{{range .Checks}}{{if eq .ID "tls"}}{{.Says}}{{end}}{{end}}</p></div><span class="po-stamp po-is-insecure">insecure</span></div>
+      <section class="f-card"><dl class="po-facts">
+        <div><dt>TLS 1.3 <small>Protocol version</small></dt><dd>accepted</dd><dd class="po-g po-dot po-is-strong">strong</dd></div>
+        <div><dt>TLS 1.2 <small>Protocol version</small></dt><dd>accepted</dd><dd class="po-g po-dot po-is-strong">strong</dd></div>
+        <div class="po-bad po-is-insecure"><dt>TLS 1.1 <small>Protocol version</small></dt><dd>accepted</dd><dd class="po-g po-dot po-is-insecure">insecure</dd></div>
+        <div class="po-bad po-is-insecure"><dt>TLS 1.0 <small>Protocol version</small></dt><dd>accepted</dd><dd class="po-g po-dot po-is-insecure">insecure</dd></div>
+        <div><dt>SSL 3.0 <small>Protocol version</small></dt><dd>refused</dd></div>
+        <div><dt>Valid <small>When it may be used, and the days left</small></dt><dd>64 days left</dd></div>
+        <div class="po-bad po-is-weak"><dt>Exposed services <small>Other ports answering on this host</small></dt><dd>MySQL (3306)</dd><dd class="po-g po-dot po-is-weak">weak</dd></div>
+      </dl></section>
+    </div>
+    <div class="f-page po-example-web">
+      <div class="f-top"><div><h2>Reach</h2><p>{{range .Checks}}{{if eq .ID "web"}}{{.Says}}{{end}}{{end}}</p></div><span class="po-stamp po-is-strong">strong</span></div>
+      <section class="f-card"><dl class="po-facts">
+        <div><dt>Strict-Transport-Security <small>Tells browsers to always use HTTPS here</small></dt><dd>max-age=31536000; includeSubDomains</dd></div>
+        <div><dt>Content-Security-Policy <small>Where scripts and content may load from</small></dt><dd>declared in a header</dd></div>
+        <div><dt>Cookies <small>How the site&rsquo;s cookies are protected</small></dt><dd>1 set, Secure, HttpOnly, SameSite=Lax</dd></div>
+        <div><dt>The page <small>Whether what the page loads is protected</small></dt><dd>read, nothing on it arrives in the clear</dd></div>
+        <div><dt>Files that should not be public <small>Copies, keys and settings left behind</small></dt><dd>none of the 11 checked is served</dd></div>
+      </dl></section>
+    </div>
+    <div class="f-page po-example-mail">
+      <div class="f-top"><div><h2>Mail</h2><p>{{range .Checks}}{{if eq .ID "mail"}}{{.Says}}{{end}}{{end}}</p></div><span class="po-stamp po-is-weak">weak</span></div>
+      <section class="f-card"><dl class="po-facts">
+        <div><dt>SPF <small>Which servers may send its mail</small></dt><dd>ends in ~all</dd></div>
+        <div class="po-bad po-is-weak"><dt>DMARC <small>What receivers do with mail that fails</small></dt><dd>p=none: receivers do nothing</dd><dd class="po-g po-dot po-is-weak">weak</dd></div>
+        <div><dt>DKIM <small>Keys that sign its outgoing mail</small></dt><dd>1 key, RSA 2048</dd></div>
+        <div><dt>STARTTLS <small>Whether each mail server offers encryption</small></dt><dd>mail.shop.example: TLS 1.3, certificate verifies</dd></div>
+        <div><dt>MTA-STS <small>Requires encryption for mail to it</small></dt><dd>none published</dd></div>
+      </dl></section>
+    </div>
+    <div class="f-page po-example-dns">
+      <div class="f-top"><div><h2>DNS</h2><p>{{range .Checks}}{{if eq .ID "dns"}}{{.Says}}{{end}}{{end}}</p></div><span class="po-stamp po-is-strong">strong</span></div>
+      <section class="f-card"><dl class="po-facts">
+        <div><dt>DNSSEC (DS) <small>Whether its answers are signed</small></dt><dd>signed; the parent&rsquo;s digest matches a key here, and the signatures verify</dd></div>
+        <div><dt>Server (NS) <small>Whether its name servers agree</small></dt><dd>2 answered, and both hold the same copy of the zone</dd></div>
+        <div><dt>Registration <small>When the domain runs out, and its lock</small></dt><dd>runs out in 214 days; locked against transfer</dd></div>
+        <div><dt>Routes (RPKI) <small>Whether the routes to its addresses are signed</small></dt><dd>signed and valid for both addresses</dd></div>
+      </dl></section>
+    </div>
+    <div class="f-page po-example-ssh">
+      <div class="f-top"><div><h2>SSH</h2><p>{{range .Own}}{{if eq .ID "ssh"}}{{.Says}}{{end}}{{end}}</p></div><span class="po-stamp po-is-strong">strong</span></div>
+      <section class="f-card"><dl class="po-facts">
+        <div><dt>Key exchanges <small>How the session key is agreed</small></dt><dd>sntrup761x25519-sha512, curve25519-sha256</dd></div>
+        <div><dt>Host key <small>What proves the server is itself</small></dt><dd>Ed25519, and its signature checked</dd></div>
+        <div><dt>Ciphers <small>What the session is encrypted with</small></dt><dd>aes256-gcm, chacha20-poly1305, with strict key exchange</dd></div>
+        <div><dt>Fingerprint <small>Whether DNS holds the same key</small></dt><dd>published as SSHFP, and matches</dd></div>
+        <div><dt>Signing in <small>Asked only where you choose it</small></dt><dd>publickey: no password is taken</dd></div>
+      </dl></section>
+    </div>
+    <div class="f-page po-example-names">
+      <div class="f-top"><div><h2>Names</h2><p>{{range .Checks}}{{if eq .ID "names"}}{{.Says}}{{end}}{{end}}</p></div><small class="po-ungraded">Not graded</small></div>
+      <section class="f-card"><dl class="po-facts">
+        <div><dt>shop.example <small>In a certificate, and answering</small></dt><dd>live</dd></div>
+        <div><dt>www.shop.example <small>In a certificate, and answering</small></dt><dd>live</dd></div>
+        <div><dt>mail.shop.example <small>In the MX record</small></dt><dd>live</dd></div>
+        <div><dt>old.shop.example <small>In a certificate</small></dt><dd>gone</dd></div>
+        <div class="po-bad po-is-review"><dt>docs.shop.example <small>An alias to a hosting service, where nobody has claimed it</small></dt><dd>whoever claims it may answer for you</dd><dd class="po-g po-dot po-is-review">review</dd></div>
+      </dl></section>
+    </div>
+    <div class="f-page po-example-lookalikes">
+      <div class="f-top"><div><h2>Lookalikes</h2><p>{{range .Own}}{{if eq .ID "lookalikes"}}{{.Says}}{{end}}{{end}}</p></div><small class="po-ungraded">Not graded</small></div>
+      <section class="f-card"><dl class="po-facts">
+        <div><dt>sh0p.example <small>0 for o</small></dt><dd>registered, and can take mail</dd></div>
+        <div><dt>shop-login.example <small>a word put beside it</small></dt><dd>registered, and says it takes no mail</dd></div>
+        <div><dt>shpo.example <small>two letters that changed places</small></dt><dd>nobody holds it</dd></div>
+        <div><dt>shoop.example <small>a letter typed twice</small></dt><dd>nobody holds it</dd></div>
+        <div><dt>ѕһор.example <small>Cyrillic letters drawn as Latin ones</small></dt><dd>nobody holds it</dd></div>
+      </dl></section>
+    </div>
+    </div>
+  </div>
+  <p class="f-how" id="porch-help"><span class="po-cap-ours">Our own domain, measured live. This demo checks no other: to check yours, <a href="#start">run Porch yourself</a>.</span> <span class="po-cap-example">Made up, in Porch&rsquo;s own words. Press a finding, or a check in the menu.</span></p>
+  <nav class="hero-index" aria-label="On this page">
+    <span class="hero-index-label">On this page</span>
+    <a href="#ask"><span>01</span> What it answers</a>
+    <a href="#checks"><span>02</span> What it checks</a>
+    <a href="#watch"><span>03</span> It keeps looking</a>
+    <a href="#compare"><span>04</span> What stays</a>
+    <a href="#start"><span>05</span> Run it yourself</a>
+    <a href="#questions"><span>06</span> Questions</a>
+    <a href="#release"><span>07</span> Release</a>
+  </nav>
 </section>
 
-<section class="porch-report" id="porch-results" aria-live="polite" hidden></section>
+{{/* The whole report, under the window that draws it short: built as every
+     report is built, hidden until the reader opens it. */}}
+<section class="porch-report" id="porch-results" aria-label="The whole report" tabindex="-1" hidden></section>
 
-<section class="band band-tint" id="compare">
+<section class="band f-band band-tint" id="ask">
   <div class="band-head">
-    <div>
-      <p class="eyebrow">Why self-hosted</p>
-      <h2 class="band-title">Porch, or an online scanner?</h2>
-    </div>
-    <p class="band-note">The same kind of checks. The difference is where the result ends up.</p>
+    <div><p class="eyebrow">01 / What it answers</p><h2 class="band-title">Five questions.</h2></div>
+    <p class="band-note">Rules are for machines. Porch answers what you would ask, and shows the rule behind each answer.</p>
   </div>
-  <div class="route">
-    <div class="lane lane-porch">
-      <p class="lane-name">Porch</p>
-      <ol class="stops">
-        <li class="stop"><span class="node"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></span>You</li>
-        <li class="stop stop-key"><span class="node"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><b>Your server</b></li>
-        <li class="stop"><span class="node"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.5 3.8 5.5 3.8 9s-1.3 6.5-3.8 9c-2.5-2.5-3.8-5.5-3.8-9S9.5 5.5 12 3z"/></svg></span>Your domain</li>
-      </ol>
-      <p class="lane-note"><strong>The result stays on your server</strong>, encrypted under your password.</p>
+  <fieldset class="f-knock po-ask">
+    <legend>What Porch answers</legend>
+    <div class="f-keys"><span class="f-it" aria-hidden="true">Ask Porch</span>
+      <span class="f-key"><input type="radio" name="po-ask" id="po-ask-mail" checked><label for="po-ask-mail">Mail as you?</label></span>
+      <span class="f-key"><input type="radio" name="po-ask" id="po-ask-name"><label for="po-ask-name">Pass for you?</label></span>
+      <span class="f-key"><input type="radio" name="po-ask" id="po-ask-break"><label for="po-ask-break">Breaking?</label></span>
+      <span class="f-key"><input type="radio" name="po-ask" id="po-ask-way"><label for="po-ask-way">Protected in transit?</label></span>
+      <span class="f-key"><input type="radio" name="po-ask" id="po-ask-open"><label for="po-ask-open">Open to strangers?</label></span>
     </div>
-    <div class="lane lane-scanner">
-      <p class="lane-name">An online scanner</p>
-      <ol class="stops">
-        <li class="stop"><span class="node"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></span>You</li>
-        <li class="stop stop-key"><span class="node"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></span><b>Their server</b></li>
-        <li class="stop"><span class="node"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.5 3.8 5.5 3.8 9s-1.3 6.5-3.8 9c-2.5-2.5-3.8-5.5-3.8-9S9.5 5.5 12 3z"/></svg></span>Your domain</li>
-      </ol>
-      <p class="lane-note"><strong>Their server sees the domain</strong> and keeps the result.</p>
+    <div class="f-knocks">
+      <div class="f-knock-one po-ask-mail">
+        <div class="f-sees"><div class="po-forge">
+          <div class="po-letter"><p><small>From</small> you@shop.example</p><p><small>Subject</small> Our bank details have changed</p><p class="po-forged"><svg class="f-i" aria-hidden="true"><use href="#i-warn"/></svg>Sent by somebody else</p></div>
+          <ul class="po-inboxes"><li><code>p=none</code> <span><svg class="f-i" aria-hidden="true"><use href="#i-warn"/></svg>Delivered, as though no policy existed</span></li><li><code>p=reject</code> <span><svg class="f-i" aria-hidden="true"><use href="#i-ban"/></svg>Refused at the door</span></li></ul>
+        </div></div>
+        <div class="f-gets"><h3>Can someone send mail as you?</h3><p>Porch reads SPF, DKIM and DMARC as a receiver does, and says whether a forged mail would arrive.</p><p class="po-by">Read by Mail</p></div>
+      </div>
+      <div class="f-knock-one po-ask-name">
+        <div class="f-sees"><div class="po-answers">
+          <p class="po-asked"><small>A browser asks</small> Where is shop.example?</p>
+          <ul><li><svg class="f-i" aria-hidden="true"><use href="#i-ok"/></svg><div><strong>Your name server</strong> <small>signed, and the signature holds</small></div></li><li class="po-lie"><svg class="f-i" aria-hidden="true"><use href="#i-bad"/></svg><div><strong>Somebody on the way</strong> <small>no signature that holds: thrown away</small></div></li></ul>
+        </div></div>
+        <div class="f-gets"><h3>Can someone pass for you?</h3><p>It checks DNSSEC with the zone&rsquo;s own keys, the certificate chain, and who may issue in your name.</p><p class="po-by">Read by Transport, DNS and SSH</p></div>
+      </div>
+      <div class="f-knock-one po-ask-break">
+        <div class="f-sees"><div class="po-end">
+          <div class="f-paper"><small>Certificate</small> <strong>shop.example</strong> <span>90 days long</span><div class="po-left"><i></i></div><span class="f-pill f-pill-soon">6 days left</span></div>
+          <p>Renewal is expected to be automated; this little margin suggests it is not running.</p>
+        </div></div>
+        <div class="f-gets"><h3>Is anything about to break?</h3><p>The certificate, its chain, the signature over your zone, the name itself: each has a day it ends on.</p><p class="po-by">Read by Transport, DNS and Mail</p></div>
+      </div>
+      <div class="f-knock-one po-ask-way">
+        <div class="f-sees"><ul class="po-pipes">
+          <li class="po-pipe-on"><strong>TLS 1.3</strong> <i></i> <span>accepted</span></li>
+          <li class="po-pipe-on"><strong>TLS 1.2</strong> <i></i> <span>accepted</span></li>
+          <li class="po-pipe-bad"><strong>TLS 1.1</strong> <i></i> <span>accepted: deprecated</span></li>
+          <li class="po-pipe-bad"><strong>TLS 1.0</strong> <i></i> <span>accepted: deprecated</span></li>
+          <li class="po-pipe-off"><strong>SSL 3.0</strong> <i></i> <span>refused</span></li>
+        </ul></div>
+        <div class="f-gets"><h3>Is what travels protected?</h3><p>Every version and every cipher suite is tried, one by one. What is accepted is what counts, not what is advertised.</p><p class="po-by">Read by Transport, Reach, Mail and SSH</p></div>
+      </div>
+      <div class="f-knock-one po-ask-open">
+        <div class="f-sees"><ul class="po-doors">
+          <li><i></i><small>FTP</small></li>
+          <li><i></i><small>Telnet</small></li>
+          <li><i></i><small>NetBIOS</small></li>
+          <li><i></i><small>SMB</small></li>
+          <li><i></i><small>rsync</small></li>
+          <li><i></i><small>SQL Server</small></li>
+          <li><i></i><small>Oracle</small></li>
+          <li><i></i><small>NFS</small></li>
+          <li><i></i><small>Docker</small></li>
+          <li><i></i><small>etcd</small></li>
+          <li class="po-ajar"><i></i><small>MySQL</small></li>
+          <li><i></i><small>Remote Desktop</small></li>
+          <li><i></i><small>PostgreSQL</small></li>
+          <li><i></i><small>VNC</small></li>
+          <li><i></i><small>CouchDB</small></li>
+          <li><i></i><small>WinRM</small></li>
+          <li><i></i><small>Redis</small></li>
+          <li><i></i><small>Elastic</small></li>
+          <li><i></i><small>Kubelet</small></li>
+          <li><i></i><small>Memcached</small></li>
+          <li><i></i><small>MongoDB</small></li>
+        </ul></div>
+        <div class="f-gets"><h3>Can strangers get in?</h3><p>Twenty-one services that should never face the internet, one connection each, nothing sent.</p><p class="po-by">Read by Transport, Reach, Mail and DNS</p></div>
+      </div>
     </div>
-  </div>
-  <div class="tape">
-    <div class="tape-heads" aria-hidden="true">
-      <p class="tape-head tape-head-porch"><span class="tape-who tape-mark">porch<span class="wordmark-porch-stop">.</span></span><span class="tape-tag">Yours</span></p>
-      <p class="tape-vs"><span>VS</span></p>
-      <p class="tape-head tape-head-scanner"><span class="tape-who">An online scanner</span><span class="tape-tag">Theirs</span></p>
-    </div>
-    <dl class="tape-rows">
-      <div><dt>Who sees the results</dt><dd class="tape-porch"><span class="visually-hidden">Porch: </span>Only you</dd><dd class="tape-scanner"><span class="visually-hidden">An online scanner: </span>Its owner, sometimes everyone</dd></div>
-      <div><dt>Where they are kept</dt><dd class="tape-porch"><span class="visually-hidden">Porch: </span>On your server, encrypted</dd><dd class="tape-scanner"><span class="visually-hidden">An online scanner: </span>On their site</dd></div>
-      <div><dt>Which domains it checks</dt><dd class="tape-porch"><span class="visually-hidden">Porch: </span>Only ones you prove are yours</dd><dd class="tape-scanner"><span class="visually-hidden">An online scanner: </span>Anyone&rsquo;s</dd></div>
-      <div><dt>TLS, web, mail and DNS</dt><dd class="tape-porch"><span class="visually-hidden">Porch: </span>One tool, one report each</dd><dd class="tape-scanner"><span class="visually-hidden">An online scanner: </span>Often separate sites</dd></div>
-      <div><dt>Every finding</dt><dd class="tape-porch"><span class="visually-hidden">Porch: </span>Links the standard it rests on</dd><dd class="tape-scanner"><span class="visually-hidden">An online scanner: </span>Varies</dd></div>
-      <div><dt>Price</dt><dd class="tape-porch"><span class="visually-hidden">Porch: </span>Free and open source</dd><dd class="tape-scanner"><span class="visually-hidden">An online scanner: </span>Free, or paid for more</dd></div>
-    </dl>
-  </div>
-  <p class="band-footnote">Porch asks only the sources that hold an answer,
-  straight from your server: Cert Spotter which certificates are logged for a
-  domain you proved, and the certificate authority for its revocation list and
-  whether your certificate was revoked. No service in between learns what you
-  check.
-  <a href="https://github.com/denyfirst/porch/blob/main/docs/checks.md">Every connection is listed</a>.</p>
+  </fieldset>
 </section>
 
-<section class="band" id="start">
+<section class="band f-band" id="checks">
   <div class="band-head">
-    <div>
-      <p class="eyebrow">Run it yourself</p>
-      <h2 class="band-title">Four steps.</h2>
-    </div>
-    <p class="band-note">You need a Linux server and an account that can use <code>sudo</code>.</p>
+    <div><p class="eyebrow">02 / What it checks</p><h2 class="band-title">Seven checks.</h2></div>
+    <p class="band-note">Each reads only what a server already shows to anyone. No exploit, no password tried, nothing guessed.</p>
   </div>
-  <ol class="steps">
-    <li>
-      <h3>Install Docker</h3>
-      <p>On Debian 13, or Ubuntu 24.04 and later, the system's own packages:
-      the engine, the <code>docker</code> command and Compose. Their names
-      differ, so each system has its own lines. Debian puts the command in
-      <code>docker-cli</code>; Ubuntu calls Compose
-      <code>docker-compose-v2</code>, and its <code>docker-compose</code> is
-      the old Compose v1, unmaintained since 2023, which is not used here: if
-      <code>docker-compose</code> with a hyphen works and
-      <code>sudo docker compose</code> does not, that is v1, and the Ubuntu lines
-      put v2 beside it. The last line has to print a version. On any other system, Red Hat's family
-      included, follow <a href="https://docs.docker.com/engine/install/">Docker's guide</a>.
-      Every <code>docker</code> command here runs with <code>sudo</code>:
-      the <code>docker</code> group is root without a password.</p>
-      <div class="command-pair">
-        <div class="command terminal">
+  <fieldset class="f-knock po-seven">
+    <legend>The checks</legend>
+    <div class="f-keys"><span class="f-it" aria-hidden="true">The checks</span>
+      <span class="f-key"><input type="radio" name="po-check" id="po-check-tls" checked><label for="po-check-tls">Transport</label></span>
+      <span class="f-key"><input type="radio" name="po-check" id="po-check-web"><label for="po-check-web">Reach</label></span>
+      <span class="f-key"><input type="radio" name="po-check" id="po-check-mail"><label for="po-check-mail">Mail</label></span>
+      <span class="f-key"><input type="radio" name="po-check" id="po-check-dns"><label for="po-check-dns">DNS</label></span>
+      <span class="f-key"><input type="radio" name="po-check" id="po-check-ssh"><label for="po-check-ssh">SSH</label></span>
+      <span class="f-key"><input type="radio" name="po-check" id="po-check-names"><label for="po-check-names">Names</label></span>
+      <span class="f-key"><input type="radio" name="po-check" id="po-check-lookalikes"><label for="po-check-lookalikes">Lookalikes</label></span>
+    </div>
+    <div class="f-knocks">
+      <div class="f-knock-one po-check-tls">
+        <div class="f-sees"><ul class="po-reads">
+          <li><svg class="f-i" aria-hidden="true"><use href="#i-check"/></svg>Every version, from SSL 3.0 to TLS 1.3</li>
+          <li><svg class="f-i" aria-hidden="true"><use href="#i-check"/></svg>Every cipher suite, one by one</li>
+          <li><svg class="f-i" aria-hidden="true"><use href="#i-check"/></svg>The certificate and its whole chain</li>
+          <li><svg class="f-i" aria-hidden="true"><use href="#i-check"/></svg>Revocation, asked of the authority</li>
+          <li><svg class="f-i" aria-hidden="true"><use href="#i-check"/></svg>The public certificate logs</li>
+          <li><svg class="f-i" aria-hidden="true"><use href="#i-check"/></svg>When the authority wants it renewed</li>
+          <li><svg class="f-i" aria-hidden="true"><use href="#i-check"/></svg>HTTP/3, and the certificate met there</li>
+          <li><svg class="f-i" aria-hidden="true"><use href="#i-check"/></svg>21 services that should not face the internet</li>
+          <li><svg class="f-i" aria-hidden="true"><use href="#i-check"/></svg>Encrypted hello, and the HTTPS record</li>
+          <li><svg class="f-i" aria-hidden="true"><use href="#i-check"/></svg>Post-quantum key exchange</li>
+        </ul></div>
+        <div class="f-gets"><span class="f-gets-mark"><svg class="f-i" aria-hidden="true"><use href="#i-tls"/></svg></span><h3>What is really accepted.</h3><p>Not what a server advertises: each version and each suite is offered on its own, and what it takes is what counts.</p><p class="po-by">Graded. Runs on this page too. <a href="https://github.com/denyfirst/porch/blob/main/docs/checks.md#tls">How it works</a></p></div>
+      </div>
+      <div class="f-knock-one po-check-web">
+        <div class="f-sees"><ul class="po-reads">
+          <li><svg class="f-i" aria-hidden="true"><use href="#i-check"/></svg>Redirects to HTTPS</li>
+          <li><svg class="f-i" aria-hidden="true"><use href="#i-check"/></svg>HSTS, and the list browsers carry</li>
+          <li><svg class="f-i" aria-hidden="true"><use href="#i-check"/></svg>Cookies and security headers</li>
+          <li><svg class="f-i" aria-hidden="true"><use href="#i-check"/></svg>What a content policy leaves open</li>
+          <li><svg class="f-i" aria-hidden="true"><use href="#i-check"/></svg>Whose scripts run in your page</li>
+          <li><svg class="f-i" aria-hidden="true"><use href="#i-check"/></svg>Anything that arrives in the clear</li>
+          <li><svg class="f-i" aria-hidden="true"><use href="#i-check"/></svg>11 files that should never be public</li>
+          <li><svg class="f-i" aria-hidden="true"><use href="#i-check"/></svg>With www, without it, and over IPv6</li>
+          <li><svg class="f-i" aria-hidden="true"><use href="#i-check"/></svg>Whether another site may read it</li>
+          <li><svg class="f-i" aria-hidden="true"><use href="#i-check"/></svg>Where to report a problem</li>
+        </ul></div>
+        <div class="f-gets"><span class="f-gets-mark"><svg class="f-i" aria-hidden="true"><use href="#i-web"/></svg></span><h3>How people arrive.</h3><p>From the first plain request to the page itself, and who else is on it.</p><p class="po-by">Graded. Runs on this page too. <a href="https://github.com/denyfirst/porch/blob/main/docs/checks.md#web">How it works</a></p></div>
+      </div>
+      <div class="f-knock-one po-check-mail">
+        <div class="f-sees"><ul class="po-reads">
+          <li><svg class="f-i" aria-hidden="true"><use href="#i-check"/></svg>SPF, and everything it includes</li>
+          <li><svg class="f-i" aria-hidden="true"><use href="#i-check"/></svg>The keys DKIM signs with</li>
+          <li><svg class="f-i" aria-hidden="true"><use href="#i-check"/></svg>DMARC, and where its reports go</li>
+          <li><svg class="f-i" aria-hidden="true"><use href="#i-check"/></svg>MTA-STS and TLS reports</li>
+          <li><svg class="f-i" aria-hidden="true"><use href="#i-check"/></svg>DANE, against the real certificate</li>
+          <li><svg class="f-i" aria-hidden="true"><use href="#i-check"/></svg>Encryption at each mail server</li>
+          <li><svg class="f-i" aria-hidden="true"><use href="#i-check"/></svg>Whether it relays for strangers</li>
+          <li><svg class="f-i" aria-hidden="true"><use href="#i-check"/></svg>The six ports mail programs use</li>
+          <li><svg class="f-i" aria-hidden="true"><use href="#i-check"/></svg>A lock for a domain that sends no mail</li>
+          <li><svg class="f-i" aria-hidden="true"><use href="#i-check"/></svg>Post-quantum key exchange</li>
+        </ul></div>
+        <div class="f-gets"><span class="f-gets-mark"><svg class="f-i" aria-hidden="true"><use href="#i-mail"/></svg></span><h3>Who may write as you.</h3><p>Read as a receiver reads it. No message is ever sent.</p><p class="po-by">Graded. Runs on this page too. <a href="https://github.com/denyfirst/porch/blob/main/docs/checks.md#mail">How it works</a></p></div>
+      </div>
+      <div class="f-knock-one po-check-dns">
+        <div class="f-sees"><ul class="po-reads">
+          <li><svg class="f-i" aria-hidden="true"><use href="#i-check"/></svg>Name servers, and whether they agree</li>
+          <li><svg class="f-i" aria-hidden="true"><use href="#i-check"/></svg>What the parent hands out</li>
+          <li><svg class="f-i" aria-hidden="true"><use href="#i-check"/></svg>DNSSEC, from the parent down</li>
+          <li><svg class="f-i" aria-hidden="true"><use href="#i-check"/></svg>When the zone&rsquo;s signature runs out</li>
+          <li><svg class="f-i" aria-hidden="true"><use href="#i-check"/></svg>Whether anybody may copy the zone</li>
+          <li><svg class="f-i" aria-hidden="true"><use href="#i-check"/></svg>Whether it answers for strangers</li>
+          <li><svg class="f-i" aria-hidden="true"><use href="#i-check"/></svg>When the name itself runs out</li>
+          <li><svg class="f-i" aria-hidden="true"><use href="#i-check"/></svg>Whether it is locked against transfer</li>
+          <li><svg class="f-i" aria-hidden="true"><use href="#i-check"/></svg>Route signatures for each address</li>
+          <li><svg class="f-i" aria-hidden="true"><use href="#i-check"/></svg>Which software a server names</li>
+        </ul></div>
+        <div class="f-gets"><span class="f-gets-mark"><svg class="f-i" aria-hidden="true"><use href="#i-dns"/></svg></span><h3>Who answers for your name.</h3><p>Signatures are verified here, with the zone&rsquo;s own keys, not taken on a resolver&rsquo;s word.</p><p class="po-by">Graded. Runs on this page too. <a href="https://github.com/denyfirst/porch/blob/main/docs/checks.md#dns">How it works</a></p></div>
+      </div>
+      <div class="f-knock-one po-check-ssh">
+        <div class="f-sees"><ul class="po-reads">
+          <li><svg class="f-i" aria-hidden="true"><use href="#i-check"/></svg>Key exchanges</li>
+          <li><svg class="f-i" aria-hidden="true"><use href="#i-check"/></svg>The host key, and its signature</li>
+          <li><svg class="f-i" aria-hidden="true"><use href="#i-check"/></svg>Ciphers and MACs</li>
+          <li><svg class="f-i" aria-hidden="true"><use href="#i-check"/></svg>Terrapin</li>
+          <li><svg class="f-i" aria-hidden="true"><use href="#i-check"/></svg>The fingerprint in your DNS</li>
+          <li><svg class="f-i" aria-hidden="true"><use href="#i-check"/></svg>Post-quantum key exchange</li>
+          <li><svg class="f-i" aria-hidden="true"><use href="#i-check"/></svg>Whether a password is taken, if you ask</li>
+          <li><svg class="f-i" aria-hidden="true"><use href="#i-check"/></svg>A host key that was not there before</li>
+        </ul></div>
+        <div class="f-gets"><span class="f-gets-mark"><svg class="f-i" aria-hidden="true"><use href="#i-ssh"/></svg></span><h3>The door you work through.</h3><p>One connection, before any login: no user name, no password, nothing opened.</p><p class="po-by">Graded. On your own server. <a href="https://github.com/denyfirst/porch/blob/main/docs/checks.md#ssh">How it works</a></p></div>
+      </div>
+      <div class="f-knock-one po-check-names">
+        <div class="f-sees"><ul class="po-reads">
+          <li><svg class="f-i" aria-hidden="true"><use href="#i-check"/></svg>Public certificates</li>
+          <li><svg class="f-i" aria-hidden="true"><use href="#i-check"/></svg>Your mail, SPF and name server records</li>
+          <li><svg class="f-i" aria-hidden="true"><use href="#i-check"/></svg>Address ranges you own</li>
+          <li><svg class="f-i" aria-hidden="true"><use href="#i-check"/></svg>Names you already have</li>
+          <li><svg class="f-i" aria-hidden="true"><use href="#i-check"/></svg>A passive DNS register, if you set one</li>
+          <li><svg class="f-i" aria-hidden="true"><use href="#i-check"/></svg>Which of them answer now</li>
+          <li><svg class="f-i" aria-hidden="true"><use href="#i-check"/></svg>Aliases anybody could claim</li>
+        </ul></div>
+        <div class="f-gets"><span class="f-gets-mark"><svg class="f-i" aria-hidden="true"><use href="#i-names"/></svg></span><h3>Every name you have.</h3><p>Also the ones somebody made in a hurry and forgot.</p><p class="po-by">Listed, not graded. Runs on this page too. <a href="https://github.com/denyfirst/porch/blob/main/docs/checks.md#names">How it works</a></p></div>
+      </div>
+      <div class="f-knock-one po-check-lookalikes">
+        <div class="f-sees"><ul class="po-reads">
+          <li><svg class="f-i" aria-hidden="true"><use href="#i-check"/></svg>1 for l, 0 for o, rn for m</li>
+          <li><svg class="f-i" aria-hidden="true"><use href="#i-check"/></svg>Cyrillic letters drawn as Latin ones</li>
+          <li><svg class="f-i" aria-hidden="true"><use href="#i-check"/></svg>Letters left out, doubled or swapped</li>
+          <li><svg class="f-i" aria-hidden="true"><use href="#i-check"/></svg>A hyphen put in or left out</li>
+          <li><svg class="f-i" aria-hidden="true"><use href="#i-check"/></svg>login, secure, pay beside your name</li>
+          <li><svg class="f-i" aria-hidden="true"><use href="#i-check"/></svg>33 other endings</li>
+          <li><svg class="f-i" aria-hidden="true"><use href="#i-check"/></svg>Which of them somebody holds</li>
+          <li><svg class="f-i" aria-hidden="true"><use href="#i-check"/></svg>Which of them can take mail</li>
+        </ul></div>
+        <div class="f-gets"><span class="f-gets-mark"><svg class="f-i" aria-hidden="true"><use href="#i-lookalikes"/></svg></span><h3>Names that are not yours.</h3><p>Your SPF and DMARC say nothing about them. Nothing connects to any of them, and nothing is kept.</p><p class="po-by">Listed, not graded. On your own server. <a href="https://github.com/denyfirst/porch/blob/main/docs/checks.md#lookalikes">How it works</a></p></div>
+      </div>
+    </div>
+  </fieldset>
+  <ul class="f-facts">
+    <li><svg class="f-i" aria-hidden="true"><use href="#i-renew"/></svg><strong>Fixed, and checked again</strong> Every label is explained, and every finding has its fix and a button that checks it again.</li>
+    <li><svg class="f-i" aria-hidden="true"><use href="#i-window"/></svg><strong>Every domain at once</strong> An overview answers the five questions for each of them.</li>
+    <li><svg class="f-i" aria-hidden="true"><use href="#i-clock"/></svg><strong>What changed</strong> Each report is kept, sealed, and compared with the one before.</li>
+    <li><svg class="f-i" aria-hidden="true"><use href="#i-shield"/></svg><strong>Ready for quantum</strong> TLS, mail and SSH: whether what is recorded today stays sealed. Reported, not graded.</li>
+  </ul>
+</section>
+
+<section class="band f-band band-tint" id="watch">
+  <div class="band-head">
+    <div><p class="eyebrow">03 / It keeps looking</p><h2 class="band-title">It writes when something changes.</h2></div>
+    <p class="band-note">A server that was right last month can be wrong today. Watch looks again every day, from your own server.</p>
+  </div>
+  <fieldset class="f-take po-watch">
+    <legend>A night passes</legend>
+    <div class="f-keys"><span class="f-it" aria-hidden="true">Tell me by</span>
+      <span class="f-key"><input type="radio" name="po-by" id="po-by-telegram" checked><label for="po-by-telegram">Telegram</label></span>
+      <span class="f-key"><input type="radio" name="po-by" id="po-by-mail"><label for="po-by-mail">E-mail</label></span>
+    </div>
+    <ol class="f-stops">
+      <li class="po-w1"><h3><b>1</b>Something changes</h3>
+        <div class="f-stage"><div class="f-safe"><svg class="f-i" aria-hidden="true"><use href="#i-server"/></svg><strong>shop.example</strong><span class="po-calm">checked last night, all in order</span><span class="po-moved">TLS 1.0 answers again</span><span class="f-pill f-pill-good po-calm">Strong</span><span class="f-pill f-pill-bad po-moved">Insecure</span></div></div>
+        <div class="f-press"><input type="radio" name="po-night" id="po-night-told"><label class="f-btn" for="po-night-told">Let a night pass</label></div></li>
+      <li class="po-w2"><i class="f-road" aria-hidden="true"><svg class="f-arrow" aria-hidden="true"><line x2="100%" y1="8" y2="8"/><svg x="100%" y="8" overflow="visible" aria-hidden="true"><path d="M-9 0H-1M-6.5-5.5L-1 0L-6.5 5.5"/></svg></svg></i><h3><b>2</b>Your phone is told</h3>
+        <div class="f-stage"><div class="f-phone"><i class="f-line" aria-hidden="true"><b>10:24</b><svg viewBox="0 0 51 12" aria-hidden="true"><rect y="7.6" width="2.7" height="4.4" rx="0.8"/><rect x="4" y="5.2" width="2.7" height="6.8" rx="0.8"/><rect x="8" y="2.6" width="2.7" height="9.4" rx="0.8"/><rect x="12" width="2.7" height="12" rx="0.8"/><path d="M19.4 4.6a7 7 0 0 1 9.6 0M21.4 7.4a4.2 4.2 0 0 1 5.6 0"/><circle cx="24.2" cy="10.4" r="1.2"/><path d="M35.6 1.1h10.2a2.4 2.4 0 0 1 2.4 2.4v5a2.4 2.4 0 0 1-2.4 2.4H35.6a2.4 2.4 0 0 1-2.4-2.4v-5a2.4 2.4 0 0 1 2.4-2.4z"/><rect x="35" y="2.9" width="9.6" height="6.2" rx="1.2"/><rect x="49.6" y="4.2" width="1.4" height="3.6" rx="0.7"/></svg></i><p>Your phone</p>
+          <div class="po-quiet"><svg class="f-i" aria-hidden="true"><use href="#i-bell"/></svg><small>Nothing new</small></div>
+          <div class="po-note"><small><span class="po-tg">Telegram</span><span class="po-em">E-mail</span></small><strong>porch: 1 thing to look at on 1 domain. Sign in to read it.</strong></div></div></div>
+        <div class="f-press"><input type="radio" name="po-night" id="po-night-read"><label class="f-btn" for="po-night-read">Sign in</label></div></li>
+      <li class="po-w3"><i class="f-road" aria-hidden="true"><svg class="f-arrow" aria-hidden="true"><line x2="100%" y1="8" y2="8"/><svg x="100%" y="8" overflow="visible" aria-hidden="true"><path d="M-9 0H-1M-6.5-5.5L-1 0L-6.5 5.5"/></svg></svg></i><h3><b>3</b>You sign in and read it</h3>
+        <div class="f-stage"><div class="f-empty po-shut">Behind your password</div><div class="f-safe po-read"><svg class="f-i" aria-hidden="true"><use href="#i-unlock"/></svg><strong>TLS 1.0 is deprecated</strong><span>shop.example, new since last night</span><span class="po-stamp po-is-insecure">insecure</span></div></div>
+        <div class="f-press"><input type="radio" name="po-night" id="po-night-calm"><label class="f-btn" for="po-night-calm">Start again</label></div></li>
+    </ol>
+  </fieldset>
+  <p class="f-more">The message names no domain and no finding: whoever carries it learns only that something changed.</p>
+  <ul class="f-facts">
+    <li><svg class="f-i" aria-hidden="true"><use href="#i-clock"/></svg><strong>Once a day</strong> At the hour you choose, for the domains and the hosts on your network you choose.</li>
+    <li><svg class="f-i" aria-hidden="true"><use href="#i-bell"/></svg><strong>Quiet is said too</strong> Once a week, even when there is nothing new, so silence is never mistaken for a fault.</li>
+    <li><svg class="f-i" aria-hidden="true"><use href="#i-key"/></svg><strong>New keys, new scripts</strong> Code in your page from a new place, and, where you choose SSH, a host key that was not there before.</li>
+    <li><svg class="f-i" aria-hidden="true"><use href="#i-lock"/></svg><strong>Locked after a restart</strong> It checks nothing until you sign in, and tells you so: the key is only in memory.</li>
+  </ul>
+</section>
+
+<section class="band f-band" id="compare">
+  <div class="band-head">
+    <div><p class="eyebrow">04 / What stays with you</p><h2 class="band-title">The whole report.</h2></div>
+    <p class="band-note">Porch runs on your own server. Who you are, what you check and what it finds never pass through us.</p>
+  </div>
+  <div class="f-scene">
+    <div class="f-yours">
+      <div class="f-box"><h3><svg class="f-i" aria-hidden="true"><use href="#i-server"/></svg>Your own server</h3><ul>
+        <li><span class="f-mark"><svg class="f-i" aria-hidden="true"><use href="#i-cert"/></svg></span><div><strong>Every report</strong> <small>Whole, and sealed under your password</small></div></li>
+        <li><span class="f-mark"><svg class="f-i" aria-hidden="true"><use href="#i-globe"/></svg></span><div><strong>Your domains</strong> <small>Sealed too, with the day each was added</small></div></li>
+        <li><span class="f-mark"><svg class="f-i" aria-hidden="true"><use href="#i-key"/></svg></span><div><strong>The key that signs reports</strong> <small>Made there, and not ours</small></div></li>
+        <li><span class="f-mark"><svg class="f-i" aria-hidden="true"><use href="#i-shield"/></svg></span><div><strong>Your second factor</strong> <small>A code from an app, and ten recovery codes</small></div></li>
+      </ul></div>
+      <div class="f-box"><h3><svg class="f-i" aria-hidden="true"><use href="#i-laptop"/></svg>Your computer</h3><ul>
+        <li><span class="f-mark"><svg class="f-i" aria-hidden="true"><use href="#i-terminal"/></svg></span><div><strong>The command line</strong> <small>Prints its answer, and keeps nothing</small></div></li>
+        <li><span class="f-mark"><svg class="f-i" aria-hidden="true"><use href="#i-lock"/></svg></span><div><strong>Your password</strong> <small>It opens the rest, is never written down, and cannot be guessed at speed</small></div></li>
+      </ul></div>
+    </div>
+    <i class="f-cut" aria-hidden="true"><svg class="f-cross" aria-hidden="true"><line x1="50%" x2="0" y1="8" y2="8"/><line x1="50%" x2="100%" y1="8" y2="8"/><svg x="50%" y="8" overflow="visible" aria-hidden="true"><rect x="-13" y="-8" width="26" height="16"/><path d="M-6-6L6 6M6-6L-6 6"/></svg></svg></i>
+    <div class="f-ours"><b><span class="wordmark-deny">deny</span>first<span class="wordmark-stop">.</span></b> <strong>Nothing</strong><p>No account with us, and no telemetry.</p></div>
+  </div>
+  <h3 class="f-gone-title">An online scanner, and Porch</h3>
+  <ul class="f-gone">
+    <li><p><s><span class="visually-hidden">An online scanner: </span>Its owner sees the results, sometimes everyone</s></p><p><span class="visually-hidden">Porch: </span>Only you do</p></li>
+    <li><p><s><span class="visually-hidden">An online scanner: </span>They are kept on their site</s></p><p><span class="visually-hidden">Porch: </span>On your server, encrypted</p></li>
+    <li><p><s><span class="visually-hidden">An online scanner: </span>It checks anyone&rsquo;s domain</s></p><p><span class="visually-hidden">Porch: </span>Only ones you prove are yours</p></li>
+    <li><p><s><span class="visually-hidden">An online scanner: </span>Often a separate site for each check</s></p><p><span class="visually-hidden">Porch: </span>One tool, one report each: TLS, web, mail, DNS and SSH</p></li>
+    <li><p><s><span class="visually-hidden">An online scanner: </span>What a finding rests on varies</s></p><p><span class="visually-hidden">Porch: </span>Every finding links its standard</p></li>
+    <li><p><s><span class="visually-hidden">An online scanner: </span>Free, or paid for more</s></p><p><span class="visually-hidden">Porch: </span>Free and open source</p></li>
+  </ul>
+  <p class="f-more">Porch asks only the sources that hold an answer, straight from your server: Cert Spotter which certificates are logged for a domain you proved, and the certificate authority for its revocation list and whether your certificate was revoked. No service in between learns what you check. <a href="https://github.com/denyfirst/porch/blob/main/docs/checks.md">Every connection is listed</a>.</p>
+</section>
+
+<section class="band f-band band-tint" id="start">
+  <div class="band-head">
+    <div><p class="eyebrow">05 / Run it yourself</p><h2 class="band-title">Four steps.</h2></div>
+    <p class="band-note">Your domain is checked from your own server, so the only one who learns of it is you.</p>
+  </div>
+  <fieldset class="f-knock po-steps">
+    <legend>Four steps</legend>
+    <div class="f-keys"><span class="f-it" aria-hidden="true">Step by step</span>
+      <span class="f-key"><input type="radio" name="po-step" id="po-step-docker" checked><label for="po-step-docker"><b>1</b>Install Docker</label></span>
+      <span class="f-key"><input type="radio" name="po-step" id="po-step-get"><label for="po-step-get"><b>2</b>Get it</label></span>
+      <span class="f-key"><input type="radio" name="po-step" id="po-step-start"><label for="po-step-start"><b>3</b>Start it</label></span>
+      <span class="f-key"><input type="radio" name="po-step" id="po-step-open"><label for="po-step-open"><b>4</b>Open it</label></span>
+      <span class="f-key"><input type="radio" name="po-step" id="po-step-file"><label for="po-step-file">What runs</label></span>
+      <span class="f-key"><input type="radio" name="po-step" id="po-step-later"><label for="po-step-later">Update, or remove</label></span>
+    </div>
+    <div class="f-knocks">
+      <div class="f-knock-one po-step-docker">
+        <div class="f-sees po-terms"><div class="command terminal">
           <div class="terminal-bar">
             <span class="terminal-dots" aria-hidden="true"></span>
             <span class="terminal-where">Debian 13</span>
@@ -180,76 +580,55 @@
           <pre><code id="command-docker-ubuntu"><span class="ln"><span class="t-c">sudo</span> <span class="t-c">apt-get</span> update</span>
 <span class="ln"><span class="t-c">sudo</span> <span class="t-c">apt-get</span> install <span class="t-f">-y</span> docker.io docker-compose-v2</span>
 <span class="ln"><span class="t-c">sudo</span> <span class="t-c">docker</span> compose version</span></code></pre>
-        </div>
+        </div></div>
+        <div class="f-gets"><h3>Install Docker</h3><p>You need a Linux server and an account that can use <code>sudo</code>. The last line has to print a version. On any other system, Red Hat&rsquo;s family included, follow <a href="https://docs.docker.com/engine/install/">Docker&rsquo;s guide</a>.</p><details class="po-why"><summary>Why these lines</summary><p>Debian 13, and Ubuntu 24.04 and later, carry the engine, the <code>docker</code> command and Compose in their own packages, under names that differ. Debian puts the command in <code>docker-cli</code>; Ubuntu calls Compose <code>docker-compose-v2</code>, and its <code>docker-compose</code> is the old Compose v1, unmaintained since 2023, which is not used here: if <code>docker-compose</code> with a hyphen works and <code>sudo docker compose</code> does not, that is v1, and the Ubuntu lines put v2 beside it. Every <code>docker</code> command here runs with <code>sudo</code>: the <code>docker</code> group is root without a password.</p></details></div>
       </div>
-    </li>
-    <li>
-      <h3>Get it</h3>
-      <p>Downloads {{if .Release}}{{.Release}}'s{{else}}the latest release's{{end}}
-      compose file, shown below, and checks its signature{{if .Release}} and
-      that the signed list is {{.Release}}'s, so no older release can be
-      handed over in its place{{end}}. The check must print
-      <code>Good "porch-release@denyfirst.dev" signature</code> with the key
-      <code class="key-fingerprint">SHA256:ut6bginhZ4lZINMSXNDv3vJ6fyvmDHhtnoBJH0/Nr9Y</code>
-      and <code>docker-compose.yml: OK</code>. If not, the file is removed. A
-      dropped download is tried again, up to three times.
-      The last line removes the key and the signed list, which only the
-      check needs.
-      <a href="https://github.com/denyfirst/porch/blob/main/docs/verify.md">More on verifying</a>.</p>
-      <div class="command terminal">
-        <div class="terminal-bar">
-          <span class="terminal-dots" aria-hidden="true"></span>
-          <span class="terminal-where">on the server</span>
-          <button class="command-copy" type="button" data-copy="command-get" aria-label="Copy the commands to get it">Copy</button>
-        </div>
-        <pre><code id="command-get"><span class="ln"><span class="t-c">mkdir</span> <span class="t-f">-p</span> porch <span class="t-o">&amp;&amp;</span> <span class="t-c">cd</span> porch</span>
+      <div class="f-knock-one po-step-get">
+        <div class="f-sees po-terms"><div class="command terminal">
+          <div class="terminal-bar">
+            <span class="terminal-dots" aria-hidden="true"></span>
+            <span class="terminal-where">on the server</span>
+            <button class="command-copy" type="button" data-copy="command-get" aria-label="Copy the commands to get it">Copy</button>
+          </div>
+          <pre><code id="command-get"><span class="ln"><span class="t-c">mkdir</span> <span class="t-f">-p</span> porch <span class="t-o">&amp;&amp;</span> <span class="t-c">cd</span> porch</span>
 <span class="ln"><span class="t-c">for</span> f <span class="t-c">in</span> docker-compose.yml SHA256SUMS SHA256SUMS.sig<span class="t-o">;</span> <span class="t-c">do</span> <span class="t-c">for</span> try <span class="t-c">in</span> 1 2 3<span class="t-o">;</span> <span class="t-c">do</span> <span class="t-c">curl</span> <span class="t-f">-fsSLO</span> <span class="t-s">"https://github.com/denyfirst/porch/releases/{{if .Release}}download/{{.Release}}{{else}}latest/download{{end}}/${f}"</span> <span class="t-o">&amp;&amp;</span> <span class="t-c">break</span><span class="t-o">;</span> <span class="t-c">sleep</span> 2<span class="t-o">;</span> <span class="t-c">done</span><span class="t-o">;</span> <span class="t-c">done</span></span>
 <span class="ln"><span class="t-c">echo</span> <span class="t-s">'releases@denyfirst.dev namespaces="porch-release@denyfirst.dev" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDD7Ie9zRf76RynH052/Abkv5k2nzosQd2DihyQMixVR'</span> <span class="t-o">&gt;</span> allowed_signers</span>
 <span class="ln"><span class="t-c">ssh-keygen</span> <span class="t-f">-Y</span> verify <span class="t-f">-f</span> allowed_signers <span class="t-f">-I</span> releases@denyfirst.dev <span class="t-f">-n</span> porch-release@denyfirst.dev <span class="t-f">-s</span> SHA256SUMS.sig &lt; SHA256SUMS <span class="t-o">&amp;&amp;</span> {{if .Release}}<span class="t-c">awk</span> <span class="t-f">-v</span> v=<span class="t-s">"{{.Release}}"</span> <span class="t-s">'NF == 2 &amp;&amp; length($1) == 64 &amp;&amp; $1 !~ /[^0-9a-f]/ { n[$2]++ } END { exit !(n["docker-compose.yml"] == 1 &amp;&amp; n["porchd_" v "_linux_amd64"] == 1) }'</span> SHA256SUMS <span class="t-o">&amp;&amp;</span> {{end}}<span class="t-c">sha256sum</span> <span class="t-f">--ignore-missing</span> <span class="t-f">-c</span> SHA256SUMS <span class="t-o">||</span> { <span class="t-c">rm</span> <span class="t-f">-f</span> docker-compose.yml; <span class="t-c">echo</span> <span class="t-s">'STOP: docker-compose.yml did not verify and was removed'</span>; }</span>
 <span class="ln"><span class="t-c">rm</span> <span class="t-f">-f</span> allowed_signers SHA256SUMS SHA256SUMS.sig</span></code></pre>
+        </div></div>
+        <div class="f-gets"><h3>Get it, and check it</h3><p>It must print <code>Good "porch-release@denyfirst.dev" signature</code> with this key, and <code>docker-compose.yml: OK</code>. If not, the file is removed.</p><code class="key-fingerprint">SHA256:ut6bginhZ4lZINMSXNDv3vJ6fyvmDHhtnoBJH0/Nr9Y</code><details class="po-why"><summary>Why these lines</summary><p>This downloads {{if .Release}}{{.Release}}&rsquo;s{{else}}the latest release&rsquo;s{{end}} compose file, shown under What runs, and checks its signature{{if .Release}} and that the signed list is {{.Release}}&rsquo;s, so no older release can be handed over in its place{{end}}. A dropped download is tried again, up to three times. The last line removes the key and the signed list, which only the check needs. <a href="https://github.com/denyfirst/porch/blob/main/docs/verify.md">More on verifying</a>.</p></details></div>
       </div>
-    </li>
-    <li>
-      <h3>Start it</h3>
-      <p>Create the data folder and start Porch. The first start prints a
-      setup code to the log, once: the last line shows it. Open Porch and
-      choose its password with it. It works once, for fifteen minutes.</p>
-      <div class="command terminal">
-        <div class="terminal-bar">
-          <span class="terminal-dots" aria-hidden="true"></span>
-          <span class="terminal-where">on the server</span>
-          <button class="command-copy" type="button" data-copy="command-start" aria-label="Copy the commands to start it">Copy</button>
-        </div>
-        <pre><code id="command-start"><span class="ln"><span class="t-c">mkdir</span> <span class="t-f">-m</span> 700 <span class="t-f">-p</span> porch-data <span class="t-o">&amp;&amp;</span> <span class="t-c">sudo</span> <span class="t-c">chown</span> 65534:65534 porch-data</span>
+      <div class="f-knock-one po-step-start">
+        <div class="f-sees po-terms"><div class="command terminal">
+          <div class="terminal-bar">
+            <span class="terminal-dots" aria-hidden="true"></span>
+            <span class="terminal-where">on the server</span>
+            <button class="command-copy" type="button" data-copy="command-start" aria-label="Copy the commands to start it">Copy</button>
+          </div>
+          <pre><code id="command-start"><span class="ln"><span class="t-c">mkdir</span> <span class="t-f">-m</span> 700 <span class="t-f">-p</span> porch-data <span class="t-o">&amp;&amp;</span> <span class="t-c">sudo</span> <span class="t-c">chown</span> 65534:65534 porch-data</span>
 <span class="ln"><span class="t-c">sudo</span> <span class="t-c">docker</span> compose up <span class="t-f">-d</span></span>
 <span class="ln"><span class="t-c">sudo</span> <span class="t-c">docker</span> compose logs porch <span class="t-o">2&gt;&amp;1</span> <span class="t-o">|</span> <span class="t-c">grep</span> <span class="t-f">-A2</span> <span class="t-s">"setup code"</span></span></code></pre>
+        </div></div>
+        <div class="f-gets"><h3>Start it</h3><p>The first start prints a setup code to the log, once: the last line shows it. Open Porch and choose its password with it. It works once, for fifteen minutes.</p></div>
       </div>
-    </li>
-    <li>
-      <h3>Open it</h3>
-      <p>Porch listens only on the server. Connect through SSH, then open
-      <code>http://localhost:8080</code>.</p>
-      <div class="command terminal">
-        <div class="terminal-bar">
-          <span class="terminal-dots" aria-hidden="true"></span>
-          <span class="terminal-where">on your computer</span>
-          <button class="command-copy" type="button" data-copy="command-open" aria-label="Copy the command to open it">Copy</button>
-        </div>
-        <pre><code id="command-open"><span class="ln"><span class="t-c">ssh</span> <span class="t-f">-L</span> 8080:127.0.0.1:8080 you@your-server</span></code></pre>
+      <div class="f-knock-one po-step-open">
+        <div class="f-sees po-terms"><div class="command terminal">
+          <div class="terminal-bar">
+            <span class="terminal-dots" aria-hidden="true"></span>
+            <span class="terminal-where">on your computer</span>
+            <button class="command-copy" type="button" data-copy="command-open" aria-label="Copy the command to open it">Copy</button>
+          </div>
+          <pre><code id="command-open"><span class="ln"><span class="t-c">ssh</span> <span class="t-f">-L</span> 8080:127.0.0.1:8080 you@your-server</span></code></pre>
+        </div></div>
+        <div class="f-gets"><h3>Open it</h3><p>Porch listens only on the server. Connect through SSH, then open <code>http://localhost:8080</code>. Or give it a name of its own <a href="https://github.com/denyfirst/porch/blob/main/docs/self-host.md">behind your reverse proxy</a>.</p></div>
       </div>
-    </li>
-  </ol>
-
-  <!-- Shown to read, not to copy: the copy that runs is the one step 2 checked. -->
-  <section class="compose-view" aria-labelledby="compose-title">
-    <h3 id="compose-title">What you are about to run: <code>docker-compose.yml</code></h3>
-    <p>Read it before you run it. Step 2 downloads and checks the real file.</p>
-    <div class="terminal compose-terminal">
-      <div class="terminal-bar">
-        <span class="terminal-dots" aria-hidden="true"></span>
-        <span class="terminal-where">docker-compose.yml</span>
-      </div>
-      <pre><code id="compose-file"><span class="t-key">services</span>:
+      <div class="f-knock-one po-step-file">
+        <div class="f-sees po-terms"><div class="command terminal po-file">
+          <div class="terminal-bar">
+            <span class="terminal-dots" aria-hidden="true"></span>
+            <span class="terminal-where">docker-compose.yml</span>
+          </div>
+          <pre tabindex="0" aria-label="docker-compose.yml"><code id="compose-file"><span class="t-key">services</span>:
   <span class="t-key">porch</span>:
     <span class="t-key">image</span>: <span class="t-v">ghcr.io/denyfirst/porch@{{.ImageDigest}}</span>
     <span class="t-key">command</span>:
@@ -290,26 +669,42 @@
       <span class="t-o">-</span> <span class="t-v">no-new-privileges:true</span>
     <span class="t-key">cap_drop</span>:
       <span class="t-o">-</span> <span class="t-v">ALL</span></code></pre>
+        </div></div>
+        <div class="f-gets"><h3>What you are about to run</h3><p>Read it before you run it. Step 2 downloads and checks the real file.</p></div>
+      </div>
+      <div class="f-knock-one po-step-later">
+        <div class="f-sees po-terms"><div class="command terminal">
+          <div class="terminal-bar">
+            <span class="terminal-dots" aria-hidden="true"></span>
+            <span class="terminal-where">to update</span>
+            <button class="command-copy" type="button" data-copy="command-upgrade" aria-label="Copy the command that starts the newer one">Copy</button>
+          </div>
+          <pre><code id="command-upgrade"><span class="ln"><span class="t-c">sudo</span> <span class="t-c">docker</span> compose up <span class="t-f">-d</span></span></code></pre>
+        </div>
+        <div class="command terminal">
+          <div class="terminal-bar">
+            <span class="terminal-dots" aria-hidden="true"></span>
+            <span class="terminal-where">to remove</span>
+            <button class="command-copy" type="button" data-copy="command-remove" aria-label="Copy the command that removes it">Copy</button>
+          </div>
+          <pre><code id="command-remove"><span class="ln"><span class="t-c">sudo</span> <span class="t-c">docker</span> compose down <span class="t-f">--rmi</span> all</span></code></pre>
+        </div></div>
+        <div class="f-gets"><h3>When a newer one is out</h3><p>Porch says so, and believes it only if it is signed. It installs nothing by itself. To upgrade, run step 2 again in the same directory, then start it.</p><p>To remove it, <code>sudo docker compose down --rmi all</code>, then delete the directory and the DNS record. Full guide: <a class="arrow-ne" href="https://github.com/denyfirst/porch/blob/main/docs/self-host.md">self-hosting</a></p></div>
+      </div>
     </div>
-    <details class="compose-more">
-      <summary><span class="compose-more-closed">Show the whole file</span><span class="compose-more-open">Show less</span></summary>
-    </details>
-  </section>
-  <p class="band-footnote">To upgrade, run step 2 again in the same directory,
-  then <code>sudo docker compose up -d</code>. To remove it,
-  <code>sudo docker compose down --rmi all</code>, then delete the directory and the
-  DNS record. Full guide:
-  <a class="arrow-ne" href="https://github.com/denyfirst/porch/blob/main/docs/self-host.md">self-hosting</a></p>
+  </fieldset>
+  <ul class="f-facts">
+    <li><svg class="f-i" aria-hidden="true"><use href="#i-terminal"/></svg><strong>The command line</strong> For Linux, macOS and Windows. Text, JSON or SARIF, and an exit status that says the worst found.</li>
+    <li><svg class="f-i" aria-hidden="true"><use href="#i-git"/></svg><strong>In GitHub Actions</strong> Fails the job when something is weak, and can list it under Security. Nothing is sent to us.</li>
+    <li><svg class="f-i" aria-hidden="true"><use href="#i-dns"/></svg><strong>Inside your network</strong> TLS, the website and SSH of one host at a time, with your own certificate authority.</li>
+    <li><svg class="f-i" aria-hidden="true"><use href="#i-audit"/></svg><strong>For an auditor</strong> A signed report, and what each finding touches in PCI DSS, ISO 27001 and NIS2.</li>
+  </ul>
 </section>
 
-
-<section class="band band-tint" id="questions">
+<section class="band f-band" id="questions">
   <div class="band-head">
-    <div>
-      <p class="eyebrow">Questions</p>
-      <h2 class="band-title">Before you ask.</h2>
-    </div>
-    <p class="band-note">Six short answers. Each card names the document that says it at length.</p>
+    <div><p class="eyebrow">06 / Questions</p><h2 class="band-title">Before you ask.</h2></div>
+    <p class="band-note">Six short answers. Each names the document that says it at length.</p>
   </div>
   <div class="answers">
     <article class="answer">
@@ -351,20 +746,36 @@
     </article>
   </div>
   <div class="disclosure">
-    <div class="disclosure-text">
-      <span class="disclosure-mark" aria-hidden="true">!</span>
+    <svg class="f-i" aria-hidden="true"><use href="#i-shield"/></svg>
+    <div>
       <h3>Found a vulnerability?</h3>
-      <p>Tell us privately first, so a fix can ship before anyone else knows.</p>
-      <p class="disclosure-actions"><a class="button button-primary arrow-e" href="https://github.com/denyfirst/porch/security/advisories/new">Report on GitHub</a>
-      <a class="button disclosure-mail" href="mailto:security@denyfirst.dev">security@denyfirst.dev</a></p>
-      <p class="disclosure-anon">Anonymous and pseudonymous reports are accepted without question. There is no bug bounty.</p>
+      <p>Tell us privately first, so a fix can ship before anyone else knows. Anonymous and pseudonymous reports are accepted without question. There is no bug bounty.</p>
+      <p class="disclosure-key">PGP key <code>75B7 A18A 8971 5E37 75DB&nbsp; CA2E A8D9 94D1 221A A045</code> Encrypt to it if you can. Compare it with <a href="https://github.com/denyfirst/porch/blob/main/SECURITY.md">SECURITY.md on GitHub</a> first: whoever took this domain could show a key of their own here.</p>
     </div>
-    <div class="disclosure-key">
-      <p class="disclosure-key-label">PGP key</p>
-      <code>75B7 A18A 8971 5E37 75DB&nbsp; CA2E A8D9 94D1 221A A045</code>
-      <p>Encrypt to it if you can. Compare it with
-      <a href="https://github.com/denyfirst/porch/blob/main/SECURITY.md">SECURITY.md on GitHub</a>
-      first: whoever took this domain could show a key of their own here.</p>
+    <p class="disclosure-go"><a class="f-btn" href="https://github.com/denyfirst/porch/security/advisories/new">Report on GitHub</a> <a href="mailto:security@denyfirst.dev">security@denyfirst.dev</a></p>
+  </div>
+</section>
+
+<section class="band" id="release">
+  <div class="f-release">
+    <div>
+      <p class="eyebrow">07 / Release</p>
+      <h2 class="band-title">Signed, and yours to rebuild.</h2>
+      <p class="band-prose">A workflow builds each release in public and cannot sign it. The maintainer builds it again and signs only if every byte matches. You can do the same, and get the same bytes.</p>
+      <p class="f-source"><a href="https://github.com/denyfirst/porch">Read the source</a> <a href="https://github.com/denyfirst/porch/blob/main/docs/verify.md">Check a download</a> <a href="https://github.com/denyfirst/porch/blob/main/docs/checks.md">Every connection a check makes</a> <a href="https://github.com/denyfirst/porch/blob/main/docs/self-host.md">The full guide</a></p>
     </div>
+    <article class="team-card" aria-labelledby="po-card-name">
+      <div class="team-card-top">
+        <p class="team-card-mark" id="po-card-name">porch<span class="wordmark-porch-stop">.</span></p>
+        {{with .Release}}<span class="team-card-tag">{{.}}</span>{{end}}
+      </div>
+      <dl class="team-card-rows">
+        <div><dt>Runs on</dt><dd>Your own Linux server</dd></div>
+        <div><dt>Command line</dt><dd>Linux, macOS, Windows</dd></div>
+        <div><dt>Licence</dt><dd>AGPL-3.0</dd></div>
+        <div><dt>Dependencies</dt><dd>None</dd></div>
+        <div><dt>Reports to us</dt><dd>Nothing</dd></div>
+      </dl>
+    </article>
   </div>
 </section>
