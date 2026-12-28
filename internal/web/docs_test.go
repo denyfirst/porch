@@ -43,7 +43,7 @@ func TestEveryPageLeadsToTheDocs(t *testing.T) {
 // face each way, and no arrow character is left for a font to supply.
 func TestArrowsAreDecoration(t *testing.T) {
 	sheet := stylesheet(t)
-	shape := cssRule(t, sheet, ".arrow-ne::after,\n.arrow-se::after,\n.arrow-e::after,\n.arrow-down::after")
+	shape := cssRule(t, sheet, ".arrow-ne::after,\n.arrow-se::after")
 	for _, want := range []string{`content: "";`, "border-top:", "border-right:", "linear-gradient(to bottom right"} {
 		if !strings.Contains(shape, want) {
 			t.Errorf("the arrow is not drawn: its rule lacks %q", want)

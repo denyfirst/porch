@@ -72,8 +72,8 @@ func TestThePorchStepsAreTheGuidesCommands(t *testing.T) {
 	// Each carries the id its Copy button names, so the id is allowed and
 	// nothing else is.
 	blocks := regexp.MustCompile(`(?s)<pre><code(?: id="command-[a-z]+")?>(.*?)</code></pre>`).FindAllStringSubmatch(string(page), -1)
-	if len(blocks) != 4 {
-		t.Fatalf("the Porch page has %d command blocks, want 4", len(blocks))
+	if len(blocks) != 6 {
+		t.Fatalf("the Porch page has %d command blocks, want 6: two ways to install Docker, three steps, updating and removing", len(blocks))
 	}
 	for _, b := range blocks {
 		// The text a reader sees and Copy writes: the colours are spans, and
@@ -101,8 +101,8 @@ func TestThePorchCommandsAreATerminalWhosePromptIsNotCopied(t *testing.T) {
 		t.Fatal(err)
 	}
 	blocks := regexp.MustCompile(`(?s)<code id="command-[a-z]+">(.*?)</code>`).FindAllStringSubmatch(string(page), -1)
-	if len(blocks) != 4 {
-		t.Fatalf("%d command blocks, want 4", len(blocks))
+	if len(blocks) != 6 {
+		t.Fatalf("%d command blocks, want 6", len(blocks))
 	}
 	for _, b := range blocks {
 		text := shownText(b[1])
@@ -186,27 +186,25 @@ func TestThePorchPageShowsTheComposeFileThatShips(t *testing.T) {
 	// nobody goes looking for a second way that skips the signature.
 	said := strings.Join(strings.Fields(shownText(string(raw))), " ")
 	for _, sentence := range []string{
-		"compose file, shown below, and checks its signature",
+		"compose file, shown under What runs, and checks its signature",
 		"Read it before you run it. Step 2 downloads and checks the real file.",
 	} {
 		if !strings.Contains(said, sentence) {
 			t.Errorf("the Porch page no longer says %q", sentence)
 		}
 	}
-	// Its head is open, so the image it pins and the command it runs are read
-	// before it is run; since 2026-10-07 the rest is one click away rather
-	// than a long block every visitor scrolls past. The whole file stays in
-	// the page, and the fold is the stylesheet's, so without :has() or on
-	// paper it is shown whole.
-	if !strings.Contains(string(raw), `<section class="compose-view"`) || strings.Contains(string(raw), `<details class="compose-view"`) {
-		t.Error("the compose file is folded away, or no longer on the page")
+	// It has a place of its own beside the four steps, shown whole: scrolled
+	// inside its own frame, by the keyboard as well as by a wheel, and a long
+	// line goes on under itself rather than past the edge.
+	if !regexp.MustCompile(`(?s)<label for="po-step-file">What runs</label>.*<pre tabindex="0" aria-label="docker-compose.yml"><code id="compose-file">`).Match(raw) {
+		t.Error("the compose file has no place of its own beside the steps, or cannot be scrolled by the keyboard")
 	}
-	if !strings.Contains(string(raw), `<details class="compose-more">`) {
-		t.Error("the compose file has no way to show it whole")
+	front := asset(t, "assets/front.css")
+	if rule := cssRule(t, front, ".po-terms .terminal pre"); !strings.Contains(rule, "overflow: auto;") {
+		t.Errorf("a command longer than its frame is cut:\n%s", rule)
 	}
-	fold := cssRule(t, stylesheet(t), ".compose-view:has(.compose-more:not([open])) .compose-terminal pre")
-	if !strings.Contains(fold, "max-height: 17.5rem;") {
-		t.Errorf("the compose file's open head is not the height the image and the command fit in:\n%s", fold)
+	if rule := cssRule(t, front, ".po-terms .terminal :is(pre, code)"); !strings.Contains(rule, "white-space: pre-wrap;") {
+		t.Errorf("a long command runs past the edge of what a reader is about to run:\n%s", rule)
 	}
 	// The page is for running the service. The command line is in the guide.
 	if strings.Contains(string(raw), "docker compose run --rm scan") {

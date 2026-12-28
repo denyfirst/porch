@@ -238,7 +238,7 @@ func TestPorchsPageSaysWhatItIsAndWhoMadeIt(t *testing.T) {
 	if got := prop(porch, "softwareVersion"); pageRelease() == "" && len(got) != 0 || pageRelease() != "" && (len(got) != 1 || got[0] != pageRelease()) {
 		t.Errorf("Porch's version is %q, and this build is %q", got, pageRelease())
 	}
-	if !strings.Contains(porch, `<p class="lede" itemprop="description">Porch checks what your servers show the outside world:`) {
+	if !strings.Contains(porch, `<p class="f-what" itemprop="description">Porch checks what your servers show the outside world:`) {
 		t.Error("Porch is not described by the sentence the page says it in")
 	}
 

@@ -130,6 +130,11 @@ type page struct {
 	// execute code, the smaller the question of what that code does.
 	Script bool
 
+	// Styles is a stylesheet of this page's own, beside the one every page
+	// has. The front page has one: its window and its scenes are drawn
+	// nowhere else, and an installation never sends them.
+	Styles string
+
 	// Data, when set, means the fragment is a template rather than fixed
 	// markup, and is executed with this value before the layout wraps it.
 	//
@@ -571,6 +576,9 @@ func init() {
 		for path, file := range socialCards {
 			files[path] = file
 		}
+		for path, file := range frontFiles {
+			files[path] = file
+		}
 	}
 
 	// The Porch page exists on the demonstration only. An installation
@@ -604,7 +612,9 @@ func init() {
 			Description: "Porch checks what your servers show the outside world: TLS, website, mail and DNS. Self-hosted. See it run on our own domain.",
 			Fragment:    "assets/porch.html",
 			Script:      true,
-			Data:        porchPage{Hosts: demo.Hosts(), Checks: demonstratedChecks(), ImageDigest: pageImageDigest(), Release: pageRelease()},
+			Styles:      "/front.css",
+			Data: porchPage{Hosts: demo.Hosts(), Checks: demonstratedChecks(), Own: ownServerChecks(), MadeUp: madeUp(),
+				ImageDigest: pageImageDigest(), Release: pageRelease()},
 		}
 	}
 
@@ -1060,6 +1070,11 @@ func demoDomain() string {
 type porchPage struct {
 	Hosts  []demo.Host
 	Checks []consoleCheck
+
+	// Own are the checks only an installation runs, and MadeUp what the rules
+	// find on the domain nobody can hold (front.go).
+	Own    []consoleCheck
+	MadeUp []madeUpFinding
 
 	// ImageDigest is the release's image, as its compose file pins it.
 	ImageDigest string
