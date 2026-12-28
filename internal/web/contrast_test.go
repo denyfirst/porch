@@ -156,11 +156,6 @@ func TestEveryColourTextIsSetInIsLegible(t *testing.T) {
 			if strings.HasPrefix(token, "term-") {
 				on = []string{"term-bg", "term-bar"}
 			}
-			// The panel that asks for a vulnerability report is dark in
-			// both schemes, as the terminal is, and so is checked the same way.
-			if strings.HasPrefix(token, "night-") {
-				on = []string{"night-bg"}
-			}
 			for _, surface := range on {
 				got := contrast(value, tokens[surface])
 				if got < readableContrast {

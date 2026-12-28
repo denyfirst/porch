@@ -24,9 +24,10 @@ where a reviewer sees it.
 Served by `internal/web`. *Demonstration* is porch.denyfirst.dev, built with
 the `demo` tag; *self-hosted* is an installation behind its password.
 
-- `/` — the demonstration's page and its checks; on a self-hosted
-  installation, a stand-in for the Overview (New check, every check at once,
-  until v0.49.0).
+- `/` — the demonstration's page: Porch in a browser window, with the checks of
+  our own domain run live in it and a made-up domain beside it; on a
+  self-hosted installation, a stand-in for the Overview (New check, every check
+  at once, until v0.49.0).
 - `/tls` — the transport check on its own page (demonstration).
 - `/web` — the reach check on its own page (demonstration).
 - `/names` — the names under a domain.
@@ -68,6 +69,7 @@ the `demo` tag; *self-hosted* is an installation behind its password.
 - `/dns/method` — moved to docs/checks.md, DNS.
 - `/names/method` — moved to docs/checks.md, names.
 - `/style.css` — the stylesheet.
+- `/front.css` — the front page's own stylesheet (demonstration).
 - `/app.js` — the pages' script: checks, reports, the workspace.
 - `/explain.js` — what each label in a report means, with its source.
 - `/theme.js` — the light and dark choice.

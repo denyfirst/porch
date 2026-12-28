@@ -45,9 +45,13 @@ func TestThePostQuantumBandIsNotGraded(t *testing.T) {
 // and from the sentences the server built (R16).
 func TestThePostQuantumBandSaysTheServersSentences(t *testing.T) {
 	src := script(t)
-	if n := strings.Count(src, "questionsSay(frame, firstOf);\n    pqSay(frame);") +
-		strings.Count(src, "questionsSay(frame, firstOf);\n  pqSay(frame);"); n != 2 {
-		t.Errorf("the band is filled in %d of the two places the questions are", n)
+	// The questions and the band are filled by one function, and the tally
+	// calls it however it ends: with something to fix, and with nothing.
+	if !strings.Contains(functionBody(t, src, "reportSaid"), "questionsSay(frame, firstOf);\n  pqSay(frame);") {
+		t.Error("the band is not filled where the questions are")
+	}
+	if n := strings.Count(functionBody(t, src, "reportTally"), "reportSaid(frame, firstOf);"); n != 2 {
+		t.Errorf("the tally answers in %d of the two ways it ends", n)
 	}
 	if !strings.Contains(functionBody(t, src, "pqOfTransport"), "data.keyExchangeLine") {
 		t.Error("the band's Transport row does not print the key exchange line")

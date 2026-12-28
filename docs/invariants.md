@@ -1924,7 +1924,9 @@ results carry, which both faces print in place of "nothing was measured"
 Every page that draws a report draws it in one frame (`reportFrame` in
 `internal/web/assets/app.js`): the console, the demonstration, a check's own
 page and History, through the same builders, and the names inventory in the
-same cover (`namesFrame`). The builders draw evidence; the frame draws the
+same cover (`namesFrame`). The demonstration's front page draws a short view
+over that report, taken from it once it is drawn (`porchDraw`) and never from
+the answer a second time. The builders draw evidence; the frame draws the
 verdict and the one list of rules found broken, so neither is drawn twice.
 What a check measured is said on both faces in the same words: a line the
 server composes (the zone's timers, its keys and digests, a chain
@@ -1955,6 +1957,7 @@ prints.
 `TestAnAbsentVerdictIsNeverDrawnAsOne`, `TestAReportOnPaperIsTheReport`,
 `TestAHeldHeadFloatsClearOfTheWindow`, `TestAListOfNamesIsSetOneMarkEach`,
 `TestALoggedCertificateIsSetFromItsEntry`, `TestTheNamesAreDrawnInTheFrame`,
+`TestTheWindowIsDrawnFromTheReport`,
 `TestBothFacesOfTheReportShowTheSameFacts`,
 `TestAReportSaysWhatWasMeasured`, `TestWhatWasMeasuredIsOnBothFaces`,
 `TestAMaxAgeReadsInItsOwnUnit`, `TestTheZonesOwnSettingsAreSaidInALineEach`,

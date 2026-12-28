@@ -3588,8 +3588,7 @@ function reportTally(frame) {
       : (unrun || ungraded)
         ? "None in what was graded. A check that did not run or graded nothing is not a pass."
         : "None. No check found a rule broken."));
-    questionsSay(frame, firstOf);
-    pqSay(frame);
+    reportSaid(frame, firstOf);
     return;
   }
   items.forEach((item, i) => {
@@ -3598,8 +3597,15 @@ function reportTally(frame) {
     if (item.f.concern && !firstOf.has(item.f.concern)) firstOf.set(item.f.concern, node.id);
     frame.todo.appendChild(node);
   });
+  reportSaid(frame, firstOf);
+}
+
+// reportSaid answers from what has arrived, and tells whoever draws a short
+// view of the report that it says something new (the Porch page's window).
+function reportSaid(frame, firstOf) {
   questionsSay(frame, firstOf);
   pqSay(frame);
+  if (frame.told) frame.told(frame);
 }
 
 // reportItem is one broken rule, in the list of what needs doing: its
@@ -4268,7 +4274,7 @@ async function copyRecord(button) {
   setTimeout(() => { button.textContent = "Copy"; }, 1500);
 }
 
-for (const holder of [proofDialog, document.getElementById("domain-record"), document.querySelector("#start .steps"), document.getElementById("update-banner"), document.getElementById("watch-steps"), document.getElementById("watch-mail-steps")]) {
+for (const holder of [proofDialog, document.getElementById("domain-record"), document.querySelector("#start .po-steps"), document.getElementById("update-banner"), document.getElementById("watch-steps"), document.getElementById("watch-mail-steps")]) {
   if (!holder) continue;
   holder.addEventListener("click", event => {
     const button = event.target.closest("[data-copy]");
@@ -5205,18 +5211,225 @@ async function reportSince(entry, target, network) {
 // ── The Porch page ──────────────────────────────────────────────────────
 
 /*
-  Every check on one name, in the frame every report is drawn in.
+  Every check on our own domain, drawn twice from one answer.
 
-  It was a tab per check. The board's rows on the cover now do what the tabs
-  did — each carries its own state, running, a verdict, not graded or not
-  run, so a TLS result is never read as saying anything about mail — and
-  what the tabs could not do is the list above the checks: every rule any of
-  them found broken, in one place, worst first.
+  The report is the one every page draws, by the same builders from the same
+  JSON (reportFrame). The window over it shows the short of it: the verdict of
+  each check, the five answers, and a handful of rows a check. Nothing in the
+  window is read from the JSON a second time. Each word is taken from the
+  report once that is drawn, so the two cannot say different things of one
+  answer (R16), and a row the report stops drawing leaves the window too.
+
+  The report is under the window and folded until a reader asks for it: whole,
+  it is several screens long, and the first thing on this page would be the
+  one thing nobody had asked for yet.
 */
 const porchForm = document.getElementById("porch-form");
 const porchTarget = document.getElementById("porch-target");
 const porchButton = document.getElementById("porch-submit");
 const porchResults = document.getElementById("porch-results");
+const porchSay = document.getElementById("porch-say");
+const porchFirst = document.getElementById("porch-first");
+const porchOpen = document.getElementById("porch-open");
+
+// The rows of each check the window has room for, by the report's own labels,
+// in the order it shows them. The rest are one press away, in the report.
+const WINDOW_ROWS = {
+  tls: ["Key exchange", "Valid", "Stores", "Revocation", "Exposed services"],
+  web: ["Strict-Transport-Security", "HSTS preload list", "Content-Security-Policy", "Cookies", "The page",
+    "Files that should not be public", "Security contact"],
+  mail: ["SPF", "DMARC", "DKIM", "STARTTLS", "PQ", "MTA-STS"],
+  dns: ["DNSSEC (DS)", "Signature (RRSIG)", "Registration", "Routes (RPKI)", "Zone (SOA)", "Absent names (NSEC3)"],
+};
+
+// Whether the reader has unfolded the report.
+let porchRead = false;
+
+// porchTone is how the window colours what the report said: by a verdict, or
+// by none where nothing was graded (R4).
+function porchTone(verdict) {
+  return "po-is-" + (VERDICTS.includes(verdict) ? verdict : "open");
+}
+
+// porchText is what a cell of the report says, without what it folds away or
+// says to explain itself. Its lines and its lists keep their breaks.
+function porchText(cell) {
+  const copy = cell.cloneNode(true);
+  for (const node of copy.querySelectorAll("details, button, .explain-about")) node.remove();
+  const items = Array.from(copy.querySelectorAll(".report-list-item"));
+  if (items.length) return [items.map((item) => item.textContent.trim()).join(", ")];
+  const parts = copy.children.length > 1 && Array.from(copy.childNodes).every((n) => n.nodeType !== Node.TEXT_NODE || !n.textContent.trim())
+    ? Array.from(copy.children, (child) => child.textContent)
+    : [copy.textContent];
+  return parts.map((text) => text.replace(/\s+/g, " ").trim()).filter(Boolean);
+}
+
+// porchRow is one row of the window: a label, what it is, and what the report
+// said of it. verdict marks a row that a broken rule rests on.
+function porchRow(label, about, lines, verdict, graded) {
+  const row = el("div", verdict ? "po-bad " + porchTone(verdict) : null);
+  const name = el("dt", null, label + " ");
+  if (about) name.appendChild(el("small", null, about));
+  row.appendChild(name);
+  const says = el("dd");
+  for (const line of lines) says.appendChild(el("span", null, line));
+  row.appendChild(says);
+  const mark = verdict || graded;
+  if (mark) row.appendChild(el("dd", "po-g po-dot " + porchTone(mark), mark));
+  return row;
+}
+
+// porchFacts fills one check's page in the window from the check's card in
+// the report.
+function porchFacts(frame, entry) {
+  const page = document.getElementById("porch-live-" + entry.name);
+  const stamp = document.getElementById("porch-stamp-" + entry.name);
+  if (!page || !stamp) return;
+  clear(page);
+  stamp.hidden = !entry.done || entry.verdict === null;
+  stamp.className = "po-stamp " + porchTone(entry.verdict);
+  stamp.textContent = entry.state.textContent;
+  if (!entry.done) {
+    page.appendChild(el("p", "po-wait", entry.spec.working));
+    return;
+  }
+  if (!entry.data) {
+    // It did not run, and its card says why.
+    page.appendChild(el("p", "po-wait", Array.from(entry.body.querySelectorAll("p"), (p) => p.textContent.trim()).join(" ")));
+    return;
+  }
+
+  const broken = new Map();
+  for (const { f, entry: from } of frame.items) {
+    if (from !== entry || !Array.isArray(f.seenIn)) continue;
+    for (const label of f.seenIn) {
+      if ((VERDICT_ORDER[f.verdict] || 0) > (VERDICT_ORDER[broken.get(label)] || 0)) broken.set(label, f.verdict);
+    }
+  }
+
+  const list = el("dl", "po-facts");
+  // The versions of TLS, the first table of that check, a row each.
+  if (entry.name === "tls") {
+    const table = entry.body.querySelector("table");
+    for (const tr of table ? table.querySelectorAll("tbody tr") : []) {
+      const [version, outcome, grade] = Array.from(tr.children, (cell) => porchText(cell).join(" "));
+      const verdict = VERDICTS.find((v) => (grade || "").startsWith(v)) || "";
+      const bad = verdict && verdict !== "strong" ? verdict : "";
+      list.appendChild(porchRow(version, "Protocol version", [outcome], bad, verdict));
+    }
+  }
+  const wanted = WINDOW_ROWS[entry.name] || [];
+  // A row a broken rule rests on is shown whether or not it has a place.
+  const labels = wanted.concat(Array.from(broken.keys()).filter((label) => !wanted.includes(label)));
+  for (const label of labels) {
+    const cells = Array.from(entry.body.querySelectorAll(REPORT_LABELS)).filter((node) =>
+      !node.matches("h2.section-title") && drawnLabel(node) === label);
+    if (!cells.length) continue;
+    const about = cells[0].querySelector(".explain-about");
+    const lines = cells.flatMap((cell) => {
+      const said = cell.nextElementSibling;
+      return said ? porchText(said).slice(0, 1) : [];
+    });
+    list.appendChild(porchRow(label, about ? about.textContent : "", lines.slice(0, 2), broken.get(label) || "", ""));
+  }
+  const card = el("section", "f-card");
+  card.appendChild(list);
+  page.appendChild(card);
+
+  const foot = el("p", "po-foot");
+  const meta = entry.top.querySelector(".summary-meta");
+  foot.appendChild(el("span", null, meta ? meta.textContent : ""));
+  const all = el("a", null, "Everything " + entry.spec.label + " read");
+  all.href = "#" + entry.section.id;
+  all.addEventListener("click", (event) => {
+    event.preventDefault();
+    porchShow(true);
+    reportGo(frame, entry);
+  });
+  foot.appendChild(all);
+  page.appendChild(foot);
+}
+
+// porchDraw brings the window up to what the report says so far.
+function porchDraw(frame) {
+  const chosen = new Map(frame.entries.map((entry) => [entry.name, entry]));
+  // They run one at a time, so one is running and the rest wait for it.
+  const running = frame.entries.find((entry) => !entry.done);
+  for (const name of DEMO_ORDER) {
+    const row = document.getElementById("porch-row-" + name);
+    const light = document.getElementById("porch-light-" + name);
+    if (!row || !light) continue;
+    const entry = chosen.get(name);
+    const state = row.querySelector(".po-state");
+    const says = row.querySelector("small");
+    clear(state);
+    light.className = "po-light";
+    if (!entry) {
+      state.textContent = "not chosen";
+      says.textContent = CHECKS[name].says;
+      const page = document.getElementById("porch-live-" + name);
+      clear(page);
+      page.appendChild(el("p", "po-wait", "This check was not chosen, so nothing of it was measured."));
+      document.getElementById("porch-stamp-" + name).hidden = true;
+      continue;
+    }
+    if (!entry.done) {
+      if (entry === running) {
+        state.appendChild(el("i", "po-bar"));
+        state.appendChild(el("span", "visually-hidden", "running"));
+      } else {
+        state.textContent = "waiting";
+      }
+      says.textContent = CHECKS[name].says;
+      porchFacts(frame, entry);
+      continue;
+    }
+    light.className = "po-light " + porchTone(entry.verdict);
+    state.appendChild(el("span", "po-stamp " + porchTone(entry.verdict), entry.state.textContent));
+    // A kept answer says how old it is here as well as in the report.
+    const made = entry.data && entry.data.producedAt;
+    says.textContent = entry.count.textContent +
+      (entry.data ? ", measured " + (made && !made.startsWith("0001-01-01") ? producedAt(made).split(",")[0] : "just now") : "");
+    porchFacts(frame, entry);
+  }
+
+  // The five answers, from the report's cards.
+  const cards = document.getElementById("porch-five").children;
+  Array.from(frame.questions.children).forEach((said, i) => {
+    const card = cards[i];
+    const answer = said.querySelector(".report-question-answer");
+    const waiting = said.classList.contains("report-question-pending");
+    const verdict = VERDICTS.find((v) => said.classList.contains("report-question-" + v));
+    card.className = waiting ? "" : porchTone(verdict);
+    const word = card.querySelector("b");
+    clear(word);
+    const part = answer.querySelector(".report-question-part");
+    word.textContent = waiting ? "\u2026" : answer.firstChild.textContent.trim();
+    if (part) word.appendChild(el("small", null, part.textContent));
+  });
+  for (const name of ["tls", "mail"]) {
+    const word = document.getElementById("porch-pq-" + name);
+    const row = frame.pq && frame.pq.rows.get(name);
+    word.textContent = row ? row.word.textContent : "Not checked";
+  }
+
+  porchSay.textContent = frame.say.textContent + (frame.entries.every((entry) => entry.done)
+    ? " " + Array.from(frame.keys.children, (key) => key.textContent).join(", ") + "."
+    : "");
+  const worst = frame.items.reduce((v, i) => ((VERDICT_ORDER[i.f.verdict] || 0) > (VERDICT_ORDER[v] || 0) ? i.f.verdict : v), "");
+  porchFirst.hidden = frame.first.hidden;
+  porchFirst.className = "po-first " + porchTone(worst);
+  porchFirst.textContent = frame.first.textContent;
+  porchOpen.hidden = false;
+}
+
+// porchShow unfolds the report, or folds it again, and it stays as it was left
+// through the next run.
+function porchShow(open) {
+  porchRead = open;
+  porchResults.hidden = !open;
+  porchOpen.textContent = open ? "Fold the report" : "Whole report";
+}
 
 if (porchForm) {
   porchForm.addEventListener("submit", async event => {
@@ -5225,20 +5438,18 @@ if (porchForm) {
     const target = porchTarget.value.trim();
     const chosen = selectedChecks();
     if (!target || chosen.length === 0) {
-      clear(porchResults);
-      porchResults.hidden = false;
-      porchResults.appendChild(failure(target ? "Choose at least one check." : "Choose a domain to check."));
+      porchSay.textContent = target ? "Choose at least one check." : "Choose a domain to check.";
       return;
     }
 
     porchButton.disabled = true;
-    const label = porchButton.textContent;
     porchButton.textContent = "Checking";
 
     try {
       const frame = reportFrame(porchResults, target, DEMO_ORDER, chosen);
-      const still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      porchResults.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "start" });
+      porchResults.hidden = !porchRead;
+      frame.told = porchDraw;
+      porchDraw(frame);
 
       // One at a time, as the console runs them: each check spends from the
       // host's budget, and three at once is the shape the budget discourages.
@@ -5247,7 +5458,61 @@ if (porchForm) {
       }
     } finally {
       porchButton.disabled = false;
-      porchButton.textContent = label;
+      porchButton.textContent = "Run again";
+    }
+  });
+
+  const still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const go = (node) => node.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "start" });
+  porchOpen.addEventListener("click", (event) => {
+    event.preventDefault();
+    porchShow(!porchRead);
+    if (!porchRead) return;
+    go(porchResults);
+    porchResults.focus({ preventScroll: true });
+  });
+  porchFirst.addEventListener("click", (event) => {
+    event.preventDefault();
+    porchShow(true);
+    const item = document.getElementById("report-finding-1");
+    if (!item) return;
+    const fix = item.querySelector("details.report-fix");
+    if (fix) fix.open = true;
+    go(item);
+  });
+
+  // The names under our own domain, in the window: how many, and from where.
+  // Which names they are is the page of its own, which lists every one.
+  const porchNames = document.getElementById("porch-names");
+  const porchNamesPage = document.getElementById("porch-live-names");
+  if (porchNames && porchNamesPage) porchNames.addEventListener("click", async () => {
+    porchNames.disabled = true;
+    const says = (node) => {
+      clear(porchNamesPage);
+      porchNamesPage.appendChild(node);
+    };
+    says(el("p", "po-wait", CHECKS.names.working));
+    try {
+      const data = await check(porchTarget.value, CHECKS.names);
+      const drawn = el("div");
+      namesFrame(drawn, domainOnly(porchTarget.value), data);
+      const list = el("dl", "po-facts");
+      const keys = Array.from(drawn.querySelectorAll(".report-keys > *"), (key) => key.textContent);
+      list.appendChild(porchRow("Found", (EXPLAINED.Found || {}).about, [drawn.querySelector(".report-say").textContent + (keys.length ? " " + keys.join(", ") + "." : "")], "", ""));
+      for (const row of drawn.querySelectorAll(".report-board-sources > li")) {
+        const label = row.querySelector(".report-row-title").textContent;
+        list.appendChild(porchRow(label, (EXPLAINED[label] || {}).about, [row.querySelector(".report-row-count").textContent], "", ""));
+      }
+      const card = el("section", "f-card");
+      card.appendChild(list);
+      says(card);
+      const foot = el("p", "po-foot");
+      foot.appendChild(el("span", null, drawn.querySelector(".report-meta").textContent));
+      porchNamesPage.appendChild(foot);
+    } catch (err) {
+      says(el("p", "po-wait", err.message || "The scan did not complete."));
+    } finally {
+      porchNames.disabled = false;
     }
   });
 }

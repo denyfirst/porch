@@ -1,0 +1,1075 @@
+/*
+  Porch's front page, on the demonstration.
+
+  style.css is on every page; this is on one. It draws Porch in a browser
+  window, a phone, a server and a terminal, none of which any other page has,
+  and an installation somebody runs never sends it.
+
+  The classes beginning with f- are the family's: the window, the keys, the
+  three stops, the phone and what stays with you are drawn the same way on
+  denyfirst.dev's product pages, so a change to one of them is made there too.
+  The classes beginning with po- are Porch's own.
+
+  What is pressed on this page is a radio button, and what it shows is chosen
+  below with :has(). Nothing waits for a script but the live check, and a
+  browser that has no :has() shows everything at once. The colours are
+  style.css's tokens, checked there; red, amber and green say how something
+  was graded and are used for nothing else.
+*/
+
+/* The metal a phone's edge is made of, the one colour this page adds. */
+:root { --phone-metal: #a3a5ad; }
+
+@media screen and (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --phone-metal: #70737c; }
+}
+
+@media screen {
+  :root[data-theme="dark"] { --phone-metal: #70737c; }
+}
+
+/* ── The parts ─────────────────────────────────────────────────────────── */
+
+.f-sprite { position: absolute; width: 0; height: 0; }
+
+.f-i { flex: none; width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+
+.f-f { fill: color-mix(in srgb, currentColor 14%, transparent); }
+
+/* Three columns with one gap between them, everywhere on the page: what is
+   written at the right stands over the third. */
+.f-hero,
+.f-band { --f-phone: 12.8rem; --f-gap: clamp(2.6rem, 6vw, 4.5rem); --f-third: calc((100% - 2 * var(--f-gap)) / 3); }
+
+/* What is written beside a heading ends on the line the heading ends on,
+   however many lines it has. */
+.f-band .band-head { align-items: end; align-items: last baseline; gap: 1rem var(--f-gap); }
+
+.f-band .band-head > div { flex: 1; }
+
+.f-band .band-note { flex: none; width: var(--f-third); max-width: none; text-wrap: pretty; }
+
+.band-prose { max-width: var(--measure); margin: 1.1rem 0 1.4rem; font-size: 1.02rem; color: var(--ink-soft); }
+
+.badge { align-self: flex-start; padding: 0.15rem 0.5rem; font-size: 0.72rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; border: 1px solid var(--rule); border-radius: 4px; }
+
+.badge-live { color: var(--link); border-color: var(--accent); }
+
+/* A legend names a group of keys to whoever hears the page. */
+:is(.f-menu, .f-knock, .f-take) legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* The press lies over its words, so all of them can be pressed and the ring
+   of the keyboard goes round them. */
+:is(.f-item, .f-key, .f-press) input { position: absolute; z-index: 1; inset: 0; appearance: none; width: 100%; height: 100%; margin: 0; border-radius: 9px; cursor: pointer; }
+
+:is(.f-item, .f-key, .f-press, .po-fix) input:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+
+.f-keys { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 1.6rem; }
+
+/* What the keys choose is said over them, on every part in the same way. */
+.f-it { flex: 1 0 100%; margin-bottom: 0.2rem; font-size: 0.95rem; color: var(--ink-faint); }
+
+.f-key { position: relative; display: inline-flex; }
+
+.f-key label { padding: 0.45rem 0.95rem; font-size: 0.95rem; font-weight: 550; color: var(--ink-soft); background: var(--card); border: 1px solid var(--rule); border-radius: 9px; transition: color 180ms ease, background-color 180ms ease, border-color 180ms ease; }
+
+.f-key label b { margin-right: 0.45rem; font-weight: 700; }
+
+.f-key:hover label { color: var(--ink); border-color: var(--ink-faint); }
+
+.f-key input:checked + label { color: #ffffff; background: var(--accent); border-color: var(--accent); }
+
+.f-btn { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 0.5rem; padding: 0.65rem 1.1rem; font-size: 0.98rem; font-weight: 600; line-height: 1.3; text-decoration: none; color: #ffffff; background: var(--accent); border-radius: 10px; cursor: pointer; transition: background-color 180ms ease; }
+
+.f-btn:hover { background: var(--accent-hover); }
+
+.f-pill { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.25rem 0.75rem; font-size: 0.86rem; font-weight: 600; white-space: nowrap; border-radius: 999px; }
+
+.f-pill::before { content: ""; width: 7px; height: 7px; background: currentColor; border-radius: 50%; }
+
+.f-pill-good { color: var(--strong); background: color-mix(in srgb, var(--strong) 11%, var(--card)); }
+
+.f-pill-soon { color: var(--weak); background: color-mix(in srgb, var(--weak) 12%, var(--card)); }
+
+.f-pill-bad { color: var(--insecure); background: color-mix(in srgb, var(--insecure) 9%, var(--card)); }
+
+.f-mark { display: grid; flex: none; place-items: center; width: 2.25rem; height: 2.25rem; color: var(--ink-soft); background: color-mix(in srgb, var(--ink) 6%, var(--card)); border-radius: 9px; }
+
+.f-more { max-width: 40rem; margin: 1.6rem 0 0; text-wrap: pretty; color: var(--ink-soft); }
+
+/* Four facts under a part. */
+.f-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.4rem 2rem; margin: 2.8rem 0 0; padding: 1.8rem 0 0; font-size: 0.93rem; line-height: 1.55; list-style: none; color: var(--ink-soft); border-top: 1px solid var(--rule); }
+
+.f-facts .f-i { display: block; margin-bottom: 0.7rem; color: var(--tool); }
+
+.f-facts strong { display: block; margin-bottom: 0.2rem; font-size: 1rem; font-weight: 650; color: var(--ink); }
+
+/* How something was graded, wherever it is said: a stamp, a card, a row, a
+   light in the menu. */
+.po-is-strong { --po-is: var(--strong); }
+
+.po-is-weak,
+.po-is-review { --po-is: var(--weak); }
+
+.po-is-insecure { --po-is: var(--insecure); }
+
+.po-is-open { --po-is: var(--ink-faint); }
+
+.po-stamp { padding: 0.18rem 0.6rem; font-family: var(--mono); font-size: 0.72rem; font-weight: 700; letter-spacing: 0.08em; white-space: nowrap; text-transform: uppercase; color: var(--po-is); border: 1.5px solid; border-radius: 3px; }
+
+.po-stamp.po-is-open { border-style: dashed; }
+
+/* ── The opening ───────────────────────────────────────────────────────── */
+
+.f-hero { position: relative; padding: 4.5rem 0 1rem; }
+
+.f-hero > div:first-child { display: grid; grid-template-columns: minmax(0, 1fr) var(--f-third); gap: 0 var(--f-gap); align-items: end; align-items: last baseline; margin-bottom: 2.4rem; }
+
+.f-status { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.8rem; margin: 0 0 1.4rem; }
+
+.f-status-note { font-size: 0.85rem; color: var(--ink-faint); }
+
+.f-name { grid-column: 1; margin: 0 0 0.7rem; font-size: 1.7rem; font-weight: 750; line-height: 1; letter-spacing: -0.04em; }
+
+.f-hero h1 { margin: 0; font-size: clamp(2.3rem, 4.3vw, 3.55rem); line-height: 1.04; letter-spacing: -0.045em; text-wrap: balance; }
+
+.f-hero .f-what { grid-column: 2; grid-row: 2 / 4; margin: 0; font-size: 1.05rem; line-height: 1.6; text-wrap: pretty; color: var(--ink-soft); }
+
+/* The opening's foot: the page's own parts, by number. */
+.hero-index { position: relative; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: flex-end; gap: 0.5rem 1.8rem; margin: 3rem 0 0; padding-top: 1rem; border-top: 1px solid var(--rule); }
+
+.hero-index::before { content: ""; position: absolute; top: -1px; left: 0; width: 4rem; height: 2px; background: var(--tool); }
+
+.hero-index-label { margin-right: auto; font-size: 0.72rem; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-faint); }
+
+.hero-index a { display: inline-flex; align-items: baseline; gap: 0.45rem; padding: 0.15rem 0; font-size: 0.86rem; font-weight: 600; color: var(--ink-soft); text-decoration: none; border-bottom: 1px solid transparent; transition: color 150ms ease-out, border-color 150ms ease-out; }
+
+.hero-index a span { font-family: var(--mono); font-size: 0.74rem; font-weight: 500; color: var(--link); }
+
+.hero-index a:hover { color: var(--ink); border-bottom-color: var(--accent); }
+
+/* ── The window: Porch in a browser ────────────────────────────────────── */
+
+.f-win { position: relative; min-width: 0; overflow: hidden; background: var(--card); border: 1px solid var(--rule); border-radius: 14px; box-shadow: 0 40px 80px -48px rgb(0 0 0 / 0.55); }
+
+.f-tabs { display: flex; align-items: end; height: 2.8rem; padding: 0 1rem; background: color-mix(in srgb, var(--ink) 9%, var(--paper-sunk)); }
+
+/* Close, minimise and maximise, in the colours they have. */
+.f-dots { align-self: center; width: 0.75rem; height: 0.75rem; margin-right: 3.4rem; background: rgb(255 95 87); border-radius: 50%; box-shadow: 1.2rem 0 0 rgb(254 188 46), 2.4rem 0 0 rgb(40 200 64); }
+
+.f-tab { display: flex; align-items: center; gap: 0.6rem; height: 2.2rem; padding: 0 3.5rem 0 0.9rem; font-size: 0.88rem; font-weight: 550; background: var(--card); border-radius: 9px 9px 0 0; }
+
+/* Porch's own icon, the file this page's own tab shows. */
+.f-tab img { width: 1.15rem; height: 1.15rem; }
+
+.f-bar { display: flex; align-items: center; gap: 0.6rem; min-height: 2.3rem; margin: 0.5rem 0.8rem; padding: 0 0.9rem; font-size: 0.92rem; color: var(--ink-soft); background: var(--paper-sunk); border-radius: 999px; }
+
+.f-bar .f-i { width: 1rem; height: 1rem; }
+
+.f-how { margin: 1.1rem 0 1.4rem; font-size: 0.92rem; text-align: center; color: var(--ink-faint); }
+
+.f-app { position: relative; display: grid; grid-template-columns: 14.8rem minmax(0, 1fr); min-height: 46.5rem; font-size: 0.92rem; line-height: 1.5; background: var(--paper); border-top: 1px solid var(--rule); }
+
+.f-app :is(h2, h3, p, ul, ol, dl, dd) { margin: 0; padding: 0; list-style: none; }
+
+.f-app h2 { font-size: 1.75rem; font-weight: 700; line-height: 1.15; letter-spacing: -0.025em; }
+
+.f-app h3 { font-size: 0.95rem; font-weight: 650; line-height: 1.3; letter-spacing: -0.01em; }
+
+.f-app strong { font-weight: 600; }
+
+.f-app small { font-size: 0.82rem; color: var(--ink-faint); }
+
+.f-app .f-i { width: 1.15rem; height: 1.15rem; stroke-width: 1.75; }
+
+/* Its menu. */
+.f-rail { display: flex; flex-direction: column; min-width: 0; padding: 1.4rem 0.7rem 1.1rem; background: var(--paper-sunk); border-right: 1px solid var(--rule); }
+
+.f-app .f-word-mark { margin: 0 0.5rem 1.4rem; font-size: 1.55rem; font-weight: 750; line-height: 1; letter-spacing: -0.04em; }
+
+.f-app .po-cap { margin: 0 0.75rem 0.4rem; font-size: 0.7rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-faint); }
+
+.f-menu { display: grid; gap: 2px; min-width: 0; margin: 0; padding: 0; border: 0; }
+
+.f-app .f-menu + .po-cap { margin-top: 1.2rem; }
+
+.f-item { position: relative; display: block; }
+
+.f-item label { display: flex; align-items: center; gap: 0.6rem; min-height: 2.5rem; padding: 0 0.65rem; font-size: 0.92rem; font-weight: 500; white-space: nowrap; color: var(--ink-soft); border-radius: 9px; transition: color 150ms ease, background-color 150ms ease; }
+
+.f-item:hover label { color: var(--ink); background: color-mix(in srgb, var(--ink) 5%, transparent); }
+
+.f-item input:checked + label { color: var(--link); background: var(--card); box-shadow: 0 0 0 1px var(--rule), 0 4px 14px rgb(0 0 0 / 0.06); }
+
+.f-app .f-item small { margin-left: auto; font-size: 0.72rem; }
+
+.f-app .f-by { margin: auto 0.75rem 0; padding-top: 1rem; font-size: 0.78rem; color: var(--ink-faint); }
+
+.f-by a { font-size: 0.88rem; font-weight: 700; letter-spacing: -0.02em; text-decoration: none; color: var(--ink); }
+
+/* How each check did, beside its name in the menu, once it has said. */
+.po-light { width: 0.5rem; height: 0.5rem; margin-left: auto; background: var(--po-is, transparent); border-radius: 50%; }
+
+/* The made-up domain's are known from the start. */
+.f-app:has(#po-domain-example:checked) #porch-light-tls { --po-is: var(--insecure); }
+
+.f-app:has(#po-domain-example:checked) #porch-light-mail { --po-is: var(--weak); }
+
+.f-app:has(#po-domain-example:checked) :is(#porch-light-web, #porch-light-dns, #porch-light-ssh) { --po-is: var(--strong); }
+
+/* A page of it. */
+.f-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; align-content: start; min-width: 0; padding: 1.6rem 1.8rem; }
+
+.f-page form { display: contents; }
+
+.f-top { display: flex; align-items: center; justify-content: space-between; gap: 1rem 2rem; min-height: 2.45rem; }
+
+.f-top > div:first-child { min-width: 0; }
+
+.f-app [hidden] { display: none; }
+
+.f-top p { margin-top: 0.35rem; color: var(--ink-soft); }
+
+.f-top p::first-letter { text-transform: uppercase; }
+
+.f-top > .po-stamp { flex: none; }
+
+.f-app .f-top .field { margin: 0.5rem 0; }
+
+.f-b { display: inline-flex; align-items: center; justify-content: center; gap: 0.45rem; box-sizing: border-box; min-height: 2.45rem; padding: 0 1.15rem; font: inherit; font-weight: 600; white-space: nowrap; text-decoration: none; color: #ffffff; background: var(--accent); border: 1px solid var(--accent); border-radius: 9px; cursor: pointer; transition: color 150ms ease, background-color 150ms ease, border-color 150ms ease; }
+
+.f-b:hover { background: var(--accent-hover); }
+
+.f-b:disabled { color: var(--ink-soft); background: var(--card); border-color: var(--rule); cursor: progress; }
+
+.f-b-two,
+.f-b-two:hover { color: var(--ink); background: var(--card); border-color: color-mix(in srgb, var(--ink) 18%, var(--card)); }
+
+.f-b-two:hover { border-color: var(--ink-faint); }
+
+.po-run { display: flex; flex: none; flex-wrap: wrap; gap: 0.6rem; }
+
+.f-app .po-say b { font-weight: 600; }
+
+.po-first { display: inline-block; margin-top: 0.3rem; font-weight: 600; color: var(--po-is); }
+
+.f-app .noscript { max-width: none; padding: 0.7rem 1.2rem; color: var(--ink-soft); background: var(--card); border: 1px dashed var(--rule); border-radius: 9px; }
+
+.f-card { min-width: 0; overflow: hidden; background: var(--card); border: 1px solid var(--rule); border-radius: 14px; box-shadow: 0 1px 2px rgb(0 0 0 / 0.04); }
+
+.f-card-top { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; min-height: 2.9rem; padding: 0.4rem 1.2rem; border-bottom: 1px solid var(--rule); }
+
+.f-app .f-label { font-size: 0.84rem; font-weight: 650; color: var(--ink); }
+
+/* The checks to run, a row for each: chosen or not, its rule set, its state. */
+.po-row { display: grid; grid-template-columns: 1.1rem minmax(0, 1fr) 7.5rem 8.4rem; align-items: center; gap: 0.9rem; padding: 0.62rem 1.2rem; border-top: 1px solid var(--rule); }
+
+.po-row:first-child { border-top: 0; }
+
+.po-row > input { width: 1.1rem; height: 1.1rem; margin: 0; accent-color: var(--accent); cursor: pointer; }
+
+.po-row label { display: grid; grid-template-columns: 2.25rem minmax(0, 1fr); gap: 0 0.9rem; line-height: 1.35; cursor: pointer; }
+
+.po-row label .f-i { grid-row: 1 / 3; align-self: center; box-sizing: border-box; width: 2.25rem; height: 2.25rem; padding: 0.55rem; color: var(--ink-soft); background: color-mix(in srgb, var(--ink) 6%, var(--card)); border-radius: 9px; }
+
+.po-row label :is(strong, small) { grid-column: 2; }
+
+.po-row code { font-family: var(--mono); font-size: 0.76rem; color: var(--ink-faint); }
+
+.po-state { display: grid; justify-items: end; font-size: 0.86rem; color: var(--ink-faint); }
+
+/* Longer than anybody waits, and then the verdict: how long a check takes is
+   the other server's to say, so the bar runs and does not fill. */
+.po-bar { width: 100%; height: 5px; overflow: hidden; background: color-mix(in srgb, var(--ink) 10%, var(--card)); border-radius: 999px; }
+
+.po-bar::before { content: ""; display: block; width: 38%; height: 100%; background: var(--accent); border-radius: 999px; }
+
+/* The five answers. */
+.po-five { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.7rem; }
+
+.po-five li { display: grid; align-content: space-between; gap: 0.5rem; min-height: 6.9rem; box-sizing: border-box; padding: 0.8rem 0.85rem; font-size: 0.85rem; line-height: 1.35; background: var(--card); border: 1px solid var(--rule); border-top: 3px solid var(--po-is, var(--rule)); border-radius: 10px; }
+
+.po-five b { font-size: 1.15rem; color: var(--po-is, var(--ink-faint)); }
+
+.po-five b small { display: block; font-weight: 500; }
+
+.f-app .po-is-open b { font-size: 0.98rem; }
+
+/* Not graded, so it is said in the accent, which nothing graded uses. */
+.po-pq { display: grid; grid-template-columns: 1.6rem minmax(0, 1fr) auto auto; align-items: center; gap: 0.4rem 1.4rem; padding: 0.85rem 1.2rem; }
+
+.po-pq > div { display: grid; line-height: 1.4; }
+
+.f-app .po-pq > .f-i { width: 1.6rem; height: 1.6rem; color: var(--tool); }
+
+.po-pq p { display: grid; justify-items: end; line-height: 1.35; }
+
+.po-pq b { color: var(--link); }
+
+/* What one check read, a row for each. */
+.po-facts > div { display: grid; grid-template-columns: minmax(0, 17.4rem) minmax(0, 1fr) auto; align-items: center; gap: 0.2rem 1.2rem; min-height: 3.6rem; box-sizing: border-box; padding: 0.5rem 1.2rem; border-top: 1px solid var(--rule); }
+
+.po-facts > div:first-child { border-top: 0; }
+
+.po-facts dt { font-weight: 600; line-height: 1.35; color: var(--ink); overflow-wrap: anywhere; }
+
+.po-facts dt small { display: block; font-weight: 400; }
+
+.po-facts dd { color: var(--ink-soft); overflow-wrap: anywhere; }
+
+.po-facts dd span { display: block; }
+
+.po-dot { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.86rem; font-weight: 600; }
+
+.po-facts .po-dot { color: var(--po-is); }
+
+.po-dot::before { content: ""; width: 7px; height: 7px; background: currentColor; border-radius: 50%; }
+
+.po-bad { background: color-mix(in srgb, var(--po-is) 6%, var(--card)); }
+
+.f-app .po-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.3rem 1.6rem; margin-top: 0.9rem; font-size: 0.86rem; color: var(--ink-faint); }
+
+.f-app .po-wait { padding: 3.2rem 1rem; text-align: center; color: var(--ink-soft); border: 2px dashed var(--rule); border-radius: 14px; }
+
+.po-wait label { font-weight: 600; text-decoration: underline; text-underline-offset: 0.2em; color: var(--link); cursor: pointer; }
+
+.f-app .po-wait b { display: block; margin-bottom: 0.3rem; color: var(--ink); }
+
+.f-app .po-verdict { display: grid; flex: none; text-align: right; }
+
+.po-verdict strong { font-size: 1.05rem; color: var(--insecure); }
+
+.po-ungraded { flex: none; }
+
+.po-away { display: grid; justify-items: center; gap: 0.5rem; padding: 3rem 1.6rem; text-align: center; }
+
+.f-app .po-away p { max-width: 32rem; margin-bottom: 0.8rem; color: var(--ink-soft); }
+
+.f-app .po-away-i { width: 2.6rem; height: 2.6rem; color: var(--tool); stroke-width: 1.4; }
+
+/* What to fix first, and how. */
+.po-fix { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr); }
+
+.f-app .po-fix ol { border-right: 1px solid var(--rule); }
+
+.po-fix li { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 1.1rem; align-items: center; gap: 0.5rem 0.7rem; min-height: 6.4rem; box-sizing: border-box; padding: 0.8rem 1rem; border-top: 1px solid var(--rule); }
+
+.po-fix li:first-child { border-top: 0; }
+
+.po-fix li > .po-stamp { grid-column: 1 / -1; justify-self: start; }
+
+.po-fix li > label { display: grid; gap: 0.15rem; line-height: 1.35; }
+
+.po-fix li:has(input:checked) { background: color-mix(in srgb, var(--accent) 7%, var(--card)); }
+
+.po-fix li input { position: absolute; z-index: 1; inset: 0; appearance: none; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+
+.po-fix li input:focus-visible { outline-offset: -3px; }
+
+.po-fix-go { color: var(--ink-faint); }
+
+.po-hows { display: grid; padding: 1.1rem 1.2rem; }
+
+.po-how { grid-area: 1 / 1; display: grid; align-content: start; gap: 0.7rem; }
+
+.po-how p { color: var(--ink-soft); }
+
+.po-code { margin: 0; overflow: hidden; color: var(--term-ink); background: var(--term-bg); border-radius: 9px; }
+
+.po-code figcaption { padding: 0.4rem 0.9rem; font-family: var(--mono); font-size: 0.72rem; color: var(--term-faint); background: var(--term-bar); }
+
+.po-code pre { margin: 0; padding: 0.8rem 0.9rem; font-family: var(--mono); font-size: 0.8rem; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* ── A key pressed, and what it shows ──────────────────────────────────── */
+
+.f-knock,
+.f-knock-one,
+.f-take { min-width: 0; margin: 0; padding: 0; border: 0; }
+
+.f-knocks { display: grid; }
+
+.f-knock-one { grid-area: 1 / 1; display: grid; grid-template-columns: minmax(0, 1fr) var(--f-third); align-items: center; gap: 2rem var(--f-gap); }
+
+/* What is seen has one height, whichever key is pressed. */
+.f-sees { display: grid; min-width: 0; min-height: 20rem; }
+
+.f-sees:not(.po-terms) > * { box-sizing: border-box; margin: 0; padding: 1.6rem; list-style: none; background: var(--card); border: 1px solid var(--rule); border-radius: 18px; box-shadow: 0 30px 60px -44px rgb(0 0 0 / 0.6); }
+
+.f-gets { min-width: 0; }
+
+.f-gets-mark { display: grid; place-items: center; width: 3.4rem; height: 3.4rem; color: var(--tool); background: color-mix(in srgb, var(--accent) 11%, var(--card)); border-radius: 50%; }
+
+.f-gets-mark .f-i { width: 1.7rem; height: 1.7rem; }
+
+.f-gets h3 { margin: 1rem 0 0.5rem; font-size: clamp(1.5rem, 2.6vw, 2rem); font-weight: 650; line-height: 1.2; letter-spacing: -0.03em; }
+
+.f-gets p { max-width: 30rem; margin: 0; color: var(--ink-soft); }
+
+.f-gets p + p { margin-top: 0.7rem; }
+
+.f-gets .po-by { margin-top: 0.9rem; font-size: 0.88rem; color: var(--ink-faint); }
+
+/* 01. A letter somebody else sent, and what is done with it. */
+.po-forge { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: center; gap: 1.6rem; }
+
+.po-letter { padding: 1.3rem 1.4rem; background: var(--paper); border: 1px solid var(--rule); border-radius: 12px; }
+
+.po-letter p { display: grid; margin: 0 0 0.9rem; font-weight: 600; overflow-wrap: anywhere; }
+
+.po-letter small { font-weight: 400; color: var(--ink-faint); }
+
+.po-letter .po-forged { display: flex; align-items: center; gap: 0.5rem; margin: 1.2rem 0 0; padding-top: 1rem; font-size: 0.95rem; color: var(--insecure); border-top: 1px dashed var(--rule); }
+
+.po-inboxes { display: grid; gap: 1rem; margin: 0; padding: 0; list-style: none; }
+
+.po-inboxes li { display: grid; gap: 0.5rem; padding: 1.1rem 1.2rem; border: 1px solid var(--rule); border-left: 4px solid var(--insecure); border-radius: 10px; }
+
+.po-inboxes li:last-child { border-left-color: var(--strong); }
+
+.po-inboxes code { font-family: var(--mono); font-size: 1.05rem; font-weight: 700; }
+
+.po-inboxes span { display: flex; align-items: center; gap: 0.5rem; color: var(--insecure); }
+
+.po-inboxes li:last-child span { color: var(--strong); }
+
+/* Two answers to one question, and the one that is thrown away. */
+.po-answers { display: grid; align-content: center; justify-items: center; gap: 1.6rem; }
+
+.po-asked { display: grid; justify-items: center; margin: 0; font-size: 1.35rem; font-weight: 650; letter-spacing: -0.02em; text-align: center; }
+
+.po-asked small { font-size: 0.9rem; font-weight: 400; letter-spacing: 0; color: var(--ink-faint); }
+
+.po-answers ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; width: 100%; margin: 0; padding: 0; list-style: none; }
+
+.po-answers li { display: flex; align-items: center; gap: 0.9rem; padding: 1.2rem; color: var(--strong); background: color-mix(in srgb, var(--strong) 9%, var(--card)); border-radius: 12px; }
+
+.po-answers li > div { display: grid; }
+
+.po-answers strong { color: var(--ink); }
+
+.po-answers li small { font-size: 0.9rem; color: var(--ink-soft); }
+
+.po-answers .po-lie { color: var(--insecure); background: color-mix(in srgb, var(--insecure) 7%, var(--card)); }
+
+.po-lie strong { text-decoration: line-through; text-decoration-color: var(--insecure); text-decoration-thickness: 2px; }
+
+.po-answers .f-i { width: 1.9rem; height: 1.9rem; }
+
+/* A certificate as paper, and the days it has left. */
+.po-end { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: center; gap: 2rem; }
+
+.po-end > p { margin: 0; font-size: 1.05rem; color: var(--ink-soft); }
+
+.f-paper { display: grid; justify-items: center; align-content: center; gap: 0.15rem; min-height: 11.5rem; padding: 1.5rem 1.3rem 1.4rem; text-align: center; background: repeating-radial-gradient(circle at 50% 150%, transparent 0 6px, color-mix(in srgb, var(--ink) 5%, transparent) 6px 7px), var(--card); border-radius: 6px; outline: 3px double color-mix(in srgb, var(--ink) 26%, var(--card)); outline-offset: -10px; box-shadow: 0 22px 44px -26px rgb(0 0 0 / 0.55), 0 0 0 1px var(--rule); }
+
+.f-paper > small { font-size: 0.68rem; font-weight: 600; letter-spacing: 0.2em; text-transform: uppercase; color: var(--ink-faint); }
+
+.f-paper > strong { font-size: 1.3rem; font-weight: 700; line-height: 1.2; letter-spacing: -0.03em; overflow-wrap: anywhere; }
+
+.f-paper > span:not(.f-pill) { font-size: 0.92rem; color: var(--ink-soft); }
+
+.f-paper .f-pill { margin-top: 0.6rem; }
+
+.po-left { width: 11rem; max-width: 100%; height: 7px; margin: 0.9rem 0 0; background: color-mix(in srgb, var(--ink) 10%, var(--card)); border-radius: 999px; }
+
+.po-left i { display: block; width: 7%; height: 100%; background: var(--weak); border-radius: 999px; }
+
+/* A pipe for each version of TLS. */
+.po-pipes { display: grid; align-content: center; gap: 0.55rem; }
+
+.po-pipes li { display: grid; grid-template-columns: 5rem minmax(0, 1fr) 11.5rem; align-items: center; gap: 1.1rem; min-height: 2.7rem; }
+
+.po-pipes i { height: 1.1rem; background: color-mix(in srgb, var(--po-is) 16%, var(--card)); border: 2px solid var(--po-is); border-radius: 999px; }
+
+.po-pipes span { font-weight: 600; color: var(--po-is); }
+
+.po-pipe-on { --po-is: var(--strong); }
+
+.po-pipe-bad { --po-is: var(--insecure); }
+
+.po-pipe-off { --po-is: var(--ink-faint); }
+
+.po-pipe-off i { background: none; border-style: dashed; }
+
+.po-pipe-bad i { border-style: solid dashed; }
+
+/* The twenty-one doors, and the one that is open. */
+.po-doors { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); align-content: center; gap: 0.9rem 0.6rem; }
+
+.po-doors li { display: grid; justify-items: center; gap: 0.35rem; }
+
+.po-doors i { width: 2.3rem; height: 3.3rem; background: radial-gradient(circle at 82% 54%, var(--card) 0 2.5px, transparent 3px), color-mix(in srgb, var(--accent) 78%, var(--card)); border-radius: 3px 3px 0 0; box-shadow: 0 0 0 3px color-mix(in srgb, var(--ink) 16%, var(--card)); }
+
+.po-doors small { font-size: 0.74rem; text-align: center; color: var(--ink-faint); overflow-wrap: anywhere; }
+
+.po-ajar i { background: linear-gradient(90deg, var(--weak) 42%, color-mix(in srgb, var(--weak) 14%, var(--card)) 0); box-shadow: 0 0 0 3px var(--weak); }
+
+.po-doors .po-ajar small { font-weight: 700; color: var(--weak); }
+
+/* 02. What each check reads. */
+.po-reads { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: center; gap: 0 2rem; }
+
+.po-reads li { display: flex; align-items: center; gap: 0.7rem; min-height: 3.2rem; line-height: 1.35; border-top: 1px solid var(--rule); }
+
+.po-reads li:nth-child(-n + 2) { border-top: 0; }
+
+.po-reads .f-i { color: var(--tool); }
+
+/* ── 03. A night passes ────────────────────────────────────────────────── */
+
+.f-press { position: relative; display: grid; }
+
+.f-stops { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem var(--f-gap); margin: 0; padding: 0; list-style: none; }
+
+.f-stops li { position: relative; display: grid; grid-template-rows: auto 1fr auto; justify-items: center; gap: 1.5rem; min-width: 0; }
+
+/* The heading of a step stands in the middle, over what it names, as the
+   phone and the button under it do. */
+.f-stops h3 { display: flex; align-items: center; gap: 0.7rem; margin: 0; font-size: 1.12rem; font-weight: 600; letter-spacing: -0.01em; }
+
+.f-stops h3 b { display: grid; flex: none; place-items: center; width: 2.1rem; height: 2.1rem; font-size: 0.95rem; font-weight: 650; color: var(--ink-soft); background: var(--card); border-radius: 50%; }
+
+.f-stops .f-btn { min-height: 2.6rem; box-sizing: border-box; }
+
+/* The road runs from the middle of one thing to the middle of the next. The
+   phone is narrower than its place, so the roads beside it are longer. */
+.f-road { --f-lit: color-mix(in srgb, var(--ink) 30%, var(--paper)); position: absolute; right: 100%; bottom: 50%; grid-area: 2 / 1 / 3 / 2; width: calc(var(--f-gap) + max(0rem, 100% - var(--f-phone)) / 2); height: 0; }
+
+.f-arrow { position: absolute; bottom: -8px; left: 0.6rem; width: calc(100% - 1.2rem); height: 16px; overflow: visible; fill: none; stroke: var(--f-lit); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+.f-arrow line { stroke-linecap: butt; stroke-dasharray: 8 6; }
+
+.f-stage { position: relative; display: grid; align-content: center; justify-items: center; grid-template-columns: minmax(0, 1fr); width: 100%; min-height: 19rem; }
+
+.f-stage > * { grid-area: 1 / 1; }
+
+.f-safe { display: grid; justify-items: center; align-content: center; gap: 0.15rem; box-sizing: border-box; width: 100%; min-height: 19rem; padding: 1.4rem 1rem; text-align: center; background: var(--card); border: 1px solid var(--rule); border-radius: 18px; box-shadow: 0 30px 60px -44px rgb(0 0 0 / 0.6); }
+
+.f-safe .f-i { width: 2.8rem; height: 2.8rem; margin-bottom: 0.7rem; color: var(--tool); stroke-width: 1.3; }
+
+.f-safe strong { font-size: 1.2rem; font-weight: 650; }
+
+.f-safe > span:not(.f-pill, .po-stamp) { color: var(--ink-soft); }
+
+.f-safe > .po-moved:not(.f-pill) { color: var(--insecure); }
+
+.f-safe .f-pill { margin-top: 0.7rem; }
+
+.f-safe .po-stamp { margin-top: 0.9rem; }
+
+.po-read .f-i { color: var(--strong); }
+
+.f-empty { box-sizing: border-box; display: grid; place-items: center; width: 100%; min-height: 19rem; padding: 1rem; text-align: center; color: var(--ink-faint); border: 2px dashed var(--rule); border-radius: 12px; }
+
+/* The phone in your pocket, the same one on every page of the family: twice
+   as tall as it is wide, a thin black edge in a metal one, its buttons, the
+   island over the screen and the line under it. Everything is a part of its
+   width. */
+.f-phone { --w: var(--f-phone, 12.8rem); position: relative; box-sizing: border-box; display: grid; grid-template-rows: auto 1fr; grid-template-columns: minmax(0, 1fr); width: var(--w); max-width: 100%; height: calc(var(--w) * 2.06); padding: calc(var(--w) * 0.2) calc(var(--w) * 0.062) calc(var(--w) * 0.1); background: var(--card); border: calc(var(--w) * 0.028) solid rgb(10 11 14); border-radius: calc(var(--w) * 0.18); box-shadow: 0 0 0 calc(var(--w) * 0.011) var(--phone-metal), 0 44px 70px -44px rgb(0 0 0 / 0.65); }
+
+.f-phone > p { margin: 0 0 1rem; font-size: 0.86rem; font-weight: 600; text-align: center; color: var(--ink-faint); }
+
+.f-phone > div { grid-area: 2 / 1; }
+
+/* The island, and the camera in it. */
+.f-phone::before { content: ""; position: absolute; top: calc(var(--w) * 0.032); left: 50%; width: 29%; height: calc(var(--w) * 0.084); background: radial-gradient(circle at calc(100% - var(--w) * 0.043) 50%, rgb(44 58 88) 0 calc(var(--w) * 0.008), rgb(22 25 33) calc(var(--w) * 0.01) calc(var(--w) * 0.018), transparent calc(var(--w) * 0.02)), rgb(6 7 9); border-radius: 999px; transform: translateX(-50%); }
+
+/* The line it is swiped by. */
+.f-phone::after { content: ""; position: absolute; bottom: calc(var(--w) * 0.03); left: 50%; width: 36%; height: calc(var(--w) * 0.018); background: var(--ink); border-radius: 999px; transform: translateX(-50%); }
+
+/* On either side of the island: the time, and what a phone always says. */
+.f-line { position: absolute; top: calc(var(--w) * 0.032); right: 0; left: 0; display: flex; align-items: center; justify-content: space-between; height: calc(var(--w) * 0.084); padding: 0 9.5% 0 13%; font-size: calc(var(--w) * 0.056); font-style: normal; line-height: 1; color: var(--ink); }
+
+.f-line b { font-weight: 700; letter-spacing: -0.01em; }
+
+.f-line svg { width: calc(var(--w) * 0.175); height: auto; fill: currentColor; stroke: none; }
+
+.f-line path { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
+
+/* Its buttons: three on the left, one on the right. */
+.f-line::before,
+.f-line::after { content: ""; position: absolute; width: calc(var(--w) * 0.012); }
+
+.f-line::before { top: calc(var(--w) * 0.36); right: calc(100% + var(--w) * 0.033); height: calc(var(--w) * 0.52); background: linear-gradient(var(--phone-metal) 13%, transparent 0 27%, var(--phone-metal) 0 58%, transparent 0 69%, var(--phone-metal) 0); border-radius: 2px 0 0 2px; }
+
+.f-line::after { top: calc(var(--w) * 0.62); left: calc(100% + var(--w) * 0.033); height: calc(var(--w) * 0.31); background: var(--phone-metal); border-radius: 0 2px 2px 0; }
+
+.po-quiet { display: grid; place-content: center; justify-items: center; gap: 0.4rem; color: var(--ink-faint); }
+
+.po-note { display: grid; align-self: start; gap: 0.3rem; padding: 0.8rem 0.9rem; font-size: 0.88rem; line-height: 1.4; background: var(--paper-sunk); border-radius: 14px; }
+
+.po-note small { display: grid; font-weight: 600; color: var(--link); }
+
+.po-note strong { font-weight: 550; }
+
+/* ── 04. What stays, and what is gone ──────────────────────────────────── */
+
+.f-scene { display: grid; grid-template-columns: minmax(0, 1fr) var(--f-gap) var(--f-third); align-items: center; }
+
+.f-yours { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 1rem; box-sizing: border-box; padding: 1rem; background: color-mix(in srgb, var(--strong) 6%, var(--card)); border: 2px solid var(--strong); border-radius: 20px; }
+
+.f-box { padding: 1.1rem 1.2rem 1.2rem; background: var(--card); border: 1px solid var(--rule); border-radius: 13px; }
+
+.f-box h3 { display: flex; align-items: center; gap: 0.6rem; margin: 0 0 0.9rem; font-size: 1.1rem; font-weight: 650; }
+
+.f-box h3 .f-i { color: var(--strong); }
+
+.f-box ul { display: grid; gap: 0.85rem; margin: 0; padding: 0; list-style: none; }
+
+.f-box li { display: flex; align-items: flex-start; gap: 0.8rem; line-height: 1.4; }
+
+.f-box li > div { display: grid; min-width: 0; }
+
+.f-box strong { font-weight: 600; }
+
+.f-box small { font-size: 0.86rem; color: var(--ink-faint); }
+
+.f-cut { display: block; height: 16px; }
+
+.f-cross { display: block; width: 100%; height: 16px; overflow: visible; fill: none; stroke: var(--insecure); stroke-width: 2; }
+
+/* From the cross outwards, the same on both sides of it. */
+.f-cross line { stroke-dasharray: 5 3.4; stroke-dashoffset: -4.6; }
+
+.f-cross path { stroke-width: 3; stroke-linecap: round; }
+
+.f-cross rect { fill: var(--paper); stroke: none; }
+
+.f-ours { display: grid; justify-items: center; align-content: center; gap: 0.3rem; box-sizing: border-box; min-height: 15rem; padding: 1.4rem; text-align: center; border: 2px dashed color-mix(in srgb, var(--ink) 24%, var(--paper)); border-radius: 20px; }
+
+.f-ours b { font-size: 1.05rem; font-weight: 700; letter-spacing: -0.02em; }
+
+.f-ours > strong { font-size: 2rem; font-weight: 700; line-height: 1.3; letter-spacing: -0.035em; }
+
+.f-ours p { margin: 0; font-size: 0.9rem; color: var(--ink-faint); }
+
+.f-gone-title { margin: 2.8rem 0 0.4rem; font-size: 1.1rem; font-weight: 650; }
+
+.f-gone { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 var(--f-gap); margin: 0; padding: 0; list-style: none; }
+
+.f-gone li { padding: 1rem 0; border-top: 1px solid var(--rule); }
+
+.f-gone p { margin: 0 0 0.1rem; }
+
+/* Struck out line by line, however many there are. */
+.f-gone s { font-weight: 600; text-decoration: none; color: var(--ink-faint); background: linear-gradient(var(--insecure), var(--insecure)) 0 55% / 100% 2px no-repeat; }
+
+.f-gone p + p { font-size: 1.05rem; color: var(--ink); }
+
+/* ── 05. Four steps ────────────────────────────────────────────────────── */
+
+/* One height, whichever step is pressed. */
+.po-terms { grid-template-columns: minmax(0, 1fr); align-content: start; gap: 1rem; min-height: 24.5rem; }
+
+.po-terms > .terminal { display: grid; grid-template-rows: auto minmax(0, 1fr); margin: 0; }
+
+.po-terms > :only-child { height: 24.5rem; box-sizing: border-box; }
+
+/* What is about to be run is read whole: a long line goes on under itself,
+   and is not cut at the edge. */
+.po-terms .terminal pre { overflow: auto; font-size: 0.82rem; line-height: 1.75; }
+
+.po-terms .terminal :is(pre, code) { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.po-terms .po-file code { word-break: break-all; }
+
+/* Each line of a command is a block, so the break between two is not one more
+   line; what Copy writes is the text, breaks and all. */
+.po-terms .terminal code:has(.ln) { white-space: normal; }
+
+.po-terms .ln { display: block; padding-left: 1.4rem; text-indent: -1.4rem; white-space: pre-wrap; }
+
+.po-why { max-width: 30rem; margin-top: 0.9rem; font-size: 0.9rem; }
+
+.po-why summary { font-weight: 600; color: var(--link); cursor: pointer; }
+
+.po-why p { margin-top: 0.5rem; }
+
+/* A fingerprint is one long word, read character by character; it breaks
+   anywhere rather than pushing the column wider than the screen. */
+.f-gets :is(.key-fingerprint, code) { font-family: var(--mono); font-size: 0.86em; overflow-wrap: anywhere; }
+
+.f-gets .key-fingerprint { display: block; margin-top: 0.7rem; padding: 0.5rem 0.7rem; font-size: 0.8rem; background: var(--card); border: 1px solid var(--rule); border-radius: 6px; }
+
+/* ── 06. Questions ─────────────────────────────────────────────────────── */
+
+.answers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2.4rem var(--f-gap); }
+
+.answer { display: grid; align-content: start; gap: 0.35rem; min-width: 0; padding-top: 1.1rem; border-top: 1px solid var(--rule); }
+
+.answer h3 { margin: 0; font-size: 1.05rem; font-weight: 600; color: var(--ink-soft); }
+
+.answer p { margin: 0; color: var(--ink-soft); }
+
+.answer .answer-short { font-size: 1.6rem; font-weight: 700; letter-spacing: -0.03em; color: var(--ink); }
+
+.answer-key { font-family: var(--mono); font-size: 0.8rem; color: var(--ink-soft); overflow-wrap: anywhere; }
+
+.answer .answer-source { margin-top: 0.4rem; font-size: 0.86rem; color: var(--ink-faint); }
+
+.disclosure { display: grid; grid-template-columns: 2.6rem minmax(0, 1fr) auto; align-items: center; gap: 1.4rem; margin-top: 3rem; padding: 1.6rem 1.8rem; background: var(--card); border: 1px solid var(--rule); border-radius: 18px; }
+
+.disclosure > .f-i { width: 2.6rem; height: 2.6rem; color: var(--tool); stroke-width: 1.3; }
+
+.disclosure h3 { margin: 0 0 0.2rem; font-size: 1.2rem; font-weight: 650; }
+
+.disclosure p { margin: 0; color: var(--ink-soft); }
+
+.disclosure .disclosure-key { margin-top: 0.6rem; font-size: 0.88rem; color: var(--ink-faint); }
+
+.disclosure-key code { font-family: var(--mono); font-size: 0.82rem; color: var(--ink-soft); }
+
+.disclosure .disclosure-go { display: grid; justify-items: center; gap: 0.6rem; font-size: 0.92rem; }
+
+/* ── 07. Release ───────────────────────────────────────────────────────── */
+
+.f-release { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 2rem 3.5rem; align-items: center; }
+
+.f-release > div { align-self: start; }
+
+.f-release .eyebrow::before { content: ""; display: inline-block; width: 1.5rem; height: 2px; margin: 0 0.65rem 0.2rem 0; vertical-align: middle; background: var(--accent); }
+
+.f-source { display: flex; flex-wrap: wrap; gap: 0.4rem 1.4rem; margin: 0; font-weight: 600; }
+
+/* A pass on a string, as everybody's card on denyfirst.dev is. */
+.team-card { position: relative; padding: 2.4rem 1.6rem 1.3rem; background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--tool) 7%, transparent) 0 1px, transparent 1px 9px), var(--paper-sunk); border: 1px solid var(--rule); border-top: 4px solid var(--tool); border-radius: 14px; box-shadow: 0 22px 44px -28px rgb(0 0 0 / 0.6); transform: rotate(-1deg); transition: transform 220ms ease-out; }
+
+.team-card:hover { transform: rotate(0deg); }
+
+.team-card::before { content: ""; position: absolute; top: 0.85rem; left: 50%; width: 3.2rem; height: 0.55rem; transform: translateX(-50%); background: var(--paper); border: 1px solid var(--rule); border-radius: 999px; }
+
+.team-card-top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1.1rem; }
+
+.team-card-mark { margin: 0; font-size: 1.7rem; font-weight: 750; letter-spacing: -0.04em; line-height: 1; color: var(--ink); }
+
+.team-card-tag { padding: 0.2rem 0.65rem; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-faint); border: 1px solid var(--rule); border-radius: 999px; }
+
+.team-card-rows { margin: 0; }
+
+.team-card-rows > div { display: grid; grid-template-columns: 7rem minmax(0, 1fr); gap: 0.2rem 1rem; padding: 0.65rem 0; border-top: 1px dashed var(--rule); }
+
+.team-card-rows dt { padding-top: 0.15rem; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-faint); }
+
+.team-card-rows dd { margin: 0; font-weight: 600; color: var(--ink); }
+
+/* ── What is pressed is shown ──────────────────────────────────────────── */
+
+.f-app:not(:has(#po-domain-ours:checked):has(#po-see-report:checked)) .po-ours-report,
+.f-app:not(:has(#po-domain-ours:checked):has(#po-see-tls:checked)) .po-ours-tls,
+.f-app:not(:has(#po-domain-ours:checked):has(#po-see-web:checked)) .po-ours-web,
+.f-app:not(:has(#po-domain-ours:checked):has(#po-see-mail:checked)) .po-ours-mail,
+.f-app:not(:has(#po-domain-ours:checked):has(#po-see-dns:checked)) .po-ours-dns,
+.f-app:not(:has(#po-domain-ours:checked):has(#po-see-names:checked)) .po-ours-names,
+.f-app:not(:has(#po-domain-ours:checked):has(#po-see-ssh:checked)) .po-ours-ssh,
+.f-app:not(:has(#po-domain-ours:checked):has(#po-see-lookalikes:checked)) .po-ours-lookalikes,
+.f-app:not(:has(#po-domain-example:checked):has(#po-see-report:checked)) .po-example-report,
+.f-app:not(:has(#po-domain-example:checked):has(#po-see-tls:checked)) .po-example-tls,
+.f-app:not(:has(#po-domain-example:checked):has(#po-see-web:checked)) .po-example-web,
+.f-app:not(:has(#po-domain-example:checked):has(#po-see-mail:checked)) .po-example-mail,
+.f-app:not(:has(#po-domain-example:checked):has(#po-see-dns:checked)) .po-example-dns,
+.f-app:not(:has(#po-domain-example:checked):has(#po-see-names:checked)) .po-example-names,
+.f-app:not(:has(#po-domain-example:checked):has(#po-see-ssh:checked)) .po-example-ssh,
+.f-app:not(:has(#po-domain-example:checked):has(#po-see-lookalikes:checked)) .po-example-lookalikes,
+.f-win:has(#po-domain-example:checked) + .f-how .po-cap-ours,
+.f-win:not(:has(#po-domain-example:checked)) + .f-how .po-cap-example,
+.po-fix:not(:has(#po-fix-tls:checked)) .po-how-tls,
+.po-fix:not(:has(#po-fix-mysql:checked)) .po-how-mysql,
+.po-fix:not(:has(#po-fix-dmarc:checked)) .po-how-dmarc,
+.po-ask:not(:has(#po-ask-mail:checked)) .f-knock-one.po-ask-mail,
+.po-ask:not(:has(#po-ask-name:checked)) .f-knock-one.po-ask-name,
+.po-ask:not(:has(#po-ask-break:checked)) .f-knock-one.po-ask-break,
+.po-ask:not(:has(#po-ask-way:checked)) .f-knock-one.po-ask-way,
+.po-ask:not(:has(#po-ask-open:checked)) .f-knock-one.po-ask-open,
+.po-seven:not(:has(#po-check-tls:checked)) .f-knock-one.po-check-tls,
+.po-seven:not(:has(#po-check-web:checked)) .f-knock-one.po-check-web,
+.po-seven:not(:has(#po-check-mail:checked)) .f-knock-one.po-check-mail,
+.po-seven:not(:has(#po-check-dns:checked)) .f-knock-one.po-check-dns,
+.po-seven:not(:has(#po-check-ssh:checked)) .f-knock-one.po-check-ssh,
+.po-seven:not(:has(#po-check-names:checked)) .f-knock-one.po-check-names,
+.po-seven:not(:has(#po-check-lookalikes:checked)) .f-knock-one.po-check-lookalikes,
+.po-steps:not(:has(#po-step-docker:checked)) .f-knock-one.po-step-docker,
+.po-steps:not(:has(#po-step-get:checked)) .f-knock-one.po-step-get,
+.po-steps:not(:has(#po-step-start:checked)) .f-knock-one.po-step-start,
+.po-steps:not(:has(#po-step-open:checked)) .f-knock-one.po-step-open,
+.po-steps:not(:has(#po-step-file:checked)) .f-knock-one.po-step-file,
+.po-steps:not(:has(#po-step-later:checked)) .f-knock-one.po-step-later,
+.po-watch:has(#po-by-mail:checked) .po-tg,
+.po-watch:not(:has(#po-by-mail:checked)) .po-em,
+.po-watch:has(:is(#po-night-told, #po-night-read):checked) :is(.po-calm, .po-quiet),
+.po-watch:not(:has(:is(#po-night-told, #po-night-read):checked)) :is(.po-moved, .po-note) { display: none; }
+
+/* A stop that is not on keeps its place, so nothing under it moves. */
+.po-watch:has(:is(#po-night-told, #po-night-read):checked) .po-w1 .f-press,
+.po-watch:not(:has(#po-night-told:checked)) .po-w2 .f-press,
+.po-watch:not(:has(#po-night-read:checked)) :is(.po-read, .po-w3 .f-press),
+.po-watch:has(#po-night-read:checked) .po-shut { visibility: hidden; }
+
+.po-watch:has(#po-night-told:checked) .po-w2 .f-road,
+.po-watch:has(#po-night-read:checked) .f-road { --f-lit: var(--strong); }
+
+/* ── What moves, for a reader who did not ask for less ─────────────────── */
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  .f-page { animation: f-come 220ms ease-out; }
+
+  .f-knock-one { animation: f-come 300ms ease-out; }
+
+  .po-moved,
+  .po-note,
+  .po-watch:has(#po-night-read:checked) .po-read { animation: f-come 320ms ease-out; }
+
+  .po-state .po-stamp { animation: f-come 260ms ease-out; }
+
+  .f-arrow line { animation: f-road 900ms linear infinite; }
+
+  .po-bar::before { animation: po-runs 1.3s ease-in-out infinite; }
+
+  /* The words are struck out as they come up the screen, where a browser can
+     tell; elsewhere they are struck out already. */
+  @supports (animation-timeline: view()) {
+    .f-gone s { animation: f-strike linear both; animation-range: cover 18% cover 38%; animation-timeline: view(); }
+  }
+}
+
+@keyframes f-come { from { opacity: 0; transform: translateY(6px); } }
+
+@keyframes f-road { to { stroke-dashoffset: -14; } }
+
+@keyframes f-strike { from { background-size: 0 2px; } }
+
+@keyframes po-runs { from { transform: translateX(-100%); } to { transform: translateX(270%); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .f-btn,
+  .f-b,
+  .f-key label,
+  .f-item label,
+  .hero-index a,
+  .team-card { transition: none; }
+}
+
+/* ── Narrower ──────────────────────────────────────────────────────────── */
+
+/* The three stops share their rows: a heading of two lines moves all of them. */
+@media (min-width: 52.01rem) {
+  .f-stops { grid-template-rows: auto 1fr auto; }
+
+  .f-stops li { grid-row: span 3; grid-template-rows: subgrid; }
+
+  .po-w2 .f-road { right: auto; left: calc(-1 * var(--f-gap)); }
+}
+
+/* Where the parts of the page do not fit beside their label they stand under
+   it, from the left. */
+@media (max-width: 76rem) {
+  .hero-index { justify-content: flex-start; }
+
+  .hero-index-label { flex-basis: 100%; }
+}
+
+/* Where a page is narrower it is longer, and the window with it. */
+@media (min-width: 52.01rem) and (max-width: 74rem) {
+  .f-app { min-height: 48.6rem; }
+
+  .f-sees:not(.po-terms) { min-height: 21rem; }
+}
+
+@media (max-width: 62rem) {
+  .f-app { grid-template-columns: 13.6rem minmax(0, 1fr); }
+
+  .f-page { padding-inline: 1.4rem; }
+
+  .po-five { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+
+  .po-five li { grid-column: span 2; }
+
+  .po-five li:nth-child(n + 4) { grid-column: span 3; }
+
+  .po-row { grid-template-columns: 1.1rem minmax(0, 1fr) 7rem; }
+
+  .po-row code { display: none; }
+
+  .po-fix { grid-template-columns: minmax(0, 1fr); }
+
+  .f-app .po-fix ol { border-right: 0; border-bottom: 1px solid var(--rule); }
+
+  .po-fix li { min-height: 0; }
+
+  .po-facts > div { grid-template-columns: minmax(0, 11rem) minmax(0, 1fr) auto; }
+
+  .f-knock-one { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
+
+  .po-forge,
+  .po-end,
+  .f-yours { grid-template-columns: minmax(0, 1fr); }
+
+  .f-facts,
+  .answers { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 52rem) {
+  .f-hero > div:first-child { grid-template-columns: minmax(0, 1fr); gap: 1rem; margin-bottom: 1.8rem; }
+
+  .f-status,
+  .f-name { margin-bottom: 0; }
+
+  .f-hero .f-what { grid-column: 1; grid-row: auto; }
+
+  .f-band .band-head > div { flex: 1 1 100%; }
+
+  .f-band .band-note { flex: 1 1 100%; width: auto; }
+
+  /* Porch on a phone: its menu over its page, and not beside it. */
+  .f-app { grid-template-columns: minmax(0, 1fr); align-content: start; }
+
+  .f-rail { padding: 1.1rem 0.7rem 0.7rem; border-right: 0; border-bottom: 1px solid var(--rule); }
+
+  .f-app .f-word-mark { margin-bottom: 0.8rem; }
+
+  .f-app :is(.f-by, .po-cap) { display: none; }
+
+  .f-menu { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+  .f-menu.po-menu { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 0.3rem; }
+
+  .f-page { padding: 1.4rem 1.2rem 1.8rem; }
+
+  .f-top { flex-wrap: wrap; }
+
+  .f-top > div:first-child { flex: 1 1 100%; }
+
+  .f-app .po-verdict { text-align: left; }
+
+  /* The roads go down, and not across. */
+  .f-stops { grid-template-columns: minmax(0, 1fr); gap: 3.6rem; }
+
+  .f-stops li { gap: 0.9rem; }
+
+  .f-road { grid-area: auto; right: auto; bottom: 100%; left: 50%; width: 2.7rem; height: 3.6rem; margin-left: -1.35rem; }
+
+  .f-arrow { bottom: calc(50% - 8px); left: 0; width: 100%; transform: rotate(90deg); }
+
+  .f-press { width: 100%; }
+
+  .f-stage { min-height: 0; }
+
+  .f-safe,
+  .f-empty { min-height: 15.5rem; }
+
+  .f-knock-one,
+  .f-scene,
+  .f-release { grid-template-columns: minmax(0, 1fr); }
+
+  .f-scene { justify-items: center; }
+
+  .f-yours,
+  .f-ours { width: 100%; }
+
+  .f-ours { min-height: 9rem; }
+
+  .f-cut { width: 4.5rem; margin: 2.2rem 0; transform: rotate(90deg); }
+
+  .f-gone { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+  .disclosure { grid-template-columns: minmax(0, 1fr); }
+
+  .disclosure .disclosure-go { justify-items: start; }
+}
+
+@media (max-width: 40rem) {
+  .f-hero { padding-top: 2.8rem; }
+
+  .f-top h2 { font-size: 1.6rem; }
+
+  .f-menu.po-menu { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+  .f-page { padding: 1.2rem 1rem; }
+
+  .po-run,
+  .po-run .f-b { flex: 1 1 100%; }
+
+  .po-run a { order: 1; }
+
+  .po-row { grid-template-columns: 1.1rem minmax(0, 1fr) 5.6rem; gap: 0.7rem; padding: 0.7rem 0.9rem; }
+
+  .po-row label { display: block; }
+
+  .po-row .po-stamp { padding-inline: 0.4rem; font-size: 0.66rem; letter-spacing: 0.04em; }
+
+  .po-row label .f-i { display: none; }
+
+  .po-row label :is(strong, small) { display: block; }
+
+  .po-five li,
+  .po-five li:nth-child(n + 4) { grid-column: span 3; min-height: 6.4rem; }
+
+  .po-five li:nth-child(5) { grid-column: 1 / -1; min-height: 0; }
+
+  .po-pq { grid-template-columns: 1.6rem auto auto minmax(0, 1fr); padding: 0.9rem; }
+
+  .po-pq > div { grid-column: 2 / -1; }
+
+  .po-pq > p { grid-row: 2; grid-column: 2; justify-items: start; }
+
+  .po-pq > p:last-child { grid-column: 3; }
+
+  .f-app .f-item small { display: none; }
+
+  .po-facts > div { grid-template-columns: minmax(0, 1fr) auto; padding: 0.7rem 0.9rem; }
+
+  .po-facts :is(dt, dd:not(.po-g)) { grid-column: 1; }
+
+  .po-facts .po-g { grid-column: 2; grid-row: 1 / 3; }
+
+  .f-sees { min-height: 0; }
+
+  .f-sees:not(.po-terms) > * { padding: 1.1rem; }
+
+  .po-answers ul,
+  .po-reads,
+  .answers,
+  .f-gone,
+  .f-facts { grid-template-columns: minmax(0, 1fr); }
+
+  .po-reads li { min-height: 2.7rem; padding-block: 0.4rem; box-sizing: border-box; }
+
+  .po-reads li:nth-child(2) { border-top: 1px solid var(--rule); }
+
+  .po-pipes li { grid-template-columns: 4rem minmax(0, 1fr) 6.6rem; gap: 0.7rem; font-size: 0.92rem; }
+
+  .po-doors { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+
+  .po-terms .terminal pre { font-size: 0.74rem; }
+
+  .po-terms { min-height: 0; }
+
+  .po-terms > :only-child { height: auto; }
+
+  .po-terms .po-file { height: 24.5rem; }
+}
+
+@media (max-width: 23rem) {
+  .f-item label { gap: 0.45rem; padding: 0 0.45rem; }
+}
+
+/* ── On paper ──────────────────────────────────────────────────────────── */
+
+@media print {
+  .team-card { transform: none; }
+
+  .f-btn,
+  .f-b,
+  .f-key input:checked + label { color: #16181d; background: none; border: 1px solid #16181d; }
+
+  .f-win,
+  .f-card,
+  .f-paper,
+  .f-safe,
+  .f-phone,
+  .team-card { box-shadow: none; }
+
+  .f-win,
+  .f-stops,
+  .f-scene,
+  .team-card { break-inside: avoid; }
+}
