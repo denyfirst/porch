@@ -9,5 +9,6 @@
 - [Security invariants](invariants.md): each rule, where it is enforced, and its tests
 - [Rule set changes](policy-changes.md): what moved between versions of the grading rules
 - [Cutting a release](releasing.md): the maintainer's procedure
+- [What Porch is built from](third-party/README.md): Go, the typeface and the lists it carries, each with its licence
 - [Report a security issue](../SECURITY.md)
 - [Release notes](https://github.com/denyfirst/porch/releases)

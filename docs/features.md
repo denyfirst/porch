@@ -161,6 +161,7 @@ Served by `internal/httpapi`, `internal/access`, `internal/watch`,
 - `-names-read-zone` — ask the domain's name servers to hand over the zone.
 - `-names-walk-proofs` — follow the zone's DNSSEC absence proofs to list names.
 - `-version` — the version, the rule sets, and what this build may reach.
+- `-licences` — the licences of Porch and of what it is built from.
 
 ## porch-scan flags
 
@@ -187,6 +188,7 @@ Served by `internal/httpapi`, `internal/access`, `internal/watch`,
 - `-verification-token` — prints the TXT records that prove a domain, then exits.
 - `-verification-secret-file` — where the proof's secret is kept.
 - `-version` — the version and the rule sets.
+- `-licences` — the licences of Porch and of what it is built from.
 
 ## What the pages and checks do
 
