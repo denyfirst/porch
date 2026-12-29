@@ -7,7 +7,10 @@
 //
 // It is Keybash's encoder, by the same authors, carried unchanged. There it
 // replaced a third-party encoder whose output it reproduces module for
-// module, which the tests still check, so go.mod keeps no require block.
+// module, which the tests still check, so go.mod keeps no require block. The
+// steps that draw the format and version information, place the codewords and
+// compute their error correction are those of Project Nayuki's QR Code
+// generator, whose licence is in docs/third-party.
 package qrcode
 
 import "errors"
