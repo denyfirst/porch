@@ -46,6 +46,7 @@ var everyServiceFlag = map[string]string{
 	"resolver":                     "the resolver for lookups; never the one the proof is read through",
 	"access-file":                  "the password that closes the installation",
 	"version":                      "prints the release, then exits",
+	"licences":                     "prints the licences of what it is built from, then exits",
 }
 
 // A name that says it gets round the proof fails even when it is listed: the

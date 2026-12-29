@@ -43,6 +43,7 @@ var everyCommandLineFlag = map[string]string{
 	"verification-token":       "prints the records a domain must publish, then exits",
 	"limits":                   "prints the method's limits, then exits",
 	"version":                  "prints the release, then exits",
+	"licences":                 "prints the licences of what it is built from, then exits",
 }
 
 // A name that says it gets round the proof fails even when it is listed: the

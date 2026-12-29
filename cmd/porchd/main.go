@@ -36,6 +36,7 @@ import (
 	"syscall"
 	"time"
 
+	licences "github.com/denyfirst/porch"
 	"github.com/denyfirst/porch/internal/access"
 	"github.com/denyfirst/porch/internal/audit"
 	"github.com/denyfirst/porch/internal/certnames"
@@ -323,7 +324,8 @@ func run() int {
 				"\tabsent; when set, nothing is served without signing in, and what is\n"+
 				"\tkept is encrypted under a key the password seals")
 
-		showVersion = flag.Bool("version", false, "print the release and policy versions, then exit")
+		showVersion  = flag.Bool("version", false, "print the release and policy versions, then exit")
+		showLicences = flag.Bool("licences", false, "print the licences of Porch and of what it is built from, then exit")
 	)
 
 	flag.Usage = func() {
@@ -338,6 +340,11 @@ func run() int {
 		return 2
 	}
 	flag.Parse()
+
+	if *showLicences {
+		fmt.Print(licences.Text(version))
+		return 0
+	}
 
 	// Before anything reads it, so a mistyped resolver stops the process rather
 	// than costing every lookup a timeout once the service is answering.
