@@ -250,9 +250,12 @@ and every published record stay.
 Once the new version has started, the same line removes the folder and every
 Porch image no container uses: the one just replaced, and any an interrupted
 update left. It picks them by the label every Porch image carries, so no other
-image on the server is touched. Nothing else is kept either: to go back, run
-the same lines with `V` set to the release you left, which checks it the same
-way and pulls its image again.
+image on the server is touched. Nothing else is kept either.
+
+Run the newest release: an older one lacks every security fix made since. If
+the newer one does not work on your server, the same lines with `V` set to the
+release you left put it back, checked the same way, with its image pulled
+again. Do that only until a fix is out.
 
 Earlier versions of these lines kept `docker-compose.yml.before-V` and the
 `update-V` folder, and the install kept `allowed_signers`, `SHA256SUMS` and
