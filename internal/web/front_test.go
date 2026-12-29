@@ -280,6 +280,58 @@ func TestEveryPressOnTheFrontPageShowsSomething(t *testing.T) {
 	}
 }
 
+// The page is laid out as the family's others are. Its name stands once at the
+// top; what we say about a part is a comment beside our mark; what a step is
+// pressed by stands in the step, which is as tall as the phone beside it; and
+// a question opens on its answer, which its own line already gives in short.
+func TestTheFrontPageIsLaidOutAsTheFamilysAre(t *testing.T) {
+	page, css := frontPage(t, ""), asset(t, "assets/front.css")
+	_, hero, _ := strings.Cut(page, `<h1`)
+	before, _, _ := strings.Cut(page, `<h1`)
+	if _, top, ok := strings.Cut(before, "<main"); !ok || strings.Contains(top, "porch<span") {
+		t.Error("the page's name stands over its heading a second time")
+	}
+	if hero == "" {
+		t.Fatal("the page has no heading")
+	}
+	said := regexp.MustCompile(`<p class="((?:band-note|f-more|f-how)[^"]*)"`).FindAllStringSubmatch(page, -1)
+	if len(said) < 9 {
+		t.Errorf("the page says %d things beside its parts, and this test holds at least 9", len(said))
+	}
+	for _, m := range said {
+		if !strings.HasSuffix(m[1], " f-comment") {
+			t.Errorf("%q is not set as a comment", m[1])
+		}
+	}
+	for _, want := range []string{
+		`.f-comment::before { content: ""; position: absolute; top: 0.55rem; left: -2.7rem; width: 2rem; height: 2rem; background: url("/icon-porch.svg")`,
+		".f-stage { grid-area: 2 / 1;",
+		".f-stops .f-press { grid-area: 2 / 1; z-index: 1; align-self: end;",
+		".disclosure-key code { display: block; box-sizing: border-box; width: fit-content; max-width: 100%; margin: 0.6rem 0 0.8rem; padding: 0.85rem 1.2rem; font-family: var(--mono); font-size: 1.1rem; font-weight: 700;",
+		"@supports selector(:has(*)) {\n  @media screen {",
+		"    .answer:not(:has(input:checked)) .answer-says { display: none; }",
+	} {
+		if !strings.Contains(css, want) {
+			t.Errorf("the stylesheet does not say %q", want)
+		}
+	}
+	// On paper no ground of a band lies over the part that follows it.
+	if _, paper, _ := strings.Cut(css, "\n@media print {"); !strings.Contains(paper, "  .band-tint { background: none; box-shadow: none; clip-path: none; }") {
+		t.Error("the ground of a tinted band is printed, over what follows it")
+	}
+	if strings.Count(css, ".answer-says { display: none; }") != 1 {
+		t.Error("an answer is hidden by more than its question not being pressed")
+	}
+	for _, a := range strings.Split(page, `<article class="answer">`)[1:] {
+		line := regexp.MustCompile(`<h3><input type="radio" name="po-question" id="(po-question-[a-z]+)"(?: checked)?><label for="(po-question-[a-z]+)">[^<]+\? <b aria-hidden="true">([^<]+)</b></label></h3>`).FindStringSubmatch(a)
+		_, short, _ := strings.Cut(a, `<p class="answer-short">`)
+		short, _, _ = strings.Cut(short, "</p>")
+		if line == nil || line[1] != line[2] || line[3] != short {
+			t.Errorf("a question is not pressed by its own line, or gives another short answer there: %.160q", a)
+		}
+	}
+}
+
 // The phone is the family's, the same one denyfirst.dev's pages draw: as a
 // phone is now, twice as tall as it is wide, with an island and not a notch.
 func TestThePhoneIsTheFamilys(t *testing.T) {
