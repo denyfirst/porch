@@ -2988,7 +2988,7 @@ td.dns-record { font-family: var(--mono); font-size: 0.84rem; overflow-wrap: any
    this section until v0.37.0, is denyfirst/site's. */
 
 .eyebrow {
-  margin: 0 0 0.9rem;
+  margin: 0 0 1.1rem;
   font-size: 0.74rem;
   font-weight: 600;
   text-transform: uppercase;
@@ -3079,7 +3079,7 @@ td.dns-record { font-family: var(--mono); font-size: 0.84rem; overflow-wrap: any
 }
 
 .band {
-  padding: 3.6rem 0;
+  padding: clamp(4.25rem, 7.4vw, 6.25rem) 0;
   border-bottom: 1px solid var(--rule);
 }
 
