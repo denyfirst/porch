@@ -52,7 +52,6 @@
     <div hidden itemprop="offers" itemscope itemtype="https://schema.org/Offer"><meta itemprop="price" content="0"><meta itemprop="priceCurrency" content="USD"></div>
     <div hidden itemprop="publisher" itemscope itemtype="https://schema.org/Organization"><meta itemprop="name" content="denyfirst"><link itemprop="url" href="https://denyfirst.dev/"></div>
     <p class="f-status"><span class="badge badge-live">Free and open source</span>{{with .Release}} <a class="f-status-note" href="https://github.com/denyfirst/porch/releases/tag/{{.}}">Release {{.}}</a>{{end}}</p>
-    <p class="f-name">porch<span class="wordmark-porch-stop">.</span></p>
     <h1>Look closer.<br><span class="hero-soft">Know what answers.</span></h1>
     <p class="f-what" itemprop="description">Porch checks what your servers show the outside world:
     TLS, the website, mail, DNS and SSH. Every finding links to the standard
@@ -259,7 +258,7 @@
     </div>
     </div>
   </div>
-  <p class="f-how" id="porch-help"><span class="po-cap-ours">Our own domain, measured live. This demo checks no other: to check yours, <a href="#start">run Porch yourself</a>.</span> <span class="po-cap-example">Made up, in Porch&rsquo;s own words. Press a finding, or a check in the menu.</span></p>
+  <p class="f-how f-comment" id="porch-help"><span class="po-cap-ours">Our own domain, measured live. This demo checks no other: to check yours, <a href="#start">run Porch yourself</a>.</span> <span class="po-cap-example">Made up, in Porch&rsquo;s own words. Press a finding, or a check in the menu.</span></p>
   <nav class="hero-index" aria-label="On this page">
     <span class="hero-index-label">On this page</span>
     <a href="#ask"><span>01</span> What it answers</a>
@@ -279,7 +278,7 @@
 <section class="band f-band band-tint" id="ask">
   <div class="band-head">
     <div><p class="eyebrow">01 / What it answers</p><h2 class="band-title">Five questions.</h2></div>
-    <p class="band-note">Rules are for machines. Porch answers what you would ask, and shows the rule behind each answer.</p>
+    <p class="band-note f-comment">Rules are for machines. Porch answers what you would ask, and shows the rule behind each answer.</p>
   </div>
   <fieldset class="f-knock po-ask">
     <legend>What Porch answers</legend>
@@ -355,7 +354,7 @@
 <section class="band f-band" id="checks">
   <div class="band-head">
     <div><p class="eyebrow">02 / What it checks</p><h2 class="band-title">Seven checks.</h2></div>
-    <p class="band-note">Each reads only what a server already shows to anyone. No exploit, no password tried, nothing guessed.</p>
+    <p class="band-note f-comment">Each reads only what a server already shows to anyone. No exploit, no password tried, nothing guessed.</p>
   </div>
   <fieldset class="f-knock po-seven">
     <legend>The checks</legend>
@@ -480,7 +479,7 @@
 <section class="band f-band band-tint" id="watch">
   <div class="band-head">
     <div><p class="eyebrow">03 / It keeps looking</p><h2 class="band-title">It writes when something changes.</h2></div>
-    <p class="band-note">A server that was right last month can be wrong today. Watch looks again every day, from your own server.</p>
+    <p class="band-note f-comment">A server that was right last month can be wrong today. Watch looks again every day, from your own server.</p>
   </div>
   <fieldset class="f-take po-watch">
     <legend>A night passes</legend>
@@ -502,7 +501,7 @@
         <div class="f-press"><input type="radio" name="po-night" id="po-night-calm"><label class="f-btn" for="po-night-calm">Start again</label></div></li>
     </ol>
   </fieldset>
-  <p class="f-more">The message names no domain and no finding: whoever carries it learns only that something changed.</p>
+  <p class="f-more f-comment">The message names no domain and no finding: whoever carries it learns only that something changed.</p>
   <ul class="f-facts">
     <li><svg class="f-i" aria-hidden="true"><use href="#i-clock"/></svg><strong>Once a day</strong> At the hour you choose, for the domains and the hosts on your network you choose.</li>
     <li><svg class="f-i" aria-hidden="true"><use href="#i-bell"/></svg><strong>Quiet is said too</strong> Once a week, even when there is nothing new, so silence is never mistaken for a fault.</li>
@@ -514,7 +513,7 @@
 <section class="band f-band" id="compare">
   <div class="band-head">
     <div><p class="eyebrow">04 / What stays with you</p><h2 class="band-title">The whole report.</h2></div>
-    <p class="band-note">Porch runs on your own server. Who you are, what you check and what it finds never pass through us.</p>
+    <p class="band-note f-comment">Porch runs on your own server. Who you are, what you check and what it finds never pass through us.</p>
   </div>
   <div class="f-scene">
     <div class="f-yours">
@@ -541,13 +540,13 @@
     <li><p><s><span class="visually-hidden">An online scanner: </span>What a finding rests on varies</s></p><p><span class="visually-hidden">Porch: </span>Every finding links its standard</p></li>
     <li><p><s><span class="visually-hidden">An online scanner: </span>Free, or paid for more</s></p><p><span class="visually-hidden">Porch: </span>Free and open source</p></li>
   </ul>
-  <p class="f-more">Porch asks only the sources that hold an answer, straight from your server: Cert Spotter which certificates are logged for a domain you proved, and the certificate authority for its revocation list and whether your certificate was revoked. No service in between learns what you check. <a href="https://github.com/denyfirst/porch/blob/main/docs/checks.md">Every connection is listed</a>.</p>
+  <p class="f-more f-comment">Porch asks only the sources that hold an answer, straight from your server: Cert Spotter which certificates are logged for a domain you proved, and the certificate authority for its revocation list and whether your certificate was revoked. No service in between learns what you check. <a href="https://github.com/denyfirst/porch/blob/main/docs/checks.md">Every connection is listed</a>.</p>
 </section>
 
 <section class="band f-band band-tint" id="start">
   <div class="band-head">
     <div><p class="eyebrow">05 / Run it yourself</p><h2 class="band-title">Four steps.</h2></div>
-    <p class="band-note">Your domain is checked from your own server, so the only one who learns of it is you.</p>
+    <p class="band-note f-comment">Your domain is checked from your own server, so the only one who learns of it is you.</p>
   </div>
   <fieldset class="f-knock po-steps">
     <legend>Four steps</legend>
@@ -704,47 +703,60 @@
 <section class="band f-band" id="questions">
   <div class="band-head">
     <div><p class="eyebrow">06 / Questions</p><h2 class="band-title">Before you ask.</h2></div>
-    <p class="band-note">Six short answers. Each names the document that says it at length.</p>
+    <p class="band-note f-comment">Six short answers. Each names the document that says it at length.</p>
   </div>
-  <div class="answers">
+  <fieldset class="answers">
+    <legend>Six questions</legend>
     <article class="answer">
-      <h3>Does Porch send my results anywhere?</h3>
-      <p class="answer-short">No.</p>
-      <p>Results stay on your own machine, sealed under your password. No account with us, no telemetry.</p>
-      <p class="answer-source"><span>Source</span> <a href="https://github.com/denyfirst/porch/blob/main/docs/self-host.md">self-host.md</a></p>
+      <h3><input type="radio" name="po-question" id="po-question-send" checked><label for="po-question-send">Does Porch send my results anywhere? <b aria-hidden="true">No.</b></label></h3>
+      <div class="answer-says">
+        <p class="answer-short">No.</p>
+        <p>Results stay on your own machine, sealed under your password. No account with us, no telemetry.</p>
+        <p class="answer-source"><span>Source</span> <a href="https://github.com/denyfirst/porch/blob/main/docs/self-host.md">self-host.md</a></p>
+      </div>
     </article>
     <article class="answer">
-      <h3>Can it check any domain?</h3>
-      <p class="answer-short">Only yours.</p>
-      <p>You prove a domain with a TXT record or a file on the site, and the proof is read again on every scan.</p>
-      <p class="answer-source"><span>Source</span> <a href="https://github.com/denyfirst/porch/blob/main/docs/scope.md">scope.md</a></p>
+      <h3><input type="radio" name="po-question" id="po-question-any"><label for="po-question-any">Can it check any domain? <b aria-hidden="true">Only yours.</b></label></h3>
+      <div class="answer-says">
+        <p class="answer-short">Only yours.</p>
+        <p>You prove a domain with a TXT record or a file on the site, and the proof is read again on every scan.</p>
+        <p class="answer-source"><span>Source</span> <a href="https://github.com/denyfirst/porch/blob/main/docs/scope.md">scope.md</a></p>
+      </div>
     </article>
     <article class="answer">
-      <h3>What will the checked server see?</h3>
-      <p class="answer-short">A polite visit.</p>
-      <p>Handshakes and ordinary requests, a fixed list of files that should never be public, and one connection to each of twenty-one risky ports. No exploits, no passwords tried, and every web request names Porch.</p>
-      <p class="answer-source"><span>Source</span> <a href="https://github.com/denyfirst/porch/blob/main/docs/checks.md">checks.md</a></p>
+      <h3><input type="radio" name="po-question" id="po-question-sees"><label for="po-question-sees">What will the checked server see? <b aria-hidden="true">A polite visit.</b></label></h3>
+      <div class="answer-says">
+        <p class="answer-short">A polite visit.</p>
+        <p>Handshakes and ordinary requests, a fixed list of files that should never be public, and one connection to each of twenty-one risky ports. No exploits, no passwords tried, and every web request names Porch.</p>
+        <p class="answer-source"><span>Source</span> <a href="https://github.com/denyfirst/porch/blob/main/docs/checks.md">checks.md</a></p>
+      </div>
     </article>
     <article class="answer">
-      <h3>What do I need to run it?</h3>
-      <p class="answer-short">Docker.</p>
-      <p>A Linux server with Docker. No Go, no source, no build. The command line also runs on macOS and Windows.</p>
-      <p class="answer-source"><span>Source</span> <a href="https://github.com/denyfirst/porch/blob/main/README.md">README.md</a></p>
+      <h3><input type="radio" name="po-question" id="po-question-need"><label for="po-question-need">What do I need to run it? <b aria-hidden="true">Docker.</b></label></h3>
+      <div class="answer-says">
+        <p class="answer-short">Docker.</p>
+        <p>A Linux server with Docker. No Go, no source, no build. The command line also runs on macOS and Windows.</p>
+        <p class="answer-source"><span>Source</span> <a href="https://github.com/denyfirst/porch/blob/main/README.md">README.md</a></p>
+      </div>
     </article>
     <article class="answer">
-      <h3>How do I know the download is yours?</h3>
-      <p class="answer-short">Signed.</p>
-      <p>Every release is signed and rebuilds byte for byte. Step 2 above checks the signature with this key:</p>
-      <code class="answer-key">SHA256:ut6bginhZ4lZINMSXNDv3vJ6fyvmDHhtnoBJH0/Nr9Y</code>
-      <p class="answer-source"><span>Source</span> <a href="https://github.com/denyfirst/porch/blob/main/docs/verify.md">verify.md</a></p>
+      <h3><input type="radio" name="po-question" id="po-question-signed"><label for="po-question-signed">How do I know the download is yours? <b aria-hidden="true">Signed.</b></label></h3>
+      <div class="answer-says">
+        <p class="answer-short">Signed.</p>
+        <p>Every release is signed and rebuilds byte for byte. Step 2 above checks the signature with this key:</p>
+        <code class="answer-key">SHA256:ut6bginhZ4lZINMSXNDv3vJ6fyvmDHhtnoBJH0/Nr9Y</code>
+        <p class="answer-source"><span>Source</span> <a href="https://github.com/denyfirst/porch/blob/main/docs/verify.md">verify.md</a></p>
+      </div>
     </article>
     <article class="answer">
-      <h3>Is it free?</h3>
-      <p class="answer-short">Yes.</p>
-      <p>Open source under AGPL-3.0. No paid tier, no investors, nothing to sign up for.</p>
-      <p class="answer-source"><span>Source</span> <a href="https://github.com/denyfirst/porch/blob/main/LICENSE">LICENSE</a></p>
+      <h3><input type="radio" name="po-question" id="po-question-free"><label for="po-question-free">Is it free? <b aria-hidden="true">Yes.</b></label></h3>
+      <div class="answer-says">
+        <p class="answer-short">Yes.</p>
+        <p>Open source under AGPL-3.0. No paid tier, no investors, nothing to sign up for.</p>
+        <p class="answer-source"><span>Source</span> <a href="https://github.com/denyfirst/porch/blob/main/LICENSE">LICENSE</a></p>
+      </div>
     </article>
-  </div>
+  </fieldset>
   <div class="disclosure">
     <svg class="f-i" aria-hidden="true"><use href="#i-shield"/></svg>
     <div>
