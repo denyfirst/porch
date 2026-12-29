@@ -79,4 +79,5 @@ go build -o . ./cmd/porch-scan ./cmd/porchd
 
 ## Licence
 
-AGPL-3.0. See [`LICENSE`](LICENSE).
+AGPL-3.0. See [`LICENSE`](LICENSE). What Porch is built from, and under which
+licences: [`docs/third-party`](docs/third-party/README.md).

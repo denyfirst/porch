@@ -43,6 +43,7 @@ import (
 	"syscall"
 	"time"
 
+	licences "github.com/denyfirst/porch"
 	"github.com/denyfirst/porch/internal/ctsearch"
 	"github.com/denyfirst/porch/internal/demo"
 	"github.com/denyfirst/porch/internal/dnsclient"
@@ -346,6 +347,7 @@ func run() int {
 	)
 
 	showVersion := flag.Bool("version", false, "print the release and policy versions, then exit")
+	showLicences := flag.Bool("licences", false, "print the licences of Porch and of what it is built from, then exit")
 
 	// Needs no network and no page. A report names these and does not repeat
 	// them; this is where somebody offline reads them in full.
@@ -375,6 +377,10 @@ func run() int {
 		// holding one report cannot tell which produced it from the release
 		// number alone.
 		fmt.Print(versionLine())
+		return exitOK
+	}
+	if *showLicences {
+		fmt.Print(licences.Text(version))
 		return exitOK
 	}
 
