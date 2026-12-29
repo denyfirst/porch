@@ -245,7 +245,7 @@ func TestEveryPressOnTheFrontPageShowsSomething(t *testing.T) {
 	for group, holder := range map[string]string{"po-ask": ".po-ask", "po-check": ".po-seven", "po-step": ".po-steps"} {
 		for _, key := range groups[group] {
 			id := group + "-" + key
-			if !strings.Contains(page, `class="f-knock-one `+id+`"`) || !strings.Contains(css, holder+`:not(:has(#`+id+`:checked)) .f-knock-one.`+id+`,`) {
+			if !strings.Contains(page, `class="f-knock-one `+id+`"`) || !regexp.MustCompile(regexp.QuoteMeta(holder+`:not(:has(#`+id+`:checked)) .f-knock-one.`+id)+`(?:,| \{)`).MatchString(css) {
 				t.Errorf("pressing %s shows nothing", id)
 			}
 		}
