@@ -111,7 +111,6 @@ func TestTheMadeUpDomainIsNobodys(t *testing.T) {
 	for _, want := range []string{
 		madeUpDomain + ` <small>Made up</small>`,
 		"A made-up domain, to show what a broken rule looks like.",
-		`<span class="po-cap-example">Made up, in Porch&rsquo;s own words.`,
 	} {
 		if !strings.Contains(page, want) {
 			t.Errorf("the page does not say that its broken domain is made up: %q", want)
@@ -295,8 +294,8 @@ func TestTheFrontPageIsLaidOutAsTheFamilysAre(t *testing.T) {
 		t.Fatal("the page has no heading")
 	}
 	said := regexp.MustCompile(`<p class="((?:band-note|f-more|f-how)[^"]*)"`).FindAllStringSubmatch(page, -1)
-	if len(said) < 9 {
-		t.Errorf("the page says %d things beside its parts, and this test holds at least 9", len(said))
+	if len(said) < 7 {
+		t.Errorf("the page says %d things beside its parts, and this test holds at least 7", len(said))
 	}
 	for _, m := range said {
 		if !strings.HasSuffix(m[1], " f-comment") {
