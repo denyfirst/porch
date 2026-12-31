@@ -2,6 +2,7 @@ package web
 
 import (
 	"encoding/json"
+	"html"
 	"net/http"
 	"regexp"
 	"slices"
@@ -226,7 +227,7 @@ func TestEveryPressOnTheFrontPageShowsSomething(t *testing.T) {
 			t.Errorf("%s has no key pressed when the page opens", m[1])
 		}
 		groups[m[1]] = append(groups[m[1]], strings.TrimPrefix(m[2], m[1]+"-"))
-		if !regexp.MustCompile(`<label (?:class="f-btn" )?for="` + m[2] + `">`).MatchString(page) {
+		if !regexp.MustCompile(`<label (?:class="f-(?:btn|again)" )?for="` + m[2] + `">`).MatchString(page) {
 			t.Errorf("the key %s has no words of its own", m[2])
 		}
 	}
@@ -347,6 +348,25 @@ func TestThePhoneIsTheFamilys(t *testing.T) {
 	page := frontPage(t, "")
 	if n, lines := strings.Count(page, `<div class="f-phone">`), strings.Count(page, `<div class="f-phone"><i class="f-line" aria-hidden="true">`); n != 1 || lines != n {
 		t.Errorf("%d phones, %d with the line over the screen", n, lines)
+	}
+	// What stands beside it is the page it is about, and what waits for its
+	// turn is the same page without its words: never a sign on an empty card.
+	watch, _, _ := strings.Cut(page[strings.Index(page, `id="watch"`):], "</section>")
+	if n := strings.Count(watch, `<p class="f-view-bar">`); n != 3 || strings.Count(watch, `<div class="f-view`) < n || !strings.Contains(watch, `<div class="f-bones" aria-hidden="true"><i></i>`) {
+		t.Errorf("a night passes over %d pages, and each stop beside the phone shows one", n)
+	}
+	first := madeUp()[0]
+	if !strings.HasPrefix(first.Steps, first.First()) || !strings.HasSuffix(first.First(), ".") || strings.Contains(first.First(), ". ") {
+		t.Errorf("the fix opens with %q, which is not its first sentence", first.First())
+	}
+	for _, want := range []string{html.EscapeString(first.Title), first.First(), html.EscapeString(first.Text), first.Standard} {
+		if !strings.Contains(watch, want) {
+			t.Errorf("the report that is read after the night does not say %q, as the rule does", want)
+		}
+	}
+	// The arrow that starts the night again has no words, and says them aloud.
+	if !strings.Contains(watch, `<label class="f-again" for="po-night-calm"><svg class="f-i" aria-hidden="true"><use href="#i-renew"/></svg><span class="visually-hidden">Start again</span></label>`) {
+		t.Error("the arrow that starts the night again has no name")
 	}
 	// The message on it is the one Watch sends, and names nothing.
 	if !strings.Contains(page, "porch: 1 thing to look at on 1 domain. Sign in to read it.") {

@@ -38,6 +38,15 @@ type madeUpFinding struct {
 	Steps, For, Text string
 }
 
+// First is the first sentence of the fix, for a card with no room for the rest.
+func (f madeUpFinding) First() string {
+	first, _, more := strings.Cut(f.Steps, ". ")
+	if more {
+		first += "."
+	}
+	return first
+}
+
 // madeUp grades the made-up domain with the rules that grade a real one, so
 // the front page cannot show a title, a severity, a fix or a document that a
 // report would not. Only what was "measured" is written here: a server that
