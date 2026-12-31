@@ -211,6 +211,9 @@ func TestPorchsComparisonAndAnswersHold(t *testing.T) {
 	if !strings.Contains(compare, "Its owner sees the results") || !strings.Contains(compare, "Only you do") || strings.Contains(compare, "sees your domain") {
 		t.Error("the comparison says who sees the domains, and Cert Spotter is asked about each one")
 	}
+	if !strings.Contains(compare, "As JSON, made in your browser") || !strings.Contains(script(t), `new Blob([JSON.stringify(data, null, 2)], { type: "application/json" })`) {
+		t.Error("the page says a saved report is made in the browser, as JSON, and the script does not make one")
+	}
 	checks := read("docs/checks.md")
 	for _, says := range []string{"Cert Spotter", "revocation list"} {
 		if !strings.Contains(compare, says) || !strings.Contains(checks, says) {
