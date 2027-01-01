@@ -402,7 +402,7 @@ func TestPrivacyPageAnswersEveryUrgentQuestion(t *testing.T) {
 		"scans only the hosts this project owns",
 		"at most once a minute for each host",
 		"the certificate transparency monitor is asked",
-		"without warranty",
+		"sections 15 and 16",
 	}
 
 	for _, phrase := range required {
@@ -417,7 +417,7 @@ func TestPrivacyPageAnswersEveryUrgentQuestion(t *testing.T) {
 func TestJumpLinksHaveTargets(t *testing.T) {
 	body := demoPrivacy(t)
 
-	for _, anchor := range []string{"promises", "kept", "logs", "scans", "stopping", "warranty"} {
+	for _, anchor := range []string{"promises", "kept", "logs", "scans", "stopping", "results"} {
 		if !strings.Contains(body, `href="#`+anchor+`"`) {
 			t.Errorf("no jump link points to #%s", anchor)
 		}
@@ -433,7 +433,7 @@ func TestTermsPlaceResponsibility(t *testing.T) {
 
 	for _, required := range []string{
 		"permission",
-		"without warranty",
+		"sections 15 and 16",
 		"agpl",
 		"run your own",
 	} {
