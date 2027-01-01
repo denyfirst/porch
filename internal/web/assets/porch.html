@@ -55,8 +55,8 @@
     <p class="f-status"><span class="badge badge-live">Free and open source</span>{{with .Release}} <a class="f-status-note" href="https://github.com/denyfirst/porch/releases/tag/{{.}}">Release {{.}}</a>{{end}}</p>
     <h1>Look closer.<br><span class="hero-soft">Know what answers.</span></h1>
     <p class="f-what" itemprop="description">Porch checks what your servers show the outside world:
-    TLS, the website, mail, DNS and SSH. Every finding links to the standard
-    behind it.</p>
+    TLS, the website, mail, DNS and SSH. It checks the hosts inside your own
+    network too. Every finding links to the standard behind it.</p>
   </div>
   <div class="f-win">
     <div class="f-tabs" aria-hidden="true"><span class="f-dots"></span><span class="f-tab"><img src="/icon-porch.svg" alt="" width="18" height="18">Porch</span></div>
@@ -761,7 +761,7 @@ porch-1  |     <b>&bull;&bull;&bull;&bull;-&bull;&bull;&bull;&bull;-&bull;&bull;
       <h3><input type="radio" name="po-question" id="po-question-any"><label for="po-question-any">Can it check any domain? <b aria-hidden="true">Only yours.</b></label></h3>
       <div class="answer-says">
         <p class="answer-short">Only yours.</p>
-        <p>You prove a domain with a TXT record or a file on the site, and the proof is read again on every scan.</p>
+        <p>You prove a domain with a TXT record or a file on the site, and the proof is read again on every scan. Inside your own network it checks one host at a time, in the ranges you list.</p>
         <p class="answer-source"><span>Source</span> <a href="https://github.com/denyfirst/porch/blob/main/docs/scope.md">scope.md</a></p>
       </div>
     </article>
