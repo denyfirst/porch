@@ -7,7 +7,8 @@
 
 **Porch** checks what your servers show the outside world — TLS, the website,
 mail, DNS and SSH — and grades it against published standards. It is open source,
-runs on your own server, and keeps nothing it was not told to keep.
+runs on your own server, and keeps nothing it was not told to keep. It checks
+the hosts inside your own network too, where you turn that on.
 
 Made by [denyfirst](https://denyfirst.dev), an independent security and
 privacy team. Try it on our own domain at
