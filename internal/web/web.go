@@ -609,7 +609,7 @@ func init() {
 		moved["/porch"] = "/"
 		pages["/"] = &page{
 			Title:       "Porch — TLS, web, mail and DNS checks — denyfirst",
-			Description: "Porch checks what your servers show the outside world: TLS, website, mail and DNS. Self-hosted. See it run on our own domain.",
+			Description: "Porch checks what your servers show the outside world: TLS, website, mail, DNS and SSH. It checks hosts inside your own network too. Self-hosted. See it run on our own domain.",
 			Fragment:    "assets/porch.html",
 			Script:      true,
 			Styles:      "/front.css",
