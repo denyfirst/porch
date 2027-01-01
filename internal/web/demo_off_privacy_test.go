@@ -29,14 +29,14 @@ func TestASelfHostedCopySaysWhatItDoes(t *testing.T) {
 		}
 		for _, want := range []string{
 			"What this installation keeps", "three minutes", "revocation list",
-			"The DNS resolver", "No log of requests", "without warranty",
+			"The DNS resolver", "No log of requests", "Sections 15 and 16",
 			"at least " + strconv.Itoa(httpapi.TargetThreshold()) + " scans",
 		} {
 			if !strings.Contains(page, want) {
 				t.Errorf("the self-hosted page does not say %q", want)
 			}
 		}
-		for _, anchor := range []string{"promises", "kept", "scans", "stopping", "warranty"} {
+		for _, anchor := range []string{"promises", "kept", "scans", "stopping", "results"} {
 			if !strings.Contains(page, `id="`+anchor+`"`) || !strings.Contains(page, `href="#`+anchor+`"`) {
 				t.Errorf("the self-hosted page has no section #%s", anchor)
 			}
